@@ -2055,7 +2055,7 @@ the offender's record. The record has nowhere to live yet, so either add a
 derive it from the events already emitted — decide and document which.
 
 ### T175 — Award Honour from play, and gate it on the ground
-- status: todo
+- status: done
 - deps: [T174, T060]
 - files: src/engine/actions/ability.ts, src/engine/actions/volley.ts, tests/unit/honour.test.ts, tests/unit/law.test.ts
 - verify: npm run test -- --run tests/unit/honour.test.ts tests/unit/law.test.ts

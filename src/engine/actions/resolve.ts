@@ -471,6 +471,17 @@ function pendingTargetOf(
  */
 
 /**
+ * The soldiers an action's resolved events knocked out of action, excluding the
+ * actor. Read off the emitted `outOfAction` events (which the executor and the
+ * reactions both produce) rather than re-diffing the state, so a reaction KO
+ * counts toward the Honour the *action* earns exactly as a direct one does
+ * (T175).
+ */
+function outcomeKoIds(state: BattleState): UnitId[] {
+  return state.units.filter((unit) => isOutOfAction(unit)).map((unit) => unit.id);
+}
+
+/**
  * Run the action executor (T041) and then the reaction hooks (T042), appending
  * every effect event to `events` in order. Reactions fire off the events the
  * executor produced, so a Riposte or Return Fire answers exactly the blows that
@@ -603,6 +614,7 @@ export function declareOrResolveAction(
     actor,
     effective,
     events,
+    outcomeKoIds(resolved),
   );
   return { ...judged.state, tempo: { ...judged.state.tempo, rng: rng.getState() } };
 }
@@ -672,7 +684,7 @@ export function resolveCompletedCharges(
         // T174 — the Articles are judged at **resolution**, not declaration, so
         // a wind-up whose caster fell or whose target walked off is never
         // punished for an action that did not happen.
-        const judged = judgeResolution(working, actor, effective, events);
+        const judged = judgeResolution(working, actor, effective, events, outcomeKoIds(working));
         working = judged.state;
       }
     }

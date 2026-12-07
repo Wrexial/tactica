@@ -68,6 +68,8 @@ import {
   type ArticleMatch,
   type Commissions,
 } from "../rules/articles";
+import { honourEventFor, type HonourChangeResult } from "../rules/honour";
+import { resolveFieldHonour } from "../rules/noMansLand";
 import { isOutOfAction, type Unit } from "../unit";
 import type { AbilityEffect, AbilitySpec } from "./ability";
 
@@ -154,6 +156,8 @@ export interface ArticleRuling {
   readonly removed: boolean;
   /** `true` when the battle finished because the company commander was removed. */
   readonly finished: boolean;
+  /** The Honour the action earned for the actor, when any (T175). */
+  readonly honour?: HonourChangeResult;
 }
 
 const EMPTY_DETECTION: ArticleDetection = {
@@ -193,19 +197,24 @@ export function judgeResolution(
   actor: Unit,
   spec: AbilitySpec,
   events: BattleEvent[],
+  koIds: readonly UnitId[] = [],
 ): ArticleRuling {
   const rules = state.rules;
   const orders = rules.orders;
 
-  // No posting + a lawless field is the ordinary sandbox: nobody to judge.
+  // No posting + a lawless field is the ordinary sandbox: nobody judges. A
+  // legal knockout still banks Honour on ordinary ground (T175), but a lawless
+  // No-Man's Land awards none (mapping §9), so the field gate decides.
   if (orders.lawless || orders.articles.length === 0) {
+    const honoured = awardFieldHonour(state, actor, EMPTY_DETECTION, koIds, events);
     return {
-      state,
+      state: honoured.state,
       events: [],
       detection: EMPTY_DETECTION,
       commended: [],
       removed: false,
       finished: false,
+      ...(honoured.change === undefined ? {} : { honour: honoured.change }),
     };
   }
   // A downed caster's action is judged by nobody: the wind-up whiffed.
@@ -223,13 +232,17 @@ export function judgeResolution(
   const subject = articleSubjectOfAction(articleViewOfAction(actor, spec));
   const detection = detectArticles(orders.articles, subject);
   if (!detection.unlawful) {
+    // A lawful action: no card, and the Honour it earned (a legal KO and/or a
+    // commended act, never both — FFTA does not stack) is banked here (T175).
+    const honoured = awardFieldHonour(state, actor, detection, koIds, events);
     return {
-      state,
+      state: honoured.state,
       events: [],
       detection,
       commended: detection.commended,
       removed: false,
       finished: false,
+      ...(honoured.change === undefined ? {} : { honour: honoured.change }),
     };
   }
 
@@ -302,6 +315,45 @@ export function judgeResolution(
     commended: detection.commended,
     removed: ruling.removed !== undefined,
     finished: ruling.finished,
+  };
+}
+
+/**
+ * Bank the Honour one resolved action earned for its actor (T175), through the
+ * **field-aware** resolver so a No-Man's Land awards nothing by construction
+ * (`resolveFieldHonour`, T065) rather than by a branch here.
+ *
+ * The award itself is the T060 economy's: a **legal knockout** (`koIds` is
+ * non-empty and the action broke no Article) or a **commended act** (the posting
+ * matched the action and said so), never both, clamped at `HONOUR_MAX`. `events`
+ * receives the `honourChanged`/`commended` pair only when points actually
+ * entered the pool, so an award at the cap stays silent.
+ *
+ * Returns the state with the actor's pool updated (or the input state when
+ * nothing was earned, keeping the object identity a caller can cheaply detect),
+ * plus the change record for a caller that wants the amount.
+ */
+function awardFieldHonour(
+  state: BattleState,
+  actor: Unit,
+  detection: ArticleDetection,
+  koIds: readonly UnitId[],
+  events: BattleEvent[],
+): { readonly state: BattleState; readonly change?: HonourChangeResult } {
+  // Honour follows the **actor**, not the fall: `koIds` only says the action
+  // knocked somebody down, and a legal KO is credited to the soldier that
+  // scored it (T175).
+  const awardEvent = honourEventFor(detection, koIds.length > 0);
+  const change = resolveFieldHonour(actor, state.rules.field, awardEvent, state.tempo.tick);
+  if (change.amount <= 0) return { state };
+
+  events.push(...change.events);
+  return {
+    state: {
+      ...state,
+      units: state.units.map((unit) => (unit.id === change.unit.id ? change.unit : unit)),
+    },
+    change,
   };
 }
 

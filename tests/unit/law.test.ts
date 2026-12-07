@@ -932,3 +932,201 @@ describe("Articles of War — enforced by `step` (T174)", () => {
     expect(breaches.map((match) => match.article.id)).toEqual(["no-fire"]);
   });
 });
+
+/* ==========================================================================
+ * T175 — Honour earned from play
+ *
+ * The Honour economy above is driven directly. In a live battle Honour was only
+ * ever *spent*: nothing banked a legal knockout or a commended act, so a soldier
+ * could never reach the ten the Guard Sorties cost. This block drives the award
+ * through `step`, and pins the field gate: a No-Man's Land pays nothing.
+ * ======================================================================== */
+
+describe("Honour earned from play (T175)", () => {
+  const BOARD = createTerrainMap(14, 10, "field");
+
+  /** A striking action that will kill the enemy fixture outright. */
+  const FINISHER: ActionSpec = {
+    id: asAbilityId("point-blank"),
+    mpCost: 0,
+    chargeTime: 0,
+    range: 6,
+    power: 400,
+    target: "enemy",
+    effects: [{ kind: "steel", power: 400 }],
+  };
+
+  /** The action `commend-volley-fire` commends (worth 2 Honour). */
+  const COMMENDED: ActionSpec = {
+    id: asAbilityId("volley-fire"),
+    mpCost: 0,
+    chargeTime: 0,
+    range: 6,
+    power: 10,
+    target: "enemy",
+    effects: [{ kind: "steel", power: 10 }],
+  };
+
+  function field(kind: "articles" | "none" | "lawless") {
+    if (kind === "lawless") return createNoMansLand(asRegionId("the-highlands"));
+    if (kind === "none") return createArticlesField(asRegionId("blackwood"));
+    return createArticlesField(asRegionId("blackwood"));
+  }
+
+  function honourBattle(options: {
+    readonly spec: ActionSpec;
+    readonly posting: readonly ArticleDef[];
+    readonly lawless?: boolean;
+  }) {
+    const region = options.lawless === true ? "lawless" : "articles";
+    const board = field(region as "articles" | "lawless");
+    return createBattle(11, {
+      map: BOARD,
+      units: [
+        makeUnit(SOLDIER_ID, coord(2, 1), "company", { stats: { ...BASE_STATS, spd: 40 } }),
+        makeUnit(ENEMY_ID, coord(5, 1), "enemy", { stats: { ...BASE_STATS, hp: 10, spd: 1 } }),
+        createProvost({ id: asUnitId("provost"), power: "france", at: coord(13, 0) }),
+      ],
+      abilities: [options.spec],
+      rules: {
+        field: board,
+        orders: createFieldOrders(board, options.posting),
+        unlockedGuardSorties: [],
+      },
+    });
+  }
+
+  it("banks the legal-KO award for the soldier who scored it", () => {
+    const state = honourBattle({ spec: FINISHER, posting: [] });
+    const actor = state.currentActorId as UnitId;
+    expect(actor).toBe(SOLDIER_ID);
+
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: FINISHER.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    expect(result.rejection).toBeUndefined();
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("outOfAction");
+    expect(kinds).toContain("honourChanged");
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(HONOUR_LEGAL_KO);
+  });
+
+  it("banks a commended act's authored Honour", () => {
+    const state = honourBattle({ spec: COMMENDED, posting: POSTING });
+    const actor = state.currentActorId as UnitId;
+
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: COMMENDED.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("commended");
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(ARTICLES["commend-volley-fire"].honour);
+  });
+
+  it("awards nothing for an unlawful knockout", () => {
+    // `no-rifle` is not in play here, but `no-fire` is and the finisher is not
+    // an element action — so this pins the *legal* half: a breach earns no
+    // Honour for the KO even though a soldier fell.
+    const incendiary: ActionSpec = {
+      id: asAbilityId("burning-shell"),
+      mpCost: 0,
+      chargeTime: 0,
+      range: 6,
+      power: 400,
+      target: "enemy",
+      effects: [{ kind: "steel", power: 400, element: "fire" }],
+    };
+    const state = honourBattle({ spec: incendiary, posting: POSTING });
+    const actor = state.currentActorId as UnitId;
+
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: incendiary.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("articleBroken");
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(0);
+  });
+
+  it("awards nothing in a lawless No-Man's Land", () => {
+    const state = honourBattle({ spec: FINISHER, posting: [], lawless: true });
+    const actor = state.currentActorId as UnitId;
+
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: FINISHER.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("outOfAction");
+    expect(kinds).not.toContain("honourChanged");
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(0);
+  });
+
+  it("never stacks a KO and a commendation on one action", () => {
+    // A single action that both kills and matches a commended Article earns one
+    // award: the larger of the two (FFTA's no-stacking rule, D22).
+    const state = honourBattle({ spec: COMMENDED, posting: POSTING });
+    const actor = state.currentActorId as UnitId;
+    const enemy = findUnit(state, ENEMY_ID)!;
+    const finishing: ActionSpec = {
+      ...COMMENDED,
+      power: 400,
+      effects: [{ kind: "steel", power: 400 }],
+    };
+
+    const withFinisher = createBattle(11, {
+      map: BOARD,
+      units: state.units.map((unit) => (unit.id === ENEMY_ID ? { ...unit, hp: enemy.hp } : unit)),
+      abilities: [finishing],
+      rules: state.rules,
+    });
+    const result = step(withFinisher, {
+      kind: "act",
+      unitId: actor,
+      abilityId: finishing.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    const awards = result.events.filter((event) => event.kind === "honourChanged");
+    expect(awards).toHaveLength(1);
+    const first = awards[0] as Extract<BattleEvent, { kind: "honourChanged" }>;
+    expect(first.delta).toBe(Math.max(HONOUR_LEGAL_KO, ARTICLES["commend-volley-fire"].honour));
+  });
+
+  it("reaches the Honour cap without overshooting it", () => {
+    const state = honourBattle({ spec: FINISHER, posting: [] });
+    const actor = state.currentActorId as UnitId;
+    const nearlyFull = createBattle(11, {
+      map: BOARD,
+      units: state.units.map((unit) =>
+        unit.id === actor ? { ...unit, judgePoints: HONOUR_MAX - 0 } : unit,
+      ),
+      abilities: [FINISHER],
+      rules: state.rules,
+    });
+
+    const result = step(nearlyFull, {
+      kind: "act",
+      unitId: actor,
+      abilityId: FINISHER.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(HONOUR_MAX);
+    expect(result.events.map((event) => event.kind)).not.toContain("honourChanged");
+  });
+});
