@@ -93,6 +93,7 @@ import {
 import { findPath } from "./pathfinding";
 import { createBattleOrders, type BattleOrders } from "./actions/orders";
 import { createArticlesField, type Battlefield } from "./rules/noMansLand";
+import type { Commissions } from "./rules/articles";
 import type { Seed } from "./rng";
 import { tickConditions } from "./rules/conditions";
 import { settleElan } from "./rules/elan";
@@ -196,6 +197,25 @@ export interface BattleRules {
    * (T058). Omitted when no commander takes the field.
    */
   readonly commanderId?: UnitId;
+  /**
+   * The soldiers holding a **Commission** (FFTA hero medal, T059), immune to
+   * Court-Martial. One tiny JSON-safe value per bearer, so a battle can serialise
+   * and replay the shield without reaching into the campaign roster.
+   */
+  readonly commissions: Commissions;
+}
+
+/**
+ * Authoring input for {@link BattleRules}. A battle **must** be told its field
+ * and its posting; the story facts (unlocks and commissions) default to "none",
+ * which is the safe reading — nothing unlocked, nobody protected.
+ */
+export interface BattleRulesInit {
+  readonly field: Battlefield;
+  readonly orders: BattleOrders;
+  readonly unlockedGuardSorties?: readonly GuardSortieId[];
+  readonly commanderId?: UnitId;
+  readonly commissions?: Commissions;
 }
 
 /**
@@ -209,6 +229,7 @@ export function createDefaultBattleRules(regionId = "theatre"): BattleRules {
     field: createArticlesField(asRegionId(regionId)),
     orders: createBattleOrders([]),
     unlockedGuardSorties: [],
+    commissions: [],
   };
 }
 
@@ -250,7 +271,7 @@ export interface BattleSetup {
    * Guard Sorties and the commander. Omit it for a sandbox action, which gets
    * {@link createDefaultBattleRules} — ordinary ground under no standing order.
    */
-  readonly rules?: BattleRules;
+  readonly rules?: BattleRulesInit;
 }
 
 /** Whether the battle is still being fought or has concluded. */
@@ -397,7 +418,7 @@ function assertSetup(setup: BattleSetup): void {
  * programmer/data mistakes, not in-world outcomes), so they throw rather than
  * quietly changing the rules a battle is fought under.
  */
-function assertRules(rules: BattleRules, unitIds: ReadonlySet<string>): void {
+function assertRules(rules: BattleRulesInit, unitIds: ReadonlySet<string>): void {
   if (rules === null || typeof rules !== "object") {
     throw new BattleSetupError("battle rules must be an object");
   }
@@ -418,7 +439,7 @@ function assertRules(rules: BattleRules, unitIds: ReadonlySet<string>): void {
     );
   }
   const seenUnlocks = new Set<string>();
-  for (const guardSortieId of rules.unlockedGuardSorties) {
+  for (const guardSortieId of rules.unlockedGuardSorties ?? []) {
     if (!isValidId(guardSortieId)) {
       throw new BattleSetupError("every unlocked Guard Sortie must have a non-empty id");
     }
@@ -426,6 +447,14 @@ function assertRules(rules: BattleRules, unitIds: ReadonlySet<string>): void {
       throw new BattleSetupError(`duplicate unlocked Guard Sortie: ${guardSortieId}`);
     }
     seenUnlocks.add(guardSortieId);
+  }
+  for (const entry of rules.commissions ?? []) {
+    if (entry === null || typeof entry !== "object" || !isValidId(entry.unitId)) {
+      throw new BattleSetupError("every Commission must name a soldier");
+    }
+    if (!unitIds.has(entry.unitId)) {
+      throw new BattleSetupError(`the commissioned soldier "${entry.unitId}" is not deployed`);
+    }
   }
   if (rules.commanderId !== undefined && !unitIds.has(rules.commanderId)) {
     throw new BattleSetupError(
@@ -439,7 +468,7 @@ function assertRules(rules: BattleRules, unitIds: ReadonlySet<string>): void {
  * arrays: a caller that mutates its own posting cannot reach into a live
  * battle. `createBattle` is the one place that decides this.
  */
-function copyBattleRules(rules: BattleRules): BattleRules {
+function copyBattleRules(rules: BattleRulesInit): BattleRules {
   return {
     field: { regionId: rules.field.regionId, lawless: rules.field.lawless },
     orders: {
@@ -447,8 +476,9 @@ function copyBattleRules(rules: BattleRules): BattleRules {
       maxArticles: rules.orders.maxArticles,
       lawless: rules.orders.lawless,
     },
-    unlockedGuardSorties: rules.unlockedGuardSorties.slice(),
+    unlockedGuardSorties: (rules.unlockedGuardSorties ?? []).slice(),
     ...(rules.commanderId === undefined ? {} : { commanderId: rules.commanderId }),
+    commissions: (rules.commissions ?? []).map((entry) => ({ unitId: entry.unitId })),
   };
 }
 

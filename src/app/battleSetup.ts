@@ -65,10 +65,12 @@ import { actionAbilitiesForSkillset, findAbility } from "../data/abilities";
 import { findEnemy, hasOrderOfBattle, orderOfBattleFor } from "../data/enemies";
 import type { OrderOfBattleDef } from "../data/enemies/ordersOfBattle";
 import {
+  LOCATION_LIST,
   battleMapsForContract,
   getBattleMap,
   isBattleMapKey,
   type BattleMapDef,
+  type LocationDef,
 } from "../data/maps";
 import { battleMapToTerrainMap } from "../data/maps/layout";
 import type { AbilityDef, ContractDef, EnemyDef } from "../data/schema";
@@ -82,6 +84,21 @@ import { asAbilityId, asConditionId, asUnitId } from "../engine/ids";
 import { deriveUnitPostStats } from "../engine/progression/posts";
 import type { Seed } from "../engine/rng";
 import { createUnit, type Unit } from "../engine/unit";
+import {
+  createArticlesField,
+  createFieldOrders,
+  createNoMansLand,
+  hasProvost,
+  type Battlefield,
+} from "../engine/rules/noMansLand";
+import { createProvost, PROVOST_POST_ID } from "../engine/provost";
+import type { BattleOrders } from "../engine/actions/orders";
+import type { ArticleDef } from "../data/schema";
+import type { BattleRules } from "../engine/battle";
+import type { Commissions } from "../engine/rules/articles";
+import { asGuardSortieId, asRegionId, type GuardSortieId, type UnitId } from "../engine/ids";
+import { inBounds } from "../engine/grid";
+import { isPassableAt } from "../engine/terrain";
 
 /* --------------------------------------------------------------------------
  * Tunables (Phase 13 owns the final balance pass)
@@ -98,6 +115,21 @@ export const DEFAULT_MOVE_RATE = 4;
 
 /** Fallback Climb (Jump) rate; see {@link DEFAULT_MOVE_RATE}. */
 export const DEFAULT_JUMP_RATE = 2;
+
+/**
+ * The soldier id the deployed Provost Marshal carries (T173). It is a stable
+ * engine handle rather than an authored unit, so `findProvost` and a replay both
+ * recognise the arbiter without a content lookup.
+ */
+export const DEPLOYED_PROVOST_ID: UnitId = asUnitId("provost");
+
+/**
+ * The great-power school the deployed marshal nominally belongs to. It is
+ * fiction only — neutrality is a property of the **side**, not the power
+ * (`src/engine/provost.ts`) — so the arbiter is hostile to no one whichever
+ * school the field's convention names.
+ */
+export const DEPLOYED_PROVOST_POWER = "france" as const;
 
 /**
  * Contract kinds that actually field a detachment. `detachment` contracts
@@ -467,6 +499,155 @@ function assertDeployable(contract: ContractDef, map: BattleMapDef): void {
   }
 }
 
+/* --------------------------------------------------------------------------
+ * The legal regime (T173)
+ * ------------------------------------------------------------------------ */
+
+/**
+ * What the campaign layer tells `buildBattleFromContract` about the day and the
+ * company. Everything here is authored/campaign data — the deployment helper
+ * never decides a posting or a story gate itself.
+ */
+export interface BattleDeploymentOptions {
+  /**
+   * The day's Articles of War to post (`dailyArticlesFor(save).articles`).
+   * Empty by default: a battle with no posting carried in is fought under no
+   * standing order, exactly as it was before T173.
+   */
+  readonly articles?: readonly ArticleDef[];
+  /**
+   * The region's field regime. Omitted means it is derived from the map's
+   * location: a No-Man's Land location fields no Provost (T065).
+   */
+  readonly field?: Battlefield;
+  /** The Guard Sorties the story has unlocked (T062/T077). */
+  readonly unlockedGuardSorties?: readonly GuardSortieId[];
+  /** The company commander's soldier id, for the Red Card game-over rule. */
+  readonly commanderId?: UnitId;
+  /** The soldiers holding a Commission (hero medal, T059), immune to removal. */
+  readonly commissions?: Commissions;
+}
+
+/**
+ * The legal regime a battle at `map` is fought under, resolved from the
+ * authored location rather than guessed by the caller. `locations.ts` flags a
+ * No-Man's Land (the Highlands, mapping §9), so the regime is content.
+ */
+/** Location lookup by id, so resolving a regime costs nothing per deployment. */
+const LOCATION_LOOKUP: ReadonlyMap<string, LocationDef> = new Map(
+  LOCATION_LIST.map((location) => [location.id as string, location]),
+);
+
+export function battlefieldFor(map: BattleMapDef): Battlefield {
+  const location = LOCATION_LOOKUP.get(map.locationId);
+  const regionId = asRegionId(location?.regionId ?? map.locationId);
+  return location?.isNoMansLand === true
+    ? createNoMansLand(regionId)
+    : createArticlesField(regionId);
+}
+
+/**
+ * Assemble the {@link BattleRules} bundle a battle is created with: the field's
+ * regime, the posting that regime actually permits, the story unlocks and the
+ * commander.
+ *
+ * A No-Man's Land drops any supplied posting (`createFieldOrders`, T065), so a
+ * lawless field can never carry an Article — the regime wins over the caller,
+ * which is the whole point of the rule.
+ */
+export function battleRulesFor(
+  map: BattleMapDef,
+  options: BattleDeploymentOptions = {},
+): BattleRules {
+  const field = options.field ?? battlefieldFor(map);
+  const orders: BattleOrders = createFieldOrders(field, options.articles ?? []);
+  return {
+    field,
+    orders,
+    unlockedGuardSorties: (options.unlockedGuardSorties ?? []).map((id) => asGuardSortieId(id)),
+    ...(options.commanderId === undefined ? {} : { commanderId: options.commanderId }),
+    commissions: (options.commissions ?? []).map((entry) => ({ unitId: entry.unitId })),
+  };
+}
+
+/**
+ * The Provost Marshal's tile: the first free square **outside both deployment
+ * zones**, scanned row by row, so the choice is deterministic and depends only
+ * on the board.
+ *
+ * The arbiter deliberately keeps out of the deployment zones. A zone tile that
+ * happens to be free today (the roster is smaller than the zone) is a slot
+ * somebody will march into, and a marshal parked on the parade ground reads as
+ * a member of the detachment rather than an observer. Returns `undefined` when
+ * the board has no room for the marshal at all — a legitimate (if degenerate)
+ * map, so a battle never fails over it.
+ */
+export function provostTileFor(map: BattleMapDef, units: readonly Unit[]): Coord | undefined {
+  const occupied = new Set(units.map((unit) => `${unit.at.x},${unit.at.y}`));
+  for (const zone of map.deployment) {
+    for (const tile of zone.tiles) occupied.add(`${tile.x},${tile.y}`);
+  }
+  const terrain = battleMapToTerrainMap(map);
+  for (let y = 0; y < terrain.grid.height; y++) {
+    for (let x = 0; x < terrain.grid.width; x++) {
+      const at = coord(x, y);
+      if (!inBounds(terrain.grid, at)) continue;
+      if (occupied.has(`${x},${y}`)) continue;
+      if (!isPassableAt(terrain, at)) continue;
+      return at;
+    }
+  }
+  return undefined;
+}
+
+/**
+ * Deploy the neutral arbiter when the ground has a Provost (T065/T066). A
+ * lawless No-Man's Land fields none, and a board with no free tile fields none
+ * — both are in-world facts rather than faults.
+ */
+export function deployProvost(map: BattleMapDef, units: readonly Unit[]): Unit | undefined {
+  if (!hasProvost(battlefieldFor(map))) return undefined;
+  if (units.some((unit) => unit.postId === PROVOST_POST_ID)) return undefined;
+  const at = provostTileFor(map, units);
+  if (at === undefined) return undefined;
+  return createProvost({
+    id: DEPLOYED_PROVOST_ID,
+    power: DEPLOYED_PROVOST_POWER,
+    at,
+    facing: "south",
+  });
+}
+
+/**
+ * The soldier ids the company will actually field on `map`, in roster order and
+ * capped by the deployment zone — the same slice {@link deployCompany} takes.
+ *
+ * Exposed because the campaign layer needs it to answer two questions the
+ * deployment helper must not answer for itself: who commands this action, and
+ * which of the fielded soldiers hold a Commission. It is a pure roster query —
+ * no unit is built.
+ */
+export function fieldedCompanyIds(company: Company, map: BattleMapDef): readonly UnitId[] {
+  const slots = deploymentTiles(map, "company").length;
+  return company.roster.slice(0, slots).map((member) => member.unit.id);
+}
+
+/**
+ * The company commander for an action (T058, mapping §3): the senior soldier
+ * the deployment zone actually fields, or `undefined` when nobody takes the
+ * field. The roster is authored in precedence order (the colour guard and staff
+ * officers first), so "the first soldier posted" is the company's commander.
+ */
+export function commanderFor(
+  company: Company,
+  map: BattleMapDef,
+  explicit?: UnitId,
+): UnitId | undefined {
+  const fielded = fieldedCompanyIds(company, map);
+  if (explicit !== undefined) return fielded.includes(explicit) ? explicit : undefined;
+  return fielded[0];
+}
+
 /**
  * Build the deterministic battle a combat contract is fought on.
  *
@@ -490,6 +671,7 @@ export function buildBattleFromContract(
   company: Company,
   contract: ContractDef,
   map: BattleMapDef,
+  options: BattleDeploymentOptions = {},
 ): BattleState {
   assertDeployable(contract, map);
 
@@ -506,10 +688,16 @@ export function buildBattleFromContract(
     ...enemyActions(enemyDeployment.defs),
   ]).map(actionSpecFromAbility);
 
+  // The arbiter stands on the field, not on either side (T066/T173), so it is
+  // deployed after both detachments and takes the first free tile.
+  const fielded: Unit[] = [...companyDeployment.units, ...enemyDeployment.units];
+  const provost = deployProvost(map, fielded);
+
   return createBattle(seed, {
     map: battleMapToTerrainMap(map),
-    units: [...companyDeployment.units, ...enemyDeployment.units],
+    units: provost === undefined ? fielded : [...fielded, provost],
     abilities: actions,
     objective: map.objective,
+    rules: battleRulesFor(map, options),
   });
 }

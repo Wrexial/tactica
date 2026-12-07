@@ -2018,7 +2018,7 @@ and keep the default (no bundle) exactly as playable as today. Nothing reads it
 yet — this task is the seam, not the behaviour.
 
 ### T173 — Deploy the Provost Marshal and post the day's Articles
-- status: todo
+- status: done
 - deps: [T172, T066, T055]
 - files: src/app/battleSetup.ts, src/engine/provost.ts, tests/unit/battleSetup.test.ts, tests/unit/maps.test.ts
 - verify: npm run test -- --run tests/unit/battleSetup.test.ts tests/unit/maps.test.ts

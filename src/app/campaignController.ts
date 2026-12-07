@@ -43,7 +43,9 @@
  *   campaign action is as replayable as a hand-played one.
  * - **Data-driven** — which contract posts which board is content
  *   (`src/data/contracts`, `src/data/maps`); the seed is derived from the save
- *   so the same campaign always fights the same battle.
+ *   so the same campaign always fights the same battle. The **posting** is too:
+ *   the day's Articles (`dailyArticlesFor`) ride into the battle with the
+ *   company, so a campaign action is fought under the law of its day (T173).
  * - **Fail loud, fail early** — an unauthored contract or a combat contract
  *   with no board throws rather than fielding a half-empty action.
  *
@@ -80,7 +82,13 @@ import { createCampaignProgress, createCampaignSave, type CampaignSave } from ".
 import { DEFAULT_CONTROL_POLICY, autoBattleAllies, isAiControlled } from "./autoBattle";
 import { createBattleController, type BattleController } from "./battleController";
 import { AGGRESSIVE_FIELD_AI, runAiUntilPlayer } from "./battleRunner";
-import { battleMapFor, buildBattleFromContract, isCombatContract } from "./battleSetup";
+import {
+  battleMapFor,
+  buildBattleFromContract,
+  commanderFor,
+  isCombatContract,
+} from "./battleSetup";
+import { dailyArticlesFor } from "./campaign";
 import {
   acceptContract,
   advanceCampaignDay,
@@ -343,6 +351,10 @@ export function startCampaignBattle(state: CampaignState, contractId: ContractId
     save.company,
     contract,
     map,
+    {
+      articles: dailyArticlesFor(save).articles,
+      commanderId: commanderFor(save.company, map),
+    },
   );
   const opened: CampaignState = { save, contractId, battle, result: null };
   return advanceCampaignBattle(opened).state;

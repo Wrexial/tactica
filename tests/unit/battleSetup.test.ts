@@ -21,12 +21,17 @@ import {
   BattleDeploymentError,
   actionSpecFromAbility,
   battleMapFor,
+  battleRulesFor,
+  battlefieldFor,
   buildBattleFromContract,
+  commanderFor,
   isCombatContract,
 } from "../../src/app/battleSetup";
+import { ARTICLE_LIST } from "../../src/data/articles";
+import { isProvostUnit } from "../../src/engine/provost";
 import { createCompany, type Company, type RosterMemberInit } from "../../src/engine/company";
 import { coord } from "../../src/engine/grid";
-import { asCompanyId, asPostId, asUnitId } from "../../src/engine/ids";
+import { asCompanyId, asGuardSortieId, asPostId, asUnitId } from "../../src/engine/ids";
 import { createPostAssignment } from "../../src/engine/progression/posts";
 import { hashBattleState } from "../../src/engine/serialize";
 import { createUnit } from "../../src/engine/unit";
@@ -448,5 +453,125 @@ describe("orders of battle (T118)", () => {
     // The nine maps a combat contract can reach all carry a garrison.
     expect(ORDER_OF_BATTLE_MAP_IDS.length).toBeGreaterThanOrEqual(9);
     expect(new Set(ORDER_OF_BATTLE_MAP_IDS).size).toBe(ORDER_OF_BATTLE_MAP_IDS.length);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T173 — the posting and the arbiter reach the field
+ *
+ * A campaign battle must be fought under the law of its day, with a Provost
+ * Marshal on the ground, and a lawless No-Man's Land must have neither. These
+ * tests pin the deployment half: which regime a map resolves to, which posting
+ * survives it, and where (and whether) the arbiter stands.
+ * ------------------------------------------------------------------------ */
+
+describe("the legal regime of a deployment (T173)", () => {
+  const contract = CONTRACTS["break-the-bridge"];
+  const map = BATTLE_MAPS["sainte-colombe-bridge"];
+
+  it("resolves an ordinary location to Articles in force", () => {
+    const field = battlefieldFor(map);
+    expect(field.lawless).toBe(false);
+    const rules = battleRulesFor(map, { articles: [ARTICLE_LIST[0]!] });
+    expect(rules.orders.articles.map((article) => article.id)).toEqual([ARTICLE_LIST[0]!.id]);
+    expect(rules.orders.lawless).toBe(false);
+  });
+
+  it("resolves a No-Man's Land location to a lawless, empty regime", () => {
+    const highlands = BATTLE_MAPS["highland-pass"];
+    expect(battlefieldFor(highlands).lawless).toBe(true);
+    const rules = battleRulesFor(highlands, { articles: [ARTICLE_LIST[0]!] });
+    expect(rules.orders.articles).toEqual([]);
+    expect(rules.orders.lawless).toBe(true);
+  });
+
+  it("keeps a sandbox deployment under no standing order", () => {
+    const battle = buildBattleFromContract(SEED, companyOf(4), contract, map);
+    expect(battle.rules.orders.articles).toEqual([]);
+    expect(battle.rules.field.lawless).toBe(false);
+  });
+
+  it("posts the day's Articles on the field", () => {
+    const battle = buildBattleFromContract(SEED, companyOf(4), contract, map, {
+      articles: [ARTICLE_LIST[0]!],
+    });
+    expect(battle.rules.orders.articles.map((article) => article.id)).toEqual([
+      ARTICLE_LIST[0]!.id,
+    ]);
+  });
+
+  it("carries the story unlocks and the commander into the battle", () => {
+    const company = companyOf(4);
+    const commander = commanderFor(company, map);
+    const battle = buildBattleFromContract(SEED, company, contract, map, {
+      unlockedGuardSorties: [asGuardSortieId("old-guard")],
+      commanderId: commander,
+    });
+    expect(battle.rules.unlockedGuardSorties).toEqual(["old-guard"]);
+    expect(battle.rules.commanderId).toBe(commander);
+    expect(commander).toBe(company.roster[0]!.unit.id);
+  });
+
+  it("drops an explicit commander the deployment zone cannot field", () => {
+    // The bridge fields three soldiers, so the fourth never takes the ground.
+    const company = companyOf(6);
+    const reserve = company.roster[5]!.unit.id;
+    expect(commanderFor(company, map, reserve)).toBeUndefined();
+  });
+
+  it("deploys a neutral Provost Marshal off the deployment zones", () => {
+    const battle = buildBattleFromContract(SEED, companyOf(4), contract, map, {
+      articles: [ARTICLE_LIST[0]!],
+    });
+    const marshals = battle.units.filter(isProvostUnit);
+    expect(marshals).toHaveLength(1);
+    const marshal = marshals[0]!;
+    expect(marshal.side).toBe("neutral");
+    const zoned = [...tilesFor(map, "company"), ...tilesFor(map, "enemy")];
+    expect(zoned.some((tile) => tile.x === marshal.at.x && tile.y === marshal.at.y)).toBe(false);
+    // Nobody else stands there, and the arbiter is not hostile to either side.
+    expect(
+      battle.units.filter((unit) => unit.at.x === marshal.at.x && unit.at.y === marshal.at.y),
+    ).toHaveLength(1);
+    expect(marshal.stats.atk).toBe(0);
+  });
+
+  it("deploys no Provost at all in a No-Man's Land", () => {
+    const highlands = BATTLE_MAPS["highland-pass"];
+    const highlandContract = CONTRACTS["carry-the-pass"];
+    const battle = buildBattleFromContract(SEED, companyOf(4), highlandContract, highlands, {
+      articles: [ARTICLE_LIST[0]!],
+    });
+    expect(battle.units.filter(isProvostUnit)).toHaveLength(0);
+    expect(battle.rules.field.lawless).toBe(true);
+  });
+
+  it("keeps the deployment deterministic with the arbiter on the field", () => {
+    const company = companyOf(4);
+    const first = buildBattleFromContract(SEED, company, contract, map, {
+      articles: [ARTICLE_LIST[0]!],
+    });
+    const second = buildBattleFromContract(SEED, company, contract, map, {
+      articles: [ARTICLE_LIST[0]!],
+    });
+    expect(hashBattleState(second)).toBe(hashBattleState(first));
+  });
+
+  it("places the arbiter on the same ground on every campaign board", () => {
+    for (const candidate of CONTRACT_LIST) {
+      if (!isCombatContract(candidate)) continue;
+      const board = battleMapFor(candidate);
+      if (board === null) continue;
+      const battle = buildBattleFromContract(SEED, companyOf(4), candidate, board);
+      const marshals = battle.units.filter(isProvostUnit);
+      if (battle.rules.field.lawless) {
+        expect(marshals).toHaveLength(0);
+        continue;
+      }
+      expect(marshals).toHaveLength(1);
+      const zoned = [...tilesFor(board, "company"), ...tilesFor(board, "enemy")];
+      const at = marshals[0]!.at;
+      expect(zoned.some((tile) => tile.x === at.x && tile.y === at.y)).toBe(false);
+    }
   });
 });
