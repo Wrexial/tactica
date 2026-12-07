@@ -13,11 +13,19 @@ import {
   type GuardSortieSpec,
 } from "../../src/engine/actions/guardSortie";
 import { executeVolley, scaleVolleyPower, type VolleySpec } from "../../src/engine/actions/volley";
-import { createBattle, findUnit, type BattleState } from "../../src/engine/battle";
+import { createBattle, findUnit, step, type BattleState } from "../../src/engine/battle";
 import { unitTarget, type Target } from "../../src/engine/commands";
 import { isBattleEvent, type BattleEvent } from "../../src/engine/events";
 import { coord, type Coord } from "../../src/engine/grid";
-import { asAbilityId, asArticleId, asPostId, asUnitId, type UnitId } from "../../src/engine/ids";
+import {
+  asAbilityId,
+  asArticleId,
+  asConditionId,
+  asPostId,
+  asRegionId,
+  asUnitId,
+  type UnitId,
+} from "../../src/engine/ids";
 import {
   applyCourtMartial,
   articleSubjectOfAction,
@@ -38,6 +46,14 @@ import {
 } from "../../src/engine/rules/honour";
 import { Rng } from "../../src/engine/rng";
 import { createTerrainMap } from "../../src/engine/terrain";
+import type { ActionSpec } from "../../src/engine/actions/resolve";
+import { articleBreaches, articleSubjectForCandidate } from "../../src/ai/utility";
+import { createProvost } from "../../src/engine/provost";
+import {
+  createArticlesField,
+  createFieldOrders,
+  createNoMansLand,
+} from "../../src/engine/rules/noMansLand";
 import {
   HONOUR_MAX,
   createUnit,
@@ -625,5 +641,294 @@ describe("Guard Sorties — spending the full Honour cap", () => {
     expect(result.ok).toBe(true);
     expect(result.honourSpent).toBe(GUARD_SORTIE_COST);
     expect(findUnit(result.state, G_CALLER)?.judgePoints).toBe(0);
+  });
+});
+
+/* ==========================================================================
+ * T174 — the Articles are in force in a live battle
+ *
+ * Everything above drives the rules modules directly. This block drives them
+ * through `step`, which is where the retheme's law had never reached: the
+ * posting rides in on `BattleState.rules` (T172/T173), the Provost stands on
+ * the field (T173), and a resolved action is judged — charged or instant — so
+ * `articleBroken`, `reprimandIssued` and `courtMartialIssued` finally fire.
+ * ======================================================================== */
+
+describe("Articles of War — enforced by `step` (T174)", () => {
+  /** A flat board big enough for two lines and a marshal's corner. */
+  const BOARD = createTerrainMap(14, 10, "field");
+
+  /**
+   * A battle with the suite's posting in force and a Provost Marshal posted.
+   * The acting soldier is the fastest, so it holds the opening turn.
+   */
+  function lawBattle(options: {
+    readonly units?: readonly Unit[];
+    readonly posting?: readonly ArticleDef[];
+    readonly lawless?: boolean;
+    readonly withProvost?: boolean;
+    readonly commanderId?: UnitId;
+    readonly specs?: readonly ActionSpec[];
+  }) {
+    const units = [...(options.units ?? lawRoster())];
+    if (options.withProvost !== false) {
+      units.push(
+        createProvost({
+          id: asUnitId("provost"),
+          power: "france",
+          at: coord(13, 0),
+        }),
+      );
+    }
+    const field =
+      options.lawless === true
+        ? createNoMansLand(asRegionId("the-highlands"))
+        : createArticlesField(asRegionId("blackwood"));
+    return createBattle(7, {
+      map: BOARD,
+      units,
+      abilities: options.specs ?? [],
+      rules: {
+        field,
+        orders: createFieldOrders(field, options.posting ?? POSTING),
+        unlockedGuardSorties: [],
+        ...(options.commanderId === undefined ? {} : { commanderId: options.commanderId }),
+      },
+    });
+  }
+
+  /** An instant Fire-element action, which `no-fire` forbids. */
+  const INCENDIARY: ActionSpec = {
+    id: asAbilityId("burning-shell"),
+    mpCost: 0,
+    chargeTime: 0,
+    range: 6,
+    power: 40,
+    target: "enemy",
+    effects: [{ kind: "steel", power: 40, element: "fire" }],
+  };
+
+  /** A charged action that inflicts the condition `no-poison` court-martials. */
+  const POISONED_SHOT: ActionSpec = {
+    id: asAbilityId("ragged-ball"),
+    mpCost: 0,
+    chargeTime: 3,
+    range: 6,
+    power: 30,
+    target: "enemy",
+    effects: [{ kind: "steel", power: 30, inflicts: [asConditionId("poison")] }],
+  };
+
+  it("rules on an instant action that breaks a forbidding Article", () => {
+    const state = lawBattle({ specs: [INCENDIARY] });
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: INCENDIARY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    expect(result.rejection).toBeUndefined();
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("articleBroken");
+    expect(kinds).toContain("reprimandIssued");
+    // The reprimand is on the offender's record and the turn still ended.
+    expect(kinds).toContain("turnEnded");
+    expect(result.state.rules.reprimands).toEqual([{ unitId: actor, reprimands: 1 }]);
+  });
+
+  it("escalates a second breach on the same day to a Court-Martial", () => {
+    const state = lawBattle({ specs: [INCENDIARY] });
+    const actor = state.currentActorId as UnitId;
+    const act = {
+      kind: "act" as const,
+      unitId: actor,
+      abilityId: INCENDIARY.id,
+      target: { kind: "unit" as const, unitId: ENEMY_ID },
+    };
+
+    // Wait until the offending soldier holds a turn again, then break it twice.
+    let working = state;
+    const breaches: string[][] = [];
+    for (let turn = 0; turn < 12 && breaches.length < 2; turn++) {
+      const current = working.currentActorId as UnitId;
+      if (current === actor) {
+        const result = step(working, act);
+        expect(result.rejection).toBeUndefined();
+        breaches.push(result.events.map((event) => event.kind));
+        working = result.state;
+      } else {
+        working = step(working, { kind: "wait", unitId: current }).state;
+      }
+    }
+
+    expect(breaches).toHaveLength(2);
+    expect(breaches[0]).toContain("reprimandIssued");
+    expect(breaches[0]).not.toContain("courtMartialIssued");
+    expect(breaches[1]).toContain("courtMartialIssued");
+    expect(breaches[1]).toContain("unitRemoved");
+    // The court-martialled soldier has left the field.
+    expect(working.units.some((unit) => unit.id === actor)).toBe(false);
+  });
+
+  it("ends the battle in defeat when a Red Card removes the commander", () => {
+    const state = lawBattle({
+      units: [
+        makeUnit(SOLDIER_ID, coord(2, 1), "company", { stats: { ...BASE_STATS, spd: 40 } }),
+        makeUnit(ENEMY_ID, coord(11, 3), "enemy"),
+      ],
+      specs: [POISONED_SHOT],
+      commanderId: SOLDIER_ID,
+    });
+    const actor = state.currentActorId as UnitId;
+    expect(actor).toBe(SOLDIER_ID);
+
+    let working = state;
+    let ended = false;
+    for (let turn = 0; turn < 10 && !ended; turn++) {
+      const current = working.currentActorId;
+      if (current === null) break;
+      if (current === actor) {
+        const result = step(working, {
+          kind: "act",
+          unitId: actor,
+          abilityId: POISONED_SHOT.id,
+          target: { kind: "unit", unitId: ENEMY_ID },
+        });
+        expect(result.rejection).toBeUndefined();
+        working = result.state;
+        ended = working.phase === "finished";
+      } else {
+        working = step(working, { kind: "wait", unitId: current }).state;
+      }
+    }
+
+    expect(ended).toBe(true);
+    expect(working.outcome).toBe("companyDefeat");
+  });
+
+  it("judges a charged action when it lands, not when it is declared", () => {
+    const state = lawBattle({ specs: [POISONED_SHOT] });
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: POISONED_SHOT.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+
+    // The declaration charges; the Article is not judged yet.
+    expect(result.events.map((event) => event.kind)).toContain("chargeStarted");
+    expect(result.events.map((event) => event.kind)).not.toContain("articleBroken");
+    expect(result.state.rules.reprimands).toEqual([]);
+  });
+
+  it("issues nothing on a lawless No-Man's Land", () => {
+    const state = lawBattle({ specs: [INCENDIARY], lawless: true });
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: INCENDIARY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).not.toContain("articleBroken");
+    expect(kinds).not.toContain("reprimandIssued");
+    expect(result.state.rules.reprimands).toEqual([]);
+  });
+
+  it("issues nothing when no Provost Marshal stands on the field", () => {
+    const state = lawBattle({ specs: [INCENDIARY], withProvost: false });
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: INCENDIARY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).not.toContain("articleBroken");
+    expect(result.state.rules.reprimands).toEqual([]);
+  });
+
+  it("resolves an ordinary battle under no posting exactly as before", () => {
+    const state = createBattle(7, {
+      map: BOARD,
+      units: lawRoster(),
+      abilities: [INCENDIARY],
+    });
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "act",
+      unitId: actor,
+      abilityId: INCENDIARY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+    });
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("abilityResolved");
+    expect(kinds).not.toContain("articleBroken");
+    expect(result.state.rules.reprimands).toEqual([]);
+  });
+
+  it("shields a commissioned soldier from a Court-Martial", () => {
+    const state = lawBattle({
+      units: [
+        makeUnit(SOLDIER_ID, coord(2, 1), "company", { stats: { ...BASE_STATS, spd: 40 } }),
+        makeUnit(ENEMY_ID, coord(11, 3), "enemy"),
+      ],
+      specs: [POISONED_SHOT],
+    });
+    // A Commission on the offender: the grave Article draws a card, never a
+    // removal. Rebuilt with the shield in the rules, since a battle that also
+    // names a commander would end in defeat before the shield was read.
+    const shielded = createBattle(7, {
+      map: BOARD,
+      units: state.units,
+      abilities: [POISONED_SHOT],
+      rules: {
+        field: createArticlesField(asRegionId("blackwood")),
+        orders: createFieldOrders(createArticlesField(asRegionId("blackwood")), POSTING),
+        unlockedGuardSorties: [],
+        commissions: [commission(SOLDIER_ID)],
+      },
+    });
+    const actor = shielded.currentActorId as UnitId;
+    expect(actor).toBe(SOLDIER_ID);
+
+    let working = shielded;
+    const kinds: string[] = [];
+    for (let turn = 0; turn < 10; turn++) {
+      const current = working.currentActorId;
+      if (current === null) break;
+      if (current === actor) {
+        const result = step(working, {
+          kind: "act",
+          unitId: actor,
+          abilityId: POISONED_SHOT.id,
+          target: { kind: "unit", unitId: ENEMY_ID },
+        });
+        expect(result.rejection).toBeUndefined();
+        kinds.push(...result.events.map((event) => event.kind));
+        working = result.state;
+      } else {
+        working = step(working, { kind: "wait", unitId: current }).state;
+      }
+    }
+
+    expect(kinds).toContain("articleBroken");
+    expect(kinds).not.toContain("courtMartialIssued");
+    expect(working.units.some((unit) => unit.id === actor)).toBe(true);
+  });
+
+  it("agrees with the AI on what a breach is", () => {
+    // The AI avoids breaches through `articleBreaches`; the Provost rules on
+    // them through `detectArticles`. One definition, two callers.
+    const state = lawBattle({ specs: [INCENDIARY] });
+    const actor = findUnit(state, state.currentActorId as UnitId)!;
+    const subject = articleSubjectForCandidate(actor, INCENDIARY, false);
+    const breaches = articleBreaches(state.rules.orders, subject);
+    expect(breaches.map((match) => match.article.id)).toEqual(["no-fire"]);
   });
 });

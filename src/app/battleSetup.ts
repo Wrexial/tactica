@@ -567,6 +567,7 @@ export function battleRulesFor(
     unlockedGuardSorties: (options.unlockedGuardSorties ?? []).map((id) => asGuardSortieId(id)),
     ...(options.commanderId === undefined ? {} : { commanderId: options.commanderId }),
     commissions: (options.commissions ?? []).map((entry) => ({ unitId: entry.unitId })),
+    reprimands: [],
   };
 }
 

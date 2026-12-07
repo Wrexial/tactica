@@ -57,6 +57,7 @@ import { traitKindOf, withTraits, type TraitOptions } from "../traits";
 import { scheduleCharge, type ResolvedCharge } from "../turn";
 import { isOutOfAction, type Unit } from "../unit";
 import { executeAbility, type AbilityEffect, type AbilitySpec } from "./ability";
+import { judgeResolution } from "./articles";
 
 /* --------------------------------------------------------------------------
  * Errors
@@ -595,7 +596,15 @@ export function declareOrResolveAction(
   // is deterministic from the seed.
   const rng = Rng.fromState(state.tempo.rng);
   const resolved = applyAbilityEffects({ ...state, units }, actor, effective, target, rng, events);
-  return { ...resolved, tempo: { ...resolved.tempo, rng: rng.getState() } };
+  // T174 — judge the landed action against the day's Articles before the turn
+  // closes, so a breach's card and any removal belong to this resolution.
+  const judged = judgeResolution(
+    { ...resolved, tempo: { ...resolved.tempo, rng: rng.getState() } },
+    actor,
+    effective,
+    events,
+  );
+  return { ...judged.state, tempo: { ...judged.state.tempo, rng: rng.getState() } };
 }
 
 /**
@@ -660,6 +669,11 @@ export function resolveCompletedCharges(
       if (target !== undefined) {
         const effective = effectiveSpecOf(working, actor, spec);
         working = applyAbilityEffects(working, actor, effective, target, rng, events);
+        // T174 — the Articles are judged at **resolution**, not declaration, so
+        // a wind-up whose caster fell or whose target walked off is never
+        // punished for an action that did not happen.
+        const judged = judgeResolution(working, actor, effective, events);
+        working = judged.state;
       }
     }
   }

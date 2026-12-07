@@ -2037,7 +2037,7 @@ authored data, not a caller's guess. Update the campaign controller to pass
 `dailyArticlesFor(save)`.
 
 ### T174 — Rule on Article breaches when an action resolves
-- status: todo
+- status: done
 - deps: [T173, T056, T057]
 - files: src/engine/actions/resolve.ts, src/engine/battle.ts, tests/unit/battle.test.ts, tests/unit/law.test.ts
 - verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/law.test.ts

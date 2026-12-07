@@ -203,6 +203,22 @@ export interface BattleRules {
    * and replay the shield without reaching into the campaign roster.
    */
   readonly commissions: Commissions;
+  /**
+   * **Reprimands** (FFTA Yellow Cards) each soldier already carries, in
+   * deployment order (T174). Escalation is per soldier across a whole battle —
+   * a second offence draws a Court-Martial — so the count has to live in the
+   * battle state rather than be re-derived from the event log (a save that
+   * restores mid-battle would otherwise forget it). Kept as plain `{ unitId,
+   * reprimands }` pairs so the value stays JSON-safe.
+   */
+  readonly reprimands: readonly ReprimandRecord[];
+}
+
+/** One soldier's carried Reprimands, keyed by the soldier's id (T174). */
+export interface ReprimandRecord {
+  readonly unitId: UnitId;
+  /** Reprimands carried so far, `>= 1` (a zero count is simply omitted). */
+  readonly reprimands: number;
 }
 
 /**
@@ -216,6 +232,12 @@ export interface BattleRulesInit {
   readonly unlockedGuardSorties?: readonly GuardSortieId[];
   readonly commanderId?: UnitId;
   readonly commissions?: Commissions;
+  /**
+   * Reprimands each soldier already carries, for a battle restored mid-action
+   * (T174). Omitted means a clean record for everyone, which is how a fresh
+   * deployment starts.
+   */
+  readonly reprimands?: readonly ReprimandRecord[];
 }
 
 /**
@@ -230,6 +252,7 @@ export function createDefaultBattleRules(regionId = "theatre"): BattleRules {
     orders: createBattleOrders([]),
     unlockedGuardSorties: [],
     commissions: [],
+    reprimands: [],
   };
 }
 
@@ -456,6 +479,19 @@ function assertRules(rules: BattleRulesInit, unitIds: ReadonlySet<string>): void
       throw new BattleSetupError(`the commissioned soldier "${entry.unitId}" is not deployed`);
     }
   }
+  for (const entry of rules.reprimands ?? []) {
+    if (entry === null || typeof entry !== "object" || !isValidId(entry.unitId)) {
+      throw new BattleSetupError("every carried Reprimand must name a soldier");
+    }
+    if (!unitIds.has(entry.unitId)) {
+      throw new BattleSetupError(`the reprimanded soldier "${entry.unitId}" is not deployed`);
+    }
+    if (!Number.isInteger(entry.reprimands) || entry.reprimands < 1) {
+      throw new BattleSetupError(
+        `a carried Reprimand count must be a positive integer, received ${String(entry.reprimands)}`,
+      );
+    }
+  }
   if (rules.commanderId !== undefined && !unitIds.has(rules.commanderId)) {
     throw new BattleSetupError(
       `the company commander "${rules.commanderId}" is not deployed in this battle`,
@@ -479,6 +515,10 @@ function copyBattleRules(rules: BattleRulesInit): BattleRules {
     unlockedGuardSorties: (rules.unlockedGuardSorties ?? []).slice(),
     ...(rules.commanderId === undefined ? {} : { commanderId: rules.commanderId }),
     commissions: (rules.commissions ?? []).map((entry) => ({ unitId: entry.unitId })),
+    reprimands: (rules.reprimands ?? []).map((entry) => ({
+      unitId: entry.unitId,
+      reprimands: entry.reprimands,
+    })),
   };
 }
 

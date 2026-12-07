@@ -428,6 +428,18 @@ function isBattleRules(value: unknown): value is BattleRules {
   if (value.commanderId !== undefined && !isValidId(value.commanderId)) return false;
   if (!Array.isArray(value.commissions)) return false;
   if (!value.commissions.every((entry) => isRecord(entry) && isValidId(entry.unitId))) return false;
+  if (!Array.isArray(value.reprimands)) return false;
+  if (
+    !value.reprimands.every(
+      (entry) =>
+        isRecord(entry) &&
+        isValidId(entry.unitId) &&
+        isInteger(entry.reprimands) &&
+        entry.reprimands >= 1,
+    )
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -449,6 +461,10 @@ function toBattleRules(rules: BattleRules): BattleRules {
     unlockedGuardSorties: rules.unlockedGuardSorties.map((id) => asGuardSortieId(id)),
     ...(rules.commanderId === undefined ? {} : { commanderId: rules.commanderId }),
     commissions: rules.commissions.map((entry) => ({ unitId: entry.unitId })),
+    reprimands: rules.reprimands.map((entry) => ({
+      unitId: entry.unitId,
+      reprimands: entry.reprimands,
+    })),
   };
 }
 
