@@ -53,6 +53,10 @@ import {
   type TerrainTile,
 } from "./terrain";
 import type { OrdersTempo, TempoCharge, TempoEntry } from "./turn";
+import type { BattleRules } from "./battle";
+import { createBattleOrders } from "./actions/orders";
+import { createArticlesField, createNoMansLand, type Battlefield } from "./rules/noMansLand";
+import { asGuardSortieId, type RegionId } from "./ids";
 import {
   HONOUR_MAX,
   createUnit,
@@ -389,6 +393,62 @@ function isUnitArray(value: unknown): value is Unit[] {
   return Array.isArray(value) && value.length > 0 && value.every(isUnit);
 }
 
+/** Whether `value` is a JSON-safe {@link Battlefield} regime (T172). */
+function isBattlefield(value: unknown): value is Battlefield {
+  return isRecord(value) && isValidId(value.regionId) && typeof value.lawless === "boolean";
+}
+
+/**
+ * Whether `value` is a well-formed posting: an array of Articles that fits the
+ * cap, with no duplicates. A lawless field may carry none (T065).
+ */
+function isBattleOrders(value: unknown): boolean {
+  if (!isRecord(value)) return false;
+  if (!Array.isArray(value.articles)) return false;
+  if (!isNonNegativeInteger(value.maxArticles)) return false;
+  if (value.articles.length > value.maxArticles) return false;
+  if (typeof value.lawless !== "boolean") return false;
+  if (value.lawless && value.articles.length > 0) return false;
+  const seen = new Set<string>();
+  for (const article of value.articles) {
+    if (!isRecord(article) || !isValidId(article.id)) return false;
+    if (seen.has(article.id)) return false;
+    seen.add(article.id);
+  }
+  return true;
+}
+
+/** Whether `value` is a JSON-safe {@link BattleRules} bundle (T172). */
+function isBattleRules(value: unknown): value is BattleRules {
+  if (!isRecord(value)) return false;
+  if (!isBattlefield(value.field)) return false;
+  if (!isBattleOrders(value.orders)) return false;
+  if (!Array.isArray(value.unlockedGuardSorties)) return false;
+  if (!value.unlockedGuardSorties.every(isValidId)) return false;
+  if (value.commanderId !== undefined && !isValidId(value.commanderId)) return false;
+  return true;
+}
+
+/**
+ * Rebuild a validated {@link BattleRules} through the rules factories, so a
+ * deserialised battle is normalised exactly as an authored one is and any
+ * foreign keys are dropped.
+ */
+function toBattleRules(rules: BattleRules): BattleRules {
+  const field: Battlefield = rules.field.lawless
+    ? createNoMansLand(rules.field.regionId as RegionId)
+    : createArticlesField(rules.field.regionId as RegionId);
+  return {
+    field,
+    orders: createBattleOrders(rules.orders.articles, {
+      maxArticles: rules.orders.maxArticles,
+      lawless: rules.orders.lawless,
+    }),
+    unlockedGuardSorties: rules.unlockedGuardSorties.map((id) => asGuardSortieId(id)),
+    ...(rules.commanderId === undefined ? {} : { commanderId: rules.commanderId }),
+  };
+}
+
 function toObjectiveTracker(tracker: ObjectiveTracker): ObjectiveTracker {
   return {
     objective: copyObjective(tracker.objective),
@@ -455,6 +515,7 @@ export function isBattleState(value: unknown): value is BattleState {
   if (!isOneOf(BATTLE_PHASES, value.phase)) return false;
   if (value.outcome !== null && !isOneOf(BATTLE_OUTCOMES, value.outcome)) return false;
   if (value.objective !== null && !isObjectiveTracker(value.objective)) return false;
+  if (!isBattleRules(value.rules)) return false;
   if (typeof value.hasMovedThisTurn !== "boolean") return false;
   if (typeof value.hasActedThisTurn !== "boolean") return false;
   if (typeof value.started !== "boolean") return false;
@@ -588,6 +649,7 @@ export function parseBattleState(value: unknown, label = "battle state"): Battle
     phase: value.phase,
     outcome: value.outcome,
     objective: value.objective === null ? null : toObjectiveTracker(value.objective),
+    rules: toBattleRules(value.rules),
     started: value.started,
   };
 }

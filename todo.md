@@ -1982,6 +1982,175 @@ tips.
 
 ---
 
+## Phase 29 — Wire the orders into battle
+
+T170/T171 wrote down an honest gap: the Articles of War, the Provost Marshal,
+in-battle Honour, Volleys, Guard Sorties, speed/control conditions and the
+No-Man's Land aftermath all have data, rules and tests, but nothing in a live
+battle reaches them. `validateCommand` refuses `volley`/`guardSortie` as
+`unsupported`, `BattleState` carries no posting, no field regime and no
+commander, `battleSpeedOf` reads bare Speed, and `runTurnUpkeep` never asks
+whether a condition stops the soldier. This phase closes those gaps so every
+system the design doc claims is a system that actually runs.
+
+The order matters: the state shape lands first (T172), because every later task
+needs somewhere to keep the posting, the field regime and the commander. Each
+ask lands behind its own tests and each keeps `step` a pure function of
+`(state, command)`.
+
+### T172 — Carry a battle's orders, regime and commander in the state
+- status: done
+- deps: [T065, T127]
+- files: src/engine/battle.ts, src/engine/serialize.ts, tests/unit/battle.test.ts, tests/unit/determinism.test.ts
+- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/determinism.test.ts
+- done: `BattleSetup` accepts an optional `rules` bundle (the `Battlefield` regime, the `BattleOrders` posting, the unlocked Guard Sorties and the commander's id), `BattleState` stores it in a JSON-safe field, `createBattle` defaults an absent bundle to an empty non-lawless posting with nothing unlocked, and the state round-trips through `serialize.ts` byte-identically while staying deterministic.
+
+The battle state machine is deliberately free of campaign concepts (T022), and
+that was the right call while the rules modules took narrow structural views.
+It is now the wrong call: the Articles a battle is fought under, whether the
+ground is a No-Man's Land (T065) and who the company commander is (T058) are
+facts about *this* battle, and `step` cannot rule on a breach it cannot see.
+Add one optional, JSON-safe `BattleRules` value to `BattleSetup`/`BattleState`
+carrying `field: Battlefield`, `orders: BattleOrders`,
+`unlockedGuardSorties: readonly GuardSortieId[]` and `commanderId?: UnitId`.
+Validate it in `assertSetup`, teach `isBattleState`/`parseBattleState` the shape,
+and keep the default (no bundle) exactly as playable as today. Nothing reads it
+yet — this task is the seam, not the behaviour.
+
+### T173 — Deploy the Provost Marshal and post the day's Articles
+- status: todo
+- deps: [T172, T066, T055]
+- files: src/app/battleSetup.ts, src/engine/provost.ts, tests/unit/battleSetup.test.ts, tests/unit/maps.test.ts
+- verify: npm run test -- --run tests/unit/battleSetup.test.ts tests/unit/maps.test.ts
+- done: A campaign battle is deployed with the day's Articles in force and a neutral Provost Marshal standing on a free tile, a No-Man's Land battle deploys none and carries an empty lawless posting, `buildBattleFromContract` takes the posting through a new options argument (so the campaign layer, not the deployment helper, decides the day), and the sandbox/demo scenarios keep an empty posting so their fixtures do not move.
+
+`createProvost` builds the arbiter and `createFieldOrders`/`dailyArticlesFor`
+build the posting, but `buildBattleFromContract` (T118) assembles a board with
+`map`, `units`, `abilities` and `objective` only, so a campaign battle is fought
+under no law at all. Give `buildBattleFromContract` a trailing options argument
+(`articles`, `field`/region, `commanderId`, `unlockedGuardSorties`,
+`commissions`) and have it (a) pass the T172 rules bundle to `createBattle` and
+(b) place a `createProvost` marshal on the map's first free tile when the region
+has one. `src/data/maps/locations.ts` already flags `isNoMansLand` for the
+highlands; resolve the map's `locationId` to a `Battlefield` so the regime is
+authored data, not a caller's guess. Update the campaign controller to pass
+`dailyArticlesFor(save)`.
+
+### T174 — Rule on Article breaches when an action resolves
+- status: todo
+- deps: [T173, T056, T057]
+- files: src/engine/actions/resolve.ts, src/engine/battle.ts, tests/unit/battle.test.ts, tests/unit/law.test.ts
+- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/law.test.ts
+- done: A live `act` (instant or charged) and a live Volley are checked against the posting through `articleSubjectOfAction`/`detectArticles`, a breached Article runs `issueCard` and emits `articleBroken` plus `reprimandIssued` or `courtMartialIssued`/`unitRemoved` in that order, a Red Card on the commander ends the battle in defeat, a lawless No-Man's Land issues nothing, and a battle with an empty posting resolves exactly as it does today.
+
+`detectArticles`, `escalateBreach` and `applyCourtMartial` are all tested, and
+`issueCard` composes them, but no code path in `src/engine` ever calls them:
+the `articleBroken`, `reprimandIssued` and `courtMartialIssued` events are
+authored and never emitted. Build the action view an Article needs
+(`ArticleActionView` from the resolved `AbilitySpec`: id, element, weapon type,
+post, inflicted conditions) at the one place both instant and charged
+actions resolve, ask the posting, and hand the first breach to the Provost with
+the offender's record. The record has nowhere to live yet, so either add a
+`reprimands` count to the battle state (preferred: it must survive a save) or
+derive it from the events already emitted — decide and document which.
+
+### T175 — Award Honour from play, and gate it on the ground
+- status: todo
+- deps: [T174, T060]
+- files: src/engine/actions/ability.ts, src/engine/actions/volley.ts, tests/unit/honour.test.ts, tests/unit/law.test.ts
+- verify: npm run test -- --run tests/unit/honour.test.ts tests/unit/law.test.ts
+- done: A legal knockout in a live battle banks `HONOUR_LEGAL_KO` for the soldier that scored it and a commended Article banks its authored `honour`, both through `resolveFieldHonour` so a No-Man's Land awards nothing; the `honourChanged`/`commended` events carry the amounts actually banked, and the cap and no-stacking rule are unchanged.
+
+Honour is only ever *spent* in a live battle today (and only by the executors
+that cannot be reached, T172–T173); the campaign pays Regimental Honours through
+contract rewards, which is a different resource. `awardLegalKo`,
+`awardCommended` and `resolveFieldHonour` exist and are tested in isolation.
+Hook the KO path (an effect that takes HP from a positive value to zero or
+below, where the *attacker* is the one credited — `accounting.ts` already has the
+friendly-fire tripwire this needs) and the commended path (an Article the
+`detectArticles` verdict placed in `commended`), both through the field-aware
+resolver so the Jagd rule is honoured by construction rather than by a branch.
+
+### T176 — Honour the speed and control conditions in the turn loop
+- status: todo
+- deps: [T172, T039]
+- files: src/engine/battle.ts, tests/unit/battle.test.ts, tests/unit/turn.test.ts, tests/unit/conditions.test.ts
+- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/turn.test.ts tests/unit/conditions.test.ts
+- done: `battleSpeedOf` folds a soldier's active conditions into Orders Tempo Speed via `conditionStatMods` (`double-quick` speeds the turn up and `bogged` slows it, both authored as ±20), `immobilize` refuses a `move`, `stop`/`sleep` refuse every order including free ones, `disable` refuses `act`/`volley`/`guardSortie` but still allows a march, and `validateCommand` reports each with a rejection reason the UI can show.
+
+Condition data already declares `statMods: { spd: +20 }` for **Double-Quick**,
+`blocksMove` for **Pinned**, `blocksAct` for **Stunned** and `blocksAbilities`
+for **Lamed**, and `tempoSpeed` already implements Haste ×2 / Slow ÷2 — but
+`battleSpeedOf` returns `unit.stats.spd`, and `isMoveBlocked`/`isActBlocked`/
+`isAbilityBlocked` are never called by the battle layer, so no condition can
+slow a soldier's clock or pin it in place. Decide the shape (the authored
+`statMods.spd` percentage is the honest reading and needs no new data), fold it
+into the one `battleSpeedOf` the scheduler and the tray share, and extend
+`validateCommand`'s closed rejection set before the cases. `src/ui/tempoOrder.ts`
+reads the same function, so the rail agrees with the clock for free.
+
+### T177 — Resolve Volleys and Guard Sorties through `step`
+- status: todo
+- deps: [T172, T175, T061, T062]
+- files: src/engine/battle.ts, src/engine/actions/volley.ts, src/engine/actions/guardSortie.ts, src/app/battleSetup.ts, tests/unit/battle.test.ts, tests/unit/volley.test.ts, tests/unit/guardSortie.test.ts
+- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/volley.test.ts tests/unit/guardSortie.test.ts
+- done: `step` resolves a live `volley` (spending the committed Honour through `spendHonour`, chaining the firing line, closing the turn) and a live `guardSortie` (spending the fixed ten Honour, gated by the state's unlocked list, striking every enemy, closing the turn); both are refused with a specific reason when the Honour, the unlock or the target is wrong, both draw all randomness from the battle's seeded stream, and `volley`/`guardSortie` no longer report `unsupported`.
+
+`isSupportedCommandKind` (T022) is the only thing standing between the
+controllers and two finished executors: `executeVolley` and
+`executeGuardSortie` are tested, deterministic and match the command shapes the
+engine already parses and serialises. The missing piece is the catalogue: a
+battle knows its *actions* by id but has no `VolleySpec` to run, so extend
+`BattleSetup`/`BattleState` with the volley specs the company's C-ability
+skillsets author (`src/data/abilities/shared.ts`, `VOLLEY_SKILLSET`) and have
+`buildBattleFromContract` collect them the way it collects actions. Guard Sortie
+specs come from `src/data/guards.ts` by id with the T172 unlock list as the
+story gate. Add the two cases to `resolveCommand` and delete the
+`unsupported` branches they replace.
+
+### T178 — Let the field play a Volley and a Guard Sortie
+- status: todo
+- deps: [T177, T176]
+- files: src/app/battleController.ts, src/ui/App.tsx, src/ui/Menus.tsx, src/i18n/index.ts, tests/unit/battleController.test.ts, tests/e2e/volley.spec.ts
+- verify: npm run test -- --run tests/unit/battleController.test.ts && npm run test:e2e -- tests/e2e/volley.spec.ts
+- done: The Orders menu offers a soldier's Volleys (with the Honour they would commit and how much they hold) and its Guard Sortie once the story has unlocked it, choosing one opens a target picker and confirming dispatches the same command shape the engine accepts; a soldier short of Honour sees the order greyed with the shortfall, and the e2e drives a Volley from the menu to the battlefield and pins the Honour spent.
+
+The controller (T027) has one path — `act` — and `app/input.ts`'s confirm ladder
+has no branch for a volley or a sortie. Once T177 makes both legal commands,
+the Field still cannot issue them, so the player-facing gap the guide apologised
+for would survive the engine fix. Add the orders to the menu from the battle's
+own catalogues (never a hard-coded list), add the dispatch, and keep the two-step
+march/act budget intact: a Volley spends the act slot like any action.
+
+### T179 — Settle a No-Man's Land aftermath on the campaign roster
+- status: todo
+- deps: [T173, T177]
+- files: src/app/campaignController.ts, src/app/campaign.ts, tests/unit/campaignController.test.ts, tests/unit/campaign.test.ts
+- verify: npm run test -- --run tests/unit/campaignController.test.ts tests/unit/campaign.test.ts
+- done: When a battle on lawless ground finishes, `resolveAftermath` names the fallen, `battleReportFromState` is given those ids as `lostIds`, the campaign strikes them from the roster permanently, and a commander knocked out there ends the campaign run rather than the action; an ordinary-ground battle still recovers its casualties and loses nobody.
+
+`resolveAftermath` and `commanderKoEndsCampaign` are written and tested, and
+`battleReportFromState` accepts `lostIds` — but `settleCampaignBattle` calls it
+with no options, so `lostIds` is always empty and no knockout is ever permanent.
+The regime it needs is now on the battle (T172), so settlement can ask the field
+instead of the caller guessing. Keep the recovery path for ordinary ground and
+pin both halves.
+
+### T180 — Tell the truth in the guide
+- status: todo
+- deps: [T174, T175, T176, T177, T178, T179]
+- files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/ui/Guide.tsx, src/i18n/index.ts, README.md, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: `docs/HOW_TO_PLAY.md` §12 lists only what is genuinely still unwired (and the list is now short), the Field Manual's "not yet wired" section matches it, `docs/BALANCE.md` records the decisions this phase made (condition-driven speed, the breach record's home, Volley/Sortie pacing in the live loop) as D26–D29, and the e2e pins the new sections.
+
+The player guide is written against the live code (T170) and the Field Manual
+mirrors it (T171); both currently apologise for systems that this phase makes
+reachable. An out-of-date guide is worse than none, so the last task of the phase
+re-reads the implementation and edits the prose down to what a player will
+actually meet, recording each new rule where the numbers live.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

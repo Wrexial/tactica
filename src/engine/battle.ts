@@ -82,7 +82,7 @@ import {
 import { isCommand, type Command } from "./commands";
 import type { BattleEvent, BattleOutcome } from "./events";
 import { coordKey, inBounds, type Coord } from "./grid";
-import { isValidId, type UnitId } from "./ids";
+import { isValidId, asRegionId, type GuardSortieId, type UnitId } from "./ids";
 import {
   assertObjective,
   createObjectiveTracker,
@@ -91,6 +91,8 @@ import {
   type ObjectiveTracker,
 } from "./objectives";
 import { findPath } from "./pathfinding";
+import { createBattleOrders, type BattleOrders } from "./actions/orders";
+import { createArticlesField, type Battlefield } from "./rules/noMansLand";
 import type { Seed } from "./rng";
 import { tickConditions } from "./rules/conditions";
 import { settleElan } from "./rules/elan";
@@ -159,6 +161,58 @@ export interface BattleRejection {
  * ------------------------------------------------------------------------ */
 
 /**
+ * The **legal regime** a battle is fought under (T172): the day's Articles of
+ * War, the region's field regime and the story facts that gate the company's
+ * privileges.
+ *
+ * The battle state machine was deliberately free of campaign concepts when it
+ * was written (T022) — the rules modules take narrow structural views and the
+ * campaign layer owns the theatre. That still holds for *tactics*, but these
+ * four facts are properties of **this battle**, not of the campaign: `step`
+ * cannot rule on a breach it cannot see, spend Honour it cannot gate, or lose a
+ * commander it does not know. Carrying them here keeps `step(state, command)`
+ * the only writer and keeps a battle fully described by `seed + setup + log`.
+ *
+ * Every field is JSON-safe by construction, so a rules bundle round-trips
+ * through `serialize.ts` and a replay.
+ */
+export interface BattleRules {
+  /**
+   * The region's legal setting (`./rules/noMansLand.ts`): ordinary ground where
+   * a Provost enforces the posting, or a lawless **No-Man's Land** with no
+   * Provost, no Articles, no Honour and permanent losses (T065).
+   */
+  readonly field: Battlefield;
+  /** The Articles of War in force, and whether the field is lawless (T063). */
+  readonly orders: BattleOrders;
+  /**
+   * The Guard Sorties the story has unlocked (T062/T077), in canonical order.
+   * An empty list is the safe default: a formation can never be called before
+   * the story has met it.
+   */
+  readonly unlockedGuardSorties: readonly GuardSortieId[];
+  /**
+   * The company commander's soldier id, for the Red Card game-over rule
+   * (T058). Omitted when no commander takes the field.
+   */
+  readonly commanderId?: UnitId;
+}
+
+/**
+ * The rules bundle an absent {@link BattleSetup.rules} defaults to: ordinary
+ * ground, an empty posting, nothing unlocked. A sandbox battle (the demo and
+ * quick-battle scenarios, most tests) therefore behaves exactly as it did
+ * before T172 — no law, no card, no privilege.
+ */
+export function createDefaultBattleRules(regionId = "theatre"): BattleRules {
+  return {
+    field: createArticlesField(asRegionId(regionId)),
+    orders: createBattleOrders([]),
+    unlockedGuardSorties: [],
+  };
+}
+
+/**
  * Authoring input for {@link createBattle}. `seed` is passed separately so the
  * whole battle — including combat/effect rolls — replays from one value.
  */
@@ -191,6 +245,12 @@ export interface BattleSetup {
    * says so.
    */
   readonly objective?: Objective;
+  /**
+   * The battle's legal regime (T172): the field, the posting, the unlocked
+   * Guard Sorties and the commander. Omit it for a sandbox action, which gets
+   * {@link createDefaultBattleRules} — ordinary ground under no standing order.
+   */
+  readonly rules?: BattleRules;
 }
 
 /** Whether the battle is still being fought or has concluded. */
@@ -247,6 +307,12 @@ export interface BattleState {
    * {@link settleObjective}.
    */
   readonly objective: ObjectiveTracker | null;
+  /**
+   * The legal regime this battle is fought under (T172): the field's regime,
+   * the day's posting, the unlocked Guard Sorties and the commander. Never
+   * `null` — an absent setup bundle becomes {@link createDefaultBattleRules}.
+   */
+  readonly rules: BattleRules;
   /**
    * Whether the opening events (`battleStarted`, `unitDeployed`) and the first
    * `turnStarted` have been emitted. The first {@link step} announces the
@@ -318,6 +384,72 @@ function assertSetup(setup: BattleSetup): void {
     seenIds.add(unit.id);
     seenTiles.add(key);
   }
+
+  if (setup.rules !== undefined) {
+    assertRules(setup.rules, seenIds);
+  }
+}
+
+/**
+ * Validate a {@link BattleRules} bundle at the authoring boundary. A malformed
+ * regime, a posting that aliases or exceeds its cap, a duplicate unlock or a
+ * commander who is not on the field are all authoring faults (they are
+ * programmer/data mistakes, not in-world outcomes), so they throw rather than
+ * quietly changing the rules a battle is fought under.
+ */
+function assertRules(rules: BattleRules, unitIds: ReadonlySet<string>): void {
+  if (rules === null || typeof rules !== "object") {
+    throw new BattleSetupError("battle rules must be an object");
+  }
+  const { field, orders } = rules;
+  if (field === null || typeof field !== "object" || !isValidId(field.regionId)) {
+    throw new BattleSetupError("battle rules must name the field's region");
+  }
+  if (typeof field.lawless !== "boolean") {
+    throw new BattleSetupError("battle rules field.lawless must be a boolean");
+  }
+  if (orders === null || typeof orders !== "object" || !Array.isArray(orders.articles)) {
+    throw new BattleSetupError("battle rules must carry a posting (an array of Articles)");
+  }
+  // A No-Man's Land has no posting (T065); anything else must fit the cap.
+  if (field.lawless && orders.articles.length > 0) {
+    throw new BattleSetupError(
+      `a lawless No-Man's Land cannot post ${orders.articles.length} Articles of War`,
+    );
+  }
+  const seenUnlocks = new Set<string>();
+  for (const guardSortieId of rules.unlockedGuardSorties) {
+    if (!isValidId(guardSortieId)) {
+      throw new BattleSetupError("every unlocked Guard Sortie must have a non-empty id");
+    }
+    if (seenUnlocks.has(guardSortieId)) {
+      throw new BattleSetupError(`duplicate unlocked Guard Sortie: ${guardSortieId}`);
+    }
+    seenUnlocks.add(guardSortieId);
+  }
+  if (rules.commanderId !== undefined && !unitIds.has(rules.commanderId)) {
+    throw new BattleSetupError(
+      `the company commander "${rules.commanderId}" is not deployed in this battle`,
+    );
+  }
+}
+
+/**
+ * Copy a validated {@link BattleRules} so a battle never aliases the setup's
+ * arrays: a caller that mutates its own posting cannot reach into a live
+ * battle. `createBattle` is the one place that decides this.
+ */
+function copyBattleRules(rules: BattleRules): BattleRules {
+  return {
+    field: { regionId: rules.field.regionId, lawless: rules.field.lawless },
+    orders: {
+      articles: rules.orders.articles.slice(),
+      maxArticles: rules.orders.maxArticles,
+      lawless: rules.orders.lawless,
+    },
+    unlockedGuardSorties: rules.unlockedGuardSorties.slice(),
+    ...(rules.commanderId === undefined ? {} : { commanderId: rules.commanderId }),
+  };
 }
 
 /* --------------------------------------------------------------------------
@@ -397,6 +529,7 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
     phase: "active",
     outcome: null,
     objective: setup.objective === undefined ? null : createObjectiveTracker(setup.objective),
+    rules: setup.rules === undefined ? createDefaultBattleRules() : copyBattleRules(setup.rules),
     started: false,
   };
 

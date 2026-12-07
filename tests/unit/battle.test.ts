@@ -22,10 +22,18 @@ import {
   asAbilityId,
   asGuardSortieId,
   asPostId,
+  asRegionId,
   asUnitId,
   type UnitId,
 } from "../../src/engine/ids";
 import { deserializeBattleState, serializeBattleState } from "../../src/engine/serialize";
+import { createBattleOrders } from "../../src/engine/actions/orders";
+import {
+  createArticlesField,
+  createFieldOrders,
+  createNoMansLand,
+} from "../../src/engine/rules/noMansLand";
+import { ARTICLE_LIST } from "../../src/data/articles";
 import { createTerrainMap } from "../../src/engine/terrain";
 import {
   TEMPO_THRESHOLD,
@@ -1663,5 +1671,130 @@ describe("Orders Tempo — closing a turn records its cost (T148)", () => {
     const restored = deserializeBattleState(serializeBattleState(closed.state));
     expect(turnCostOf(restored, actor)).toBe(50);
     expect(chargeOf(restored.tempo, actor)).toBe(chargeOf(closed.state.tempo, actor));
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T172 — a battle carries its legal regime
+ *
+ * The Articles, the field regime, the unlocked Guard Sorties and the commander
+ * are properties of *this battle*, so the state must carry them: `step` cannot
+ * rule on a breach it cannot see. This block pins the seam — the shape, the
+ * safe default, the authoring boundary and the save round-trip. No behaviour
+ * reads the bundle yet.
+ * ------------------------------------------------------------------------ */
+
+describe("battle rules — the legal regime the state carries (T172)", () => {
+  /** The default a sandbox battle gets: ordinary ground, no posting. */
+  it("defaults an absent rules bundle to ordinary ground with no posting", () => {
+    const state = createBattle(1, makeSetup());
+    expect(state.rules.field.lawless).toBe(false);
+    expect(state.rules.orders.articles).toEqual([]);
+    expect(state.rules.orders.lawless).toBe(false);
+    expect(state.rules.unlockedGuardSorties).toEqual([]);
+    expect(state.rules.commanderId).toBeUndefined();
+  });
+
+  it("carries the supplied field, posting, unlocks and commander", () => {
+    const state = createBattle(1, {
+      ...makeSetup(),
+      rules: {
+        field: createArticlesField(asRegionId("blackwood")),
+        orders: createBattleOrders([ARTICLE_LIST[0]!]),
+        unlockedGuardSorties: [asGuardSortieId("old-guard")],
+        commanderId: FAST,
+      },
+    });
+    expect(state.rules.field.regionId).toBe("blackwood");
+    expect(state.rules.orders.articles.map((article) => article.id)).toEqual([ARTICLE_LIST[0]!.id]);
+    expect(state.rules.unlockedGuardSorties).toEqual(["old-guard"]);
+    expect(state.rules.commanderId).toBe(FAST);
+  });
+
+  it("carries a lawless No-Man's Land as an empty regime", () => {
+    const state = createBattle(1, {
+      ...makeSetup(),
+      rules: {
+        field: createNoMansLand(asRegionId("the-highlands")),
+        orders: createFieldOrders(createNoMansLand(asRegionId("the-highlands")), [
+          ARTICLE_LIST[0]!,
+        ]),
+        unlockedGuardSorties: [],
+      },
+    });
+    expect(state.rules.field.lawless).toBe(true);
+    expect(state.rules.orders.lawless).toBe(true);
+    expect(state.rules.orders.articles).toEqual([]);
+  });
+
+  it("does not alias the setup's arrays", () => {
+    const articles = [ARTICLE_LIST[0]!];
+    const unlocked = [asGuardSortieId("old-guard")];
+    const state = createBattle(1, {
+      ...makeSetup(),
+      rules: {
+        field: createArticlesField(asRegionId("blackwood")),
+        orders: createBattleOrders(articles),
+        unlockedGuardSorties: unlocked,
+      },
+    });
+    articles.length = 0;
+    unlocked.length = 0;
+    expect(state.rules.orders.articles).toHaveLength(1);
+    expect(state.rules.unlockedGuardSorties).toHaveLength(1);
+  });
+
+  it("refuses a posting on a lawless field", () => {
+    expect(() =>
+      createBattle(1, {
+        ...makeSetup(),
+        rules: {
+          field: createNoMansLand(asRegionId("the-highlands")),
+          orders: createBattleOrders([ARTICLE_LIST[0]!]),
+          unlockedGuardSorties: [],
+        },
+      }),
+    ).toThrow(BattleSetupError);
+  });
+
+  it("refuses a commander who is not on the field", () => {
+    expect(() =>
+      createBattle(1, {
+        ...makeSetup(),
+        rules: {
+          field: createArticlesField(asRegionId("blackwood")),
+          orders: createBattleOrders([]),
+          unlockedGuardSorties: [],
+          commanderId: asUnitId("unit-not-here"),
+        },
+      }),
+    ).toThrow(/commander/i);
+  });
+
+  it("refuses a duplicate unlocked Guard Sortie", () => {
+    expect(() =>
+      createBattle(1, {
+        ...makeSetup(),
+        rules: {
+          field: createArticlesField(asRegionId("blackwood")),
+          orders: createBattleOrders([]),
+          unlockedGuardSorties: [asGuardSortieId("old-guard"), asGuardSortieId("old-guard")],
+        },
+      }),
+    ).toThrow(/duplicate unlocked Guard Sortie/);
+  });
+
+  it("round-trips the regime through a save", () => {
+    const state = createBattle(1, {
+      ...makeSetup(),
+      rules: {
+        field: createArticlesField(asRegionId("blackwood")),
+        orders: createBattleOrders([ARTICLE_LIST[0]!]),
+        unlockedGuardSorties: [asGuardSortieId("old-guard")],
+        commanderId: FAST,
+      },
+    });
+    const restored = deserializeBattleState(serializeBattleState(state));
+    expect(restored).toEqual(state);
   });
 });
