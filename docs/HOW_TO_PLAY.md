@@ -94,8 +94,15 @@ The camp's **Saves** screen adds what the autosave cannot:
 | **Export / Import** | Write the campaign out as JSON, or read a record back in |
 | **Begin a new campaign** | Start the authored opening again — behind a confirmation, because it replaces the working company |
 
-A new campaign is also offered from the Field's briefing once the story has
-concluded, so a finished war can be restarted without a fresh browser profile.
+**Starting a new campaign** is offered in two places, both behind a confirmation:
+
+- the **Field's briefing** (the home screen when no action is in progress) has
+  **Begin a new campaign** under its buttons;
+- the camp's **Saves** screen has the same action.
+
+Either one replaces the working company and its autosave with the authored
+opening — day 12, three soldiers, 900 Crowns. Any slots you filed are kept. A
+finished war can therefore be restarted without a fresh browser profile.
 
 ---
 
