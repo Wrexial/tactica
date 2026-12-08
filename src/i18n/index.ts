@@ -394,6 +394,9 @@ const en = {
   "guide.blurb":
     "The essentials of a detachment action and the campaign. The full guide, with numbers and tips, is docs/HOW_TO_PLAY.md in the repository.",
   "guide.shape.title": "The shape of the game",
+  "guide.camp.title": "The camp is the company",
+  "guide.camp.body":
+    "Nothing in the camp is a preview. Changing a soldier's post or kit in the barracks changes what the Field deploys; the Quartermaster spends the same war chest the Mess shows and fills the same reserve the barracks equips from; the Campaign Map is the theatre the company actually marches and charts; and a Commission spends a Regimental Honour for good. The only screen that does not change the campaign is the planning you do before you commit — read the numbers, then press the button.",
   "guide.shape.body":
     "Two places: the Field is the war, and the Camp is the company. With no action in progress the Field shows your briefing — the company's standing and the one next step. The camp holds the roll and Commissions, the barracks and posts, kit, the Drill ledger, the Quartermaster, the Campaign Map, the Officers' Mess where contracts are posted, Saves, and the sandbox Scenarios. The loop is: take a contract at the Mess, fight it on the Field, read the report, and the day advances with the Articles rotated.",
   "guide.field.title": "The field",

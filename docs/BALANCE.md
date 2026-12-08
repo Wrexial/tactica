@@ -588,6 +588,34 @@ through the top tabs, so the consolidation rewrote the navigation half of it
 now opens the sandbox explicitly. That is the right shape — a spec should travel
 the way a player does.
 
+## D35 — The camp is the company: write-through (T196–T198)
+
+Phase 32 collapsed the navigation, but the camp suite was still a **preview**: the
+barracks held the roster in component state, the Quartermaster traded against the
+authored demo company, and the Campaign Map placed markers on a prototype. So the
+camp looked like the game and did not change it — the worst of both, because a
+player's edits appeared to work and were silently discarded.
+
+Every camp screen now reads **and writes** the live `CampaignSave`:
+
+| Screen | Writes |
+| ------ | ------ |
+| Barracks (post, kit) | `company.roster` — through `withRosterMember`, which re-validates via the authored factories |
+| Commissions | `company.commissions` and `company.honours` |
+| Quartermaster | `company.crowns` and `inventory`, through the engine's `buyKit`/`sellKit` |
+| Campaign Map | `map` plus `company.theatre` and the calendar, through `placeMarker`/`travelCompany`/`huntTreasure` |
+
+Each write goes through the engine's own mutation helper rather than editing the
+save by hand, so the camp cannot invent an invalid company. The screens keep
+local state only when **no** campaign is attached, which is the read-only preview
+the unit tests and the scenarios use.
+
+One deployment bug fell out of the audit: `buildBattleFromContract` spread the
+stored unit and only overrode its **stats**, so a soldier deployed under their
+old snapshot `postId` — the old post's name and Article facts with the new post's
+numbers. The deployment now takes the post from the assignment, which is the same
+source the barracks shows.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,

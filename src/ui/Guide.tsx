@@ -27,6 +27,7 @@ const SECTIONS: readonly GuideSection[] = [
   { id: "controls", title: "guide.controls.title", body: "guide.controls.body" },
   { id: "turn", title: "guide.turn.title", body: "guide.turn.body" },
   { id: "fighting", title: "guide.fighting.title", body: "guide.fighting.body" },
+  { id: "camp", title: "guide.camp.title", body: "guide.camp.body" },
   { id: "company", title: "guide.company.title", body: "guide.company.body" },
   { id: "campaign", title: "guide.campaign.title", body: "guide.campaign.body" },
   { id: "honour", title: "guide.honour.title", body: "guide.honour.body" },

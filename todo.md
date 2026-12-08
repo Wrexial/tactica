@@ -2434,7 +2434,7 @@ back, so the theatre state the Mess and the Field report is the one the player
 built.
 
 ### T199 — Record the consolidation
-- status: todo
+- status: done
 - deps: [T196, T197, T198]
 - files: docs/BALANCE.md, docs/HOW_TO_PLAY.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts

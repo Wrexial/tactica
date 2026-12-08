@@ -19,6 +19,18 @@ The **loop** is: take a contract at the Mess → fight it on the Field → read 
 after-action report → the day advances, the Articles rotate, and the company
 grows. Everything else in the camp serves that loop.
 
+**The camp is the company, not a preview.** Everything you do there is permanent:
+
+| In camp | What it changes |
+| ------- | --------------- |
+| **Post** (barracks) | The soldier's primary post — the stats and the Article facts the Field deploys with |
+| **Kit** (barracks) | What the soldier carries, and so what they field with |
+| **Drill** | Which abilities the soldier commands |
+| **Commission** | A Regimental Honour spent; that soldier can never be court-martialled |
+| **Quartermaster** | The war chest and the kit reserve every contract and the Mess read |
+| **Campaign Map** | The theatre: where the company is, what it has charted, the days it spends marching |
+| **Officers' Mess** | The contract ledger and the fee it costs |
+
 ---
 
 ## 1. Quick start

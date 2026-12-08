@@ -20,6 +20,7 @@ test("opens the Field Manual, shows every section and returns to the field", asy
   for (const id of [
     "shape",
     "field",
+    "camp",
     "controls",
     "turn",
     "fighting",
@@ -41,6 +42,9 @@ test("opens the Field Manual, shows every section and returns to the field", asy
   await expect(page.getByTestId("guide-section-honour")).toContainText("Honour");
   await expect(page.getByTestId("guide-section-commission")).toContainText("commissioned");
   await expect(page.getByTestId("guide-section-law")).toContainText("Court-Martial");
+  await expect(page.getByTestId("guide-section-camp")).toContainText(
+    "Nothing in the camp is a preview",
+  );
   await expect(page.getByTestId("guide-section-generalOrders")).toContainText(
     "General Order is the company",
   );
