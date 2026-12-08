@@ -59,6 +59,7 @@ import {
 } from "./battleSetup";
 import { guardSortieSpec } from "../engine/actions/guardSortie";
 import { createBattleOrders } from "../engine/actions/orders";
+import { ARTICLES } from "../data/articles";
 import { createArticlesField } from "../engine/rules/noMansLand";
 
 /* --------------------------------------------------------------------------
@@ -297,7 +298,9 @@ export function skirmishSetup(): BattleSetup {
     generalOrders: generalOrdersFor(),
     rules: {
       field: createArticlesField(asRegionId(SKIRMISH_REGION_ID)),
-      orders: createBattleOrders([]),
+      // T191 — the preset scene is fought under a posting, so the company's
+      // privileges and counter-orders have something to act on.
+      orders: createBattleOrders([ARTICLES["no-fire"]]),
       unlockedGuardSorties: [asGuardSortieId("old-guard")],
     },
     objective: { kind: "annihilation" },

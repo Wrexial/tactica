@@ -569,6 +569,12 @@ export function animationsForEvents(
       // T188 — a card rewrote the posting. There is no blow to animate, so it
       // surfaces where every other change of the law does: a cue over the
       // soldier who read or struck it.
+      // T191 — the company's privilege waived an Article. Like a card it has no
+      // blow to animate, so it reads as a cue over the soldier who invoked it.
+      case "generalOrderInvoked":
+        cues.push(popup(event, event.unitId, context, "General Order", "honour"));
+        break;
+
       case "ordersCardPlayed":
         cues.push(
           popup(

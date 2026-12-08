@@ -8,6 +8,7 @@ import {
   chooseGuardSortie,
   chooseOrderCard,
   chooseTarget,
+  invokeGeneralOrderById,
   chooseVolley,
   commitMarch,
   confirmOrder,
@@ -29,6 +30,7 @@ import type { GuardSortieSpec } from "../../src/engine/actions/guardSortie";
 import type { VolleySpec } from "../../src/engine/actions/volley";
 import { createProvost } from "../../src/engine/provost";
 import { orderCardsFor } from "../../src/app/battleSetup";
+import type { GeneralOrder } from "../../src/engine/rules/generalOrders";
 import { ARTICLE_LIST } from "../../src/data/articles";
 import {
   createArticlesField,
@@ -41,6 +43,7 @@ import type { ActionSpec } from "../../src/engine/actions/resolve";
 import { coord, type Coord } from "../../src/engine/grid";
 import {
   asAbilityId,
+  asGeneralOrderId,
   asGuardSortieId,
   asPostId,
   asRegionId,
@@ -1044,5 +1047,96 @@ describe("the order cards (T188)", () => {
     expect(backed.phase).toBe("command");
     expect(backed.pendingKind).toBeNull();
     expect(backed.pendingOrderCard).toBeNull();
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T191 — General Orders from the controller
+ *
+ * T190 made the privilege a legal command; the controller had no intent that
+ * could issue one. The privilege is free, so these tests also pin that it is
+ * offered and dispatched without spending the soldier's turn.
+ * ------------------------------------------------------------------------ */
+
+describe("the General Orders (T191)", () => {
+  const WARRANT: GeneralOrder = {
+    id: asGeneralOrderId("royal-warrant"),
+    name: "Royal Warrant",
+    description: "Waive one Article.",
+    flavour: "A seal on a piece of paper.",
+    uses: 1,
+  };
+
+  function orderController(
+    options: {
+      readonly privileges?: readonly GeneralOrder[];
+      readonly posting?: readonly (typeof ARTICLE_LIST)[number][];
+      readonly lawless?: boolean;
+    } = {},
+  ): BattleController {
+    const field =
+      options.lawless === true
+        ? createNoMansLand(asRegionId("the-highlands"))
+        : createArticlesField(asRegionId("blackwood"));
+    const battle = createBattle(1815, {
+      map: MAP,
+      units: [makeUnit(ACTOR, coord(0, 0)), makeUnit(FOE, coord(4, 0), { side: "enemy" })],
+      abilities: [RIFLE],
+      generalOrders: options.privileges ?? [WARRANT],
+      rules: {
+        field,
+        orders: createFieldOrders(field, options.posting ?? [ARTICLE_LIST[0]!]),
+        unlockedGuardSorties: [],
+      },
+    });
+    return selectUnit(createBattleController(battle), ACTOR);
+  }
+
+  it("offers the privilege with its uses and the Article it would waive", () => {
+    const controller = orderController();
+    expect(controller.generalOrders).toHaveLength(1);
+    const [option] = controller.generalOrders;
+    expect(option?.name).toBe("Royal Warrant");
+    expect(option?.remaining).toBe(1);
+    expect(option?.uses).toBe(1);
+    expect(option?.waives).toBe(ARTICLE_LIST[0]!.id);
+    expect(option?.refusal).toBeNull();
+  });
+
+  it("dispatches the command without spending the soldier's turn", () => {
+    const controller = orderController();
+    const invoked = invokeGeneralOrderById(controller, WARRANT.id);
+
+    expect(invoked.lastRejection).toBeNull();
+    expect(invoked.lastCommands).toEqual([
+      { kind: "generalOrder", unitId: ACTOR, guardSortieId: undefined, orderId: WARRANT.id },
+    ]);
+    expect(invoked.lastEvents.map((event) => event.kind)).toContain("generalOrderInvoked");
+    // The posting is amended and the soldier still holds the turn with both
+    // slots: the privilege was the company's, not the soldier's.
+    expect(invoked.battle.rules.orders.articles).toEqual([]);
+    const reselected = selectUnit(invoked, ACTOR);
+    expect(reselected.turnBudget.canAct).toBe(true);
+    expect(reselected.turnBudget.canMove).toBe(true);
+  });
+
+  it("refuses an exhausted privilege and one the company does not hold", () => {
+    const spent = orderController({ posting: [ARTICLE_LIST[0]!, ARTICLE_LIST[1]!] });
+    const once = invokeGeneralOrderById(spent, WARRANT.id);
+    const after = selectUnit(once, ACTOR);
+    expect(after.generalOrders[0]?.remaining).toBe(0);
+    expect(after.generalOrders[0]?.refusal).toBe("exhausted");
+    expect(invokeGeneralOrderById(after, WARRANT.id).lastRejection?.reason).toBe(
+      "general-order-refused",
+    );
+
+    const bare = orderController({ privileges: [] });
+    expect(invokeGeneralOrderById(bare, WARRANT.id).lastRejection?.reason).toBe("unknown-ability");
+  });
+
+  it("refuses it on lawless ground", () => {
+    const controller = orderController({ lawless: true });
+    expect(controller.generalOrders[0]?.refusal).toBe("lawless");
+    expect(invokeGeneralOrderById(controller, WARRANT.id).lastRejection?.reason).toBe("lawless");
   });
 });

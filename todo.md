@@ -2311,7 +2311,7 @@ command that leaves the turn open without spending the move slot: a privilege is
 the company's, not the soldier's.
 
 ### T191 — Offer the General Order in the Orders band
-- status: todo
+- status: done
 - deps: [T190]
 - files: src/app/battleController.ts, src/ui/App.tsx, src/i18n/index.ts, tests/unit/battleController.test.ts, tests/e2e/generalOrder.spec.ts
 - verify: npm run test -- --run tests/unit/battleController.test.ts && npm run test:e2e -- tests/e2e/generalOrder.spec.ts

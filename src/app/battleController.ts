@@ -88,7 +88,15 @@ import {
 import type { Command, Target } from "../engine/commands";
 import type { BattleEvent } from "../engine/events";
 import { inBounds, type Coord, type Facing } from "../engine/grid";
-import type { AbilityId, GuardSortieId, UnitId } from "../engine/ids";
+import {
+  asArticleId,
+  type AbilityId,
+  type ArticleId,
+  type GeneralOrderId,
+  type GuardSortieId,
+  type UnitId,
+} from "../engine/ids";
+import { canInvokeGeneralOrder, type GeneralOrderFailReason } from "../engine/rules/generalOrders";
 import { findPath, reachableWithin, type ReachableTile } from "../engine/pathfinding";
 import { tilesInRange } from "../engine/targeting";
 import { isOutOfAction, type Unit } from "../engine/unit";
@@ -195,8 +203,32 @@ export interface OrderCardOption {
   readonly refusal: OrderFailReason | null;
 }
 
+/**
+ * One **General Order** privilege the company holds (T064/T191), with its
+ * remaining waivers and the reason it cannot be used right now.
+ *
+ * The option carries the Article the invocation *would* waive — the engine takes
+ * the first one in force, in posting order — so the player can see the
+ * consequence before committing rather than discovering it afterwards.
+ */
+export interface GeneralOrderOption {
+  /** The privilege's id, as the battle board keys it. */
+  readonly id: GeneralOrderId;
+  /** Player-facing name and rules text (authored, `src/data/generalOrders.ts`). */
+  readonly name: string;
+  readonly description: string;
+  /** Waivers left this battle. */
+  readonly remaining: number;
+  /** Total waivers the privilege allows, for "1 of 1" style display. */
+  readonly uses: number;
+  /** The Article that would be waived, when one is in force. */
+  readonly waives: ArticleId | null;
+  /** Why the privilege cannot be invoked, or `null` when it can. */
+  readonly refusal: GeneralOrderFailReason | null;
+}
+
 /** Which family of order is currently staged, if any (T178). */
-export type PendingOrderKind = "act" | "volley" | "guardSortie" | "orderCard";
+export type PendingOrderKind = "act" | "volley" | "guardSortie" | "orderCard" | "generalOrder";
 
 /**
  * One soldier's remaining per-turn budget (T141).
@@ -254,6 +286,8 @@ export interface BattleController {
   readonly guardSorties: readonly GuardSortieOption[];
   /** The order cards in the company's hand, with their playability (T188). */
   readonly orderCards: readonly OrderCardOption[];
+  /** The company's General Orders privileges and their remaining uses (T191). */
+  readonly generalOrders: readonly GeneralOrderOption[];
   /** The planned march (origin first), when a destination has been chosen. */
   readonly pendingPath: readonly Coord[] | null;
   /**
@@ -270,6 +304,8 @@ export interface BattleController {
   readonly pendingGuardSortieId: GuardSortieId | null;
   /** The card staged for an order-card play (T188), if one is being confirmed. */
   readonly pendingOrderCard: OrderCard | null;
+  /** The privilege staged for a General Order (T191), if one is pending. */
+  readonly pendingGeneralOrderId: GeneralOrderId | null;
   /** The chosen target, when one has been picked. */
   readonly pendingTarget: Target | null;
   /** Tiles the aimed action can reach; empty outside the `target` phase. */
@@ -332,6 +368,29 @@ export function actionOptionsFor(state: BattleState, unit: Unit): ActionOption[]
     id: spec.id,
     spec,
     affordable: unit.mp >= spec.mpCost,
+  }));
+}
+
+/**
+ * The company's **General Orders** privileges with their remaining uses and the
+ * engine's verdict on each (T191).
+ *
+ * A General Order is free — it is the company's privilege, not the soldier's
+ * action — so these are offered even on a turn whose act slot is spent, and they
+ * are priced by `canInvokeGeneralOrder` (lawless ground, an exhausted privilege,
+ * nothing to waive). The Article shown is the one the engine will pick: the
+ * first in force, in posting order.
+ */
+export function generalOrderOptionsFor(state: BattleState): GeneralOrderOption[] {
+  const waives = state.rules.orders.articles[0]?.id;
+  return state.generalOrders.holdings.map((holding) => ({
+    id: holding.order.id,
+    name: holding.order.name,
+    description: holding.order.description,
+    remaining: holding.remaining,
+    uses: holding.order.uses ?? holding.remaining,
+    waives: (waives === undefined ? null : asArticleId(waives)) as ArticleId | null,
+    refusal: canInvokeGeneralOrder(state.generalOrders, state.rules.orders, holding.order.id),
   }));
 }
 
@@ -470,12 +529,14 @@ function idleState(battle: BattleState): BattleController {
     volleys: [],
     guardSorties: [],
     orderCards: [],
+    generalOrders: [],
     pendingPath: null,
     pendingActionId: null,
     pendingKind: null,
     pendingHonour: 0,
     pendingGuardSortieId: null,
     pendingOrderCard: null,
+    pendingGeneralOrderId: null,
     pendingTarget: null,
     targetTiles: [],
     cursor: null,
@@ -578,6 +639,9 @@ export function selectUnit(controller: BattleController, unitId: UnitId): Battle
     volleys: budget.canAct ? volleyOptionsFor(controller.battle, unit) : [],
     guardSorties: budget.canAct ? guardSortieOptionsFor(controller.battle, unit) : [],
     orderCards: budget.canAct ? orderCardOptionsFor(controller.battle) : [],
+    // T191 — a privilege is the company's, so it does not ride on the soldier's
+    // act budget: it is offered whenever the soldier owns the turn at all.
+    generalOrders: generalOrderOptionsFor(controller.battle),
     pendingPath: null,
     pendingActionId: null,
     pendingTarget: null,
@@ -895,6 +959,60 @@ export function chooseOrderCard(controller: BattleController, index: number): Ba
     pendingOrderCard: option.card,
     targetTiles: [],
   };
+}
+
+/**
+ * Invoke a **General Order** (FFTA Advanced Law, T064/T191): waive one Article
+ * of War for the rest of the battle, without spending the soldier's turn.
+ *
+ * The order is dispatched immediately rather than staged: the engine picks the
+ * Article (the first in force), so there is nothing to aim and nothing to
+ * confirm, and the soldier keeps both its slots afterwards.
+ */
+export function invokeGeneralOrderById(
+  controller: BattleController,
+  orderId: GeneralOrderId,
+): BattleController {
+  if (controller.phase === "finished") return controller;
+
+  const unit = selectedActor(controller);
+  if (unit === null || !ownsTurn(controller)) {
+    return withRejection(controller, "not-your-turn", "select the soldier whose turn it is first");
+  }
+  if (controller.phase !== "command" && controller.phase !== "move") {
+    return withRejection(
+      controller,
+      "unsupported",
+      "finish the current order before invoking a General Order",
+    );
+  }
+  const option = controller.generalOrders.find((entry) => entry.id === orderId);
+  if (option === undefined) {
+    return withRejection(
+      controller,
+      "unknown-ability",
+      "the company does not hold that General Order",
+    );
+  }
+  if (option.refusal !== null) {
+    return withRejection(
+      controller,
+      option.refusal === "lawless" ? "lawless" : "general-order-refused",
+      option.description,
+    );
+  }
+
+  const dispatched = dispatchSingle(controller, (unitId) => ({
+    kind: "generalOrder",
+    unitId,
+    orderId,
+  }));
+  if (dispatched.lastRejection !== null) return dispatched;
+  // A privilege does not close the turn (T190), so keep the soldier selected and
+  // its orders on screen: the player still has a march and an act to spend.
+  return dispatched.battle.currentActorId === unit.id
+    ? selectUnit(dispatched, unit.id)
+    : dispatched;
 }
 
 /**

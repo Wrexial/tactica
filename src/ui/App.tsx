@@ -6,6 +6,7 @@ import {
   chooseGuardSortie,
   chooseOrderCard,
   chooseVolley,
+  invokeGeneralOrderById,
   createBattleController,
   holdOrder,
   selectUnit,
@@ -1192,6 +1193,49 @@ export function App() {
                                 {option.affordable
                                   ? t("hud.volleyCost", { amount: 1 })
                                   : t("hud.volleyNoHonour")}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {/* T191 — the company's privileges. Free: a General Order
+                    waives one Article without spending the soldier's turn, so
+                    it is offered alongside the orders rather than inside the
+                    action list. */}
+                {controller.generalOrders.length > 0 && (
+                  <>
+                    <h4 className="command-band__title">{t("hud.generalOrdersHeading")}</h4>
+                    <ul className="command-band__list">
+                      {controller.generalOrders.map((option) => (
+                        <li key={option.id}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`general-order-info-${option.id}`}
+                            label={<p>{option.description}</p>}
+                          >
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`general-order-${option.id}`}
+                              data-playable={option.refusal === null}
+                              disabled={option.refusal !== null}
+                              onClick={() =>
+                                applyController(
+                                  invokeGeneralOrderById(controllerRef.current, option.id),
+                                )
+                              }
+                            >
+                              <span className="action-menu__name">{option.name}</span>
+                              <span className="action-menu__cost">
+                                {option.refusal === null
+                                  ? t("hud.generalOrderUses", {
+                                      remaining: option.remaining,
+                                      uses: option.uses,
+                                    })
+                                  : t("hud.generalOrderRefused")}
                               </span>
                             </button>
                           </Tooltip>
