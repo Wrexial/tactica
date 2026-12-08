@@ -51,8 +51,24 @@ contract's battle map.
 - **Field Manual** is the quick reference; **Settings** holds volume, text
   speed, damage numbers, colour-blind palette and keybinds.
 
-The campaign saves itself after every change; the camp's **Saves** screen adds
-manual slots and JSON export/import.
+### Saving
+
+**The campaign is always saved.** Every change to the company writes to a rolling
+**autosave**, and the build **resumes that campaign when you reload** — the day,
+the war chest, the roster, the map and any contract in flight. You never lose a war
+to a refresh.
+
+The camp's **Saves** screen adds what the autosave cannot:
+
+| Control | What it does |
+| ------- | ------------ |
+| **File a slot** | Copy the working campaign into one of three named slots |
+| **Restore** | Replace the working campaign *and the Field* with a filed slot (or the autosave) |
+| **Export / Import** | Write the campaign out as JSON, or read a record back in |
+| **Begin a new campaign** | Start the authored opening again — behind a confirmation, because it replaces the working company |
+
+A new campaign is also offered from the Field's briefing once the story has
+concluded, so a finished war can be restarted without a fresh browser profile.
 
 ---
 

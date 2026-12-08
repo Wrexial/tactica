@@ -395,6 +395,9 @@ const en = {
   "guide.blurb":
     "The essentials of a detachment action and the campaign. The full guide, with numbers and tips, is docs/HOW_TO_PLAY.md in the repository.",
   "guide.shape.title": "The shape of the game",
+  "guide.saves.title": "Saving, resuming and starting over",
+  "guide.saves.body":
+    "The campaign saves itself: every change writes to a rolling autosave, and reloading the page resumes the war you were fighting — day, war chest, roster, map and any contract in flight. The camp's Saves screen can file a named slot, restore one (which replaces the Field as well as the ledger), export the campaign as JSON, or begin a new campaign — that last one asks first, because it replaces the working company.",
   "guide.camp.title": "The camp is the company",
   "guide.camp.body":
     "Nothing in the camp is a preview. Changing a soldier's post or kit in the barracks changes what the Field deploys; the Quartermaster spends the same war chest the Mess shows and fills the same reserve the barracks equips from; the Campaign Map is the theatre the company actually marches and charts; and a Commission spends a Regimental Honour for good. The only screen that does not change the campaign is the planning you do before you commit — read the numbers, then press the button.",

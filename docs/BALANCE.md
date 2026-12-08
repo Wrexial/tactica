@@ -616,6 +616,28 @@ old snapshot `postId` — the old post's name and Article facts with the new pos
 numbers. The deployment now takes the post from the assignment, which is the same
 source the barracks shows.
 
+## D36 — One war, saved (T200–T202)
+
+Three persistence rules, each fixing a way the build could lose or corrupt a war:
+
+1. **The autosave is the game.** The shell resumes `AUTOSAVE_SLOT` on load and only
+   falls back to the authored opening when the slot is missing or unreadable. The
+   autosave effect is gated on the resume having been *attempted*, so a page load
+   can never overwrite the war it was about to restore.
+2. **A save is a save.** The campaign payload deliberately does **not** carry a
+   `BattleState`; the only durable record of an action in flight is the contract
+   ledger. `resumeCampaign` therefore redeploys the accepted contract's battle from
+   the save's own seed, day and map — `battleSeedFor` makes that byte-identical to
+   the battle that was interrupted (pinned by a state-hash test).
+3. **A restore replaces the whole war.** `restoreCampaign` returns a complete
+   `CampaignState`, and the shell resets the Field and its renderer, because a
+   restore that only swapped the ledger left the previous campaign's battle on the
+   board — and the next order went into it.
+
+Starting a new campaign is an **explicit, confirmed** action rather than a page
+load: it replaces the working company and its autosave (filed slots survive), and
+it is offered from the briefing once the story has concluded.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,

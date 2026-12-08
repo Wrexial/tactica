@@ -2495,7 +2495,7 @@ hard-coded as the initial state, so "new game" is a page load. Make it an explic
 confirmed action in the camp, and reuse it for a concluded campaign.
 
 ### T203 — Record the saved war
-- status: todo
+- status: done
 - deps: [T200, T201, T202]
 - files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts
