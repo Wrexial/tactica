@@ -2503,6 +2503,62 @@ confirmed action in the camp, and reuse it for a concluded campaign.
 
 ---
 
+## Phase 35 — The theatre is the campaign's
+
+The last province that still runs on its own rules: the **where**. The Meeting
+Board posts contracts against a `regionId`, the Quartermaster opens only in the
+company's region, and the Campaign Map is now the campaign's — but nothing joins
+them. A contract in Blackwood can be taken from Sainte-Colombe, and the map you
+shape never decides what you may fight.
+
+This phase makes **where the company stands** the thing that decides what it can
+do.
+
+### T204 — Contracts must be fought where they are posted
+- status: done
+- deps: [T198, T201]
+- files: src/app/campaign.ts, src/ui/Mess.tsx, src/ui/contractLevel.ts, src/i18n/index.ts, tests/unit/campaign.test.ts, tests/e2e/mess.spec.ts
+- verify: npm run test -- --run tests/unit/campaign.test.ts && npm run test:e2e -- tests/e2e/mess.spec.ts
+- done: A contract authored in another region cannot be taken: the acceptance blockers name it (`wrong-region`), the Mess greys the card and says which region it is fought in, and the rule lives in the campaign reducer — the single place a contract is accepted — so the Field can never be handed a battle the company did not march to.
+
+Every combat contract already carries a `regionId` (`src/data/contracts`), and the
+campaign map already knows where the company is (`company.theatre.regionId`), but
+`contractAcceptanceBlockers` checks only the ledger and the war chest. So the
+company teleports: take a contract in Blackwood while standing at Sainte-Colombe
+and the battle deploys anyway. Add the region rule to the reducer, and surface it
+on the card with the region it names.
+
+### T205 — The Mess shows the theatre
+- status: done
+- deps: [T204]
+- files: src/ui/Mess.tsx, src/i18n/index.ts, tests/e2e/mess.spec.ts
+- verify: npm run test:e2e -- tests/e2e/mess.spec.ts
+- done: The Mess header names the region the company is standing in and the contracts it can reach from there; a contract posted elsewhere is listed with its region so the player can see where the work is, and travelling there is offered from the Campaign Map.
+
+A board that hides the work it cannot reach is a board that hides the reason to
+travel. Show the region, and let the map do the marching.
+
+### T206 — March from the board
+- status: done
+- deps: [T205]
+- files: src/ui/Mess.tsx, src/ui/App.tsx, src/app/campaignController.ts, tests/e2e/mess.spec.ts
+- verify: npm run test:e2e -- tests/e2e/mess.spec.ts
+- done: A contract posted in another region offers **March there** beside it, which travels the company (advancing the clock by the plan's days through `marchToRegion`) and leaves the card postable once the company arrives; a region the company is already in offers nothing.
+
+The Campaign Map can march the company, but discovering that means leaving the
+board, finding the region on a grid and coming back. The board knows which region
+the contract is in, so it can offer the march itself — one click from "I cannot
+fight this here" to "I can".
+
+### T207 — Record where the war is fought
+- status: todo
+- deps: [T204, T205, T206]
+- files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide explains that contracts are fought where they are posted, how to read where the company is, and how to march to the work; `docs/BALANCE.md` records the rule as D37.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

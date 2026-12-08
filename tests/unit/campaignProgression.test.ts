@@ -13,7 +13,7 @@ import {
 
 import { createCalendar } from "../../src/engine/calendar";
 import { createCampaignMap } from "../../src/engine/campaignMap";
-import { createCompany } from "../../src/engine/company";
+import { createCompany, travelTo } from "../../src/engine/company";
 import { createTerrainMap } from "../../src/engine/terrain";
 import { createDepotInventory } from "../../src/engine/depot";
 import { coord } from "../../src/engine/grid";
@@ -22,6 +22,7 @@ import {
   asContractId,
   asEquipmentId,
   asPostId,
+  asRegionId,
   asUnitId,
   type EquipmentId,
 } from "../../src/engine/ids";
@@ -104,7 +105,9 @@ function campaign(
 
   return createCampaignSave({
     seed: "campaign-1815",
-    company,
+    // T204 — the company stands in the theatre its contracts are posted in, so
+    // this fixture can accept them the way a player must (by being there).
+    company: travelTo(company, asRegionId("sainte-colombe")),
     map: createCampaignMap({ width: 4, height: 4 }),
     calendar: createCalendar({ seed: "campaign-1815", day }),
     inventory: createDepotInventory(),

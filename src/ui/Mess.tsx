@@ -55,6 +55,7 @@ import {
 } from "../data/schema";
 
 import { createDemoCompany } from "../app/campaignController";
+import { asRegionId, type RegionId } from "../engine/ids";
 import { companyLevelOf, isUnderLevel, recommendedLevelOf } from "./contractLevel";
 import { spendCrowns, type Company } from "../engine/company";
 import { useTranslation, type MessageKey, type Translator } from "../i18n";
@@ -208,6 +209,14 @@ export interface MessProps {
    * above the board; the contract sandbox itself stays open.
    */
   readonly concluded?: boolean;
+  /**
+   * The campaign's region the company is standing in (T205), so the board can
+   * show where the work is and offer the march to it. Omitted, every contract is
+   * treated as reachable (the read-only preview).
+   */
+  readonly companyRegionId?: string | null;
+  /** March the company to the region a contract is posted in (T206). */
+  readonly onMarch?: (regionId: RegionId) => void;
   /** Called after a contract is accepted (its fee paid and it marked posted). */
   readonly onAccept?: (contract: ContractDef) => void;
 }
@@ -226,6 +235,8 @@ export function Mess({
   chapter = MAX_STORY_CHAPTER,
   concluded = false,
   onAccept,
+  companyRegionId,
+  onMarch,
 }: MessProps) {
   const { t } = useTranslation();
   const [localCompany, setLocalCompany] = useState<Company>(
@@ -245,6 +256,14 @@ export function Mess({
     if (posted.has(contract.id)) return;
     if (!meetsContractRequirements(company, contract, t)) return;
     if (company.crowns < contract.fee) return;
+    // T204/T205 — the engine own the region rule; the board only mirrors it.
+    if (
+      companyRegionId !== undefined &&
+      contract.regionId !== undefined &&
+      contract.regionId !== companyRegionId
+    ) {
+      return;
+    }
     // When a working campaign owns the company (T121), it alone pays the fee
     // and opens the field; the Mess is then a rendering of that save.
     if (companyProp === undefined) {
@@ -266,6 +285,11 @@ export function Mess({
           <h2>{t("mess.title")}</h2>
           <p className="muted">{t("mess.blurb")}</p>
         </div>
+        <p className="mess-screen__chapter" data-testid="mess-theatre">
+          {companyRegionId == null
+            ? t("mess.theatreOnTheRoad")
+            : t("mess.theatre", { region: companyRegionId })}
+        </p>
         <p className="mess-screen__chapter" data-testid="mess-chapter">
           {t("mess.chapterLine", {
             chapter,
@@ -337,8 +361,14 @@ export function Mess({
           const chapterOpen = contract.chapter === undefined || contract.chapter <= chapter;
           const affordable = company.crowns >= contract.fee;
           const isPosted = posted.has(contract.id);
-          const canAccept = chapterOpen && requirementsMet && affordable && !isPosted;
-          const blocked = !chapterOpen || !requirementsMet || !affordable;
+          // T205 — a contract is fought where it is posted, so a posting in
+          // another region is out of reach until the company marches there.
+          const reachable =
+            companyRegionId === undefined ||
+            contract.regionId === undefined ||
+            contract.regionId === companyRegionId;
+          const canAccept = chapterOpen && requirementsMet && affordable && reachable && !isPosted;
+          const blocked = !chapterOpen || !requirementsMet || !affordable || !reachable;
           const recommendedLevel = recommendedLevelOf(contract);
           const underLevel = isUnderLevel(company, contract);
 
@@ -439,6 +469,22 @@ export function Mess({
                   </ul>
                 )}
               </section>
+
+              {!reachable && contract.regionId !== undefined && (
+                <p className="contract__away" data-testid={`contract-${contract.id}-away`}>
+                  {t("mess.wrongRegion", { region: contract.regionId })}
+                  {onMarch !== undefined && (
+                    <button
+                      type="button"
+                      className="button button--ghost"
+                      data-testid={`contract-${contract.id}-march`}
+                      onClick={() => onMarch(asRegionId(contract.regionId as string))}
+                    >
+                      {t("mess.marchThere", { region: contract.regionId })}
+                    </button>
+                  )}
+                </p>
+              )}
 
               <section className="contract__reward" aria-label={t("mess.reward")}>
                 <h4>{t("mess.reward")}</h4>

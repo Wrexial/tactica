@@ -564,6 +564,8 @@ export interface MenusProps {
   readonly onPlaceMarker?: (marker: CampaignMarker, at: Coord) => void;
   /** March the company to a placed region (T198). */
   readonly onTravel?: (regionId: RegionId) => void;
+  /** March the company to the region a contract is posted in (T206). */
+  readonly onMarch?: (regionId: RegionId) => void;
   /** Hunt treasure in a placed slot (T198). */
   readonly onHunt?: (at: Coord) => void;
   /** Restore a save chosen in the camp (T194). */
@@ -1098,6 +1100,7 @@ export function Menus({
   onPlaceMarker,
   onTravel,
   onHunt,
+  onMarch,
 }: MenusProps) {
   const { t } = useTranslation();
   const [soldiers, setSoldiers] = useState<readonly MenuSoldier[]>(soldiersProp ?? DEMO_SOLDIERS);
@@ -1199,6 +1202,10 @@ export function Menus({
             company={company}
             chapter={chapter}
             concluded={concluded}
+            {...(campaignSave === undefined
+              ? {}
+              : { companyRegionId: campaignSave.company.theatre.regionId })}
+            {...(onMarch === undefined ? {} : { onMarch })}
             {...(onAcceptContract === undefined ? {} : { onAccept: onAcceptContract })}
           />
         )}

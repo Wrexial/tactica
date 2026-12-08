@@ -36,6 +36,7 @@ import {
 } from "../app/campaignController";
 import { campaignChapter, dailyArticlesFor, isCampaignConcluded } from "../app/campaign";
 import { createDemoBattle, DEMO_NAME, resolveDemoBattle } from "../app/demoScenario";
+import { asRegionId } from "../engine/ids";
 import type { CampaignSave } from "../persist/campaign";
 import { GUARD_SORTIE_COST } from "../engine/rules/honour";
 import {
@@ -1709,6 +1710,9 @@ export function App() {
               setCampaign((current) => placeCampaignMarker(current, marker, at))
             }
             onTravel={(regionId) => setCampaign((current) => marchToRegion(current, regionId))}
+            onMarch={(regionId) =>
+              setCampaign((current) => marchToRegion(current, asRegionId(regionId)))
+            }
             onHunt={(at) => setCampaign((current) => huntCampaignTreasure(current, at))}
             onAcceptContract={acceptContract}
             onScenario={openScenario}

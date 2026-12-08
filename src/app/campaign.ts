@@ -217,7 +217,7 @@ export function dailyArticlesFor(
 
 /** Why a contract cannot be posted right now (an empty array ⇒ it can). */
 export type ContractAcceptanceBlocker =
-  "unknown-contract" | "already-active" | "insufficient-crowns";
+  "unknown-contract" | "already-active" | "insufficient-crowns" | "wrong-region";
 
 /**
  * Every reason `contractId` cannot be accepted from `save`, in a stable order.
@@ -227,6 +227,12 @@ export type ContractAcceptanceBlocker =
  * | `unknown-contract`    | no authored contract carries that id              |
  * | `already-active`      | that contract is already the active posting       |
  * | `insufficient-crowns` | the war chest cannot cover the entry fee          |
+ * | `wrong-region`        | the company is not standing in its theatre (T204) |
+ *
+ * The region rule is the theatre's: a contract is fought **where it is posted**,
+ * so accepting one from another region would teleport the company to a battle it
+ * never marched to. The check lives here — the single place a contract is
+ * accepted — rather than in the Mess, so no caller can bypass it.
  *
  * Posting **requirements** (item / post / unit / honour) and the story gate are
  * the Officers' Mess's job (T071) and the campaign integration tests (T079) —
@@ -242,7 +248,20 @@ export function contractAcceptanceBlockers(
   const blockers: ContractAcceptanceBlocker[] = [];
   if (save.progress.activeContractId === contractId) blockers.push("already-active");
   if (!canAfford(save.company, contract.fee)) blockers.push("insufficient-crowns");
+  if (!isInRegion(save, contract)) blockers.push("wrong-region");
   return blockers;
+}
+
+/**
+ * Whether the company is standing in the theatre `contract` is posted in.
+ *
+ * A contract with no authored region is posted from anywhere (some are staff
+ * work rather than ground); a company on the road (`theatre.regionId === null`)
+ * is in no region, so every regional contract is out of reach until it marches.
+ */
+export function isInRegion(save: CampaignSave, contract: ContractDef): boolean {
+  if (contract.regionId === undefined) return true;
+  return save.company.theatre.regionId === contract.regionId;
 }
 
 /** `true` when {@link acceptContract} would accept `contractId`. */

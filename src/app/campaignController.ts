@@ -68,6 +68,7 @@ import {
   placementBlockers,
   travelCompany,
   type CampaignMarker,
+  type CampaignMarkerInit,
 } from "../engine/campaignMap";
 import {
   awardCommission,
@@ -272,22 +273,50 @@ export function createDemoCompany(level = DEMO_COMPANY_LEVEL): Company {
  * Greycoats on day 12 at Sainte-Colombe, a small Theatre map and no active
  * posting. Fixed seed, day and roster, so every reload and test is identical.
  */
+/**
+ * The theatre the demonstration campaign opens on: one placed region for each
+ * place the authored contracts are posted in (T204), so the company can march to
+ * any of them and the Mess can show where the work is.
+ */
+const DEMO_THEATRE: readonly CampaignMarkerInit[] = [
+  {
+    id: asMapTokenId("start"),
+    name: "Sainte-Colombe",
+    terrain: "bridge",
+    regionId: asRegionId("sainte-colombe"),
+  },
+  {
+    id: asMapTokenId("blackwood"),
+    name: "The Blackwood",
+    terrain: "wood",
+    regionId: asRegionId("blackwood"),
+  },
+  {
+    id: asMapTokenId("crossroads"),
+    name: "The Crossroads",
+    terrain: "road",
+    regionId: asRegionId("crossroads"),
+  },
+  {
+    id: asMapTokenId("highlands"),
+    name: "The Highlands",
+    terrain: "hill",
+    regionId: asRegionId("the-highlands"),
+  },
+];
+
 export function createDemoCampaign(): CampaignSave {
   const company = createDemoCompany();
+  // T204/T206 — the opening map carries the whole theatre, not just the starting
+  // bridge: a contract is fought where it is posted, so the company has to be
+  // able to march to every region the authored contracts name.
   const map = createCampaignMap({
     width: 4,
     height: 4,
-    placements: [
-      {
-        slot: coord(0, 0),
-        marker: {
-          id: asMapTokenId("start"),
-          name: "Sainte-Colombe",
-          terrain: "bridge",
-          regionId: asRegionId("sainte-colombe"),
-        },
-      },
-    ],
+    placements: DEMO_THEATRE.map((entry, index) => ({
+      slot: coord(index % 4, Math.floor(index / 4)),
+      marker: entry,
+    })),
   });
 
   return createCampaignSave({

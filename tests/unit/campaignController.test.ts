@@ -33,9 +33,11 @@ import {
   type CampaignMarker,
 } from "../../src/engine/campaignMap";
 import { buyPriceOf, createDepot, inventoryCount, type Depot } from "../../src/engine/depot";
-import { withHonours } from "../../src/engine/company";
+import { travelTo, withHonours } from "../../src/engine/company";
+import { getContract } from "../../src/data/contracts";
 import {
   asContractId,
+  type ContractId,
   asDepotId,
   asMapTokenId,
   asPostId,
@@ -95,7 +97,7 @@ describe("settling a lawless action (T179)", () => {
 
   it("strikes the fallen from the roster on lawless ground", () => {
     const opened = startCampaignBattle(
-      createCampaignState(createDemoCampaign()),
+      inRegion(createCampaignState(createDemoCampaign()), asContractId("carry-the-pass")),
       asContractId("carry-the-pass"),
     );
     expect(opened.battle?.rules.field.lawless).toBe(true);
@@ -128,7 +130,7 @@ describe("settling a lawless action (T179)", () => {
 
   it("ends the campaign when the commander falls on lawless ground", () => {
     const opened = startCampaignBattle(
-      createCampaignState(createDemoCampaign()),
+      inRegion(createCampaignState(createDemoCampaign()), asContractId("carry-the-pass")),
       asContractId("carry-the-pass"),
     );
     const commander = opened.battle?.rules.commanderId;
@@ -160,6 +162,19 @@ describe("settling a lawless action (T179)", () => {
  * now buy a medal with a Regimental Honour. This pins the journey: award it in
  * camp, take a contract, and the deployed battle carries the shield.
  * ------------------------------------------------------------------------ */
+
+/**
+ * T204 — put the company in the region `contractId` is posted in, so a test can
+ * accept it the way a player must: by marching there first.
+ */
+function inRegion(state: ReturnType<typeof createCampaignState>, contractId: ContractId) {
+  const contract = getContract(contractId as Parameters<typeof getContract>[0]);
+  const regionId = contract.regionId ?? "sainte-colombe";
+  return {
+    ...state,
+    save: { ...state.save, company: travelTo(state.save.company, asRegionId(regionId)) },
+  };
+}
 
 /** Small alias so the medal tests read as prose. */
 function startBattleFor(state: ReturnType<typeof createCampaignState>, id: string) {
@@ -231,7 +246,10 @@ describe("writing camp edits back to the roster (T196)", () => {
       recruitedOnDay: soldier.recruitedOnDay,
     });
 
-    const opened = startCampaignBattle(edited, asContractId("break-the-bridge"));
+    const opened = startCampaignBattle(
+      inRegion(edited, asContractId("break-the-bridge")),
+      asContractId("break-the-bridge"),
+    );
     const deployed = opened.battle?.units.find((unit) => unit.id === soldier.unit.id);
     expect(deployed?.postId).toBe("grenadier");
   });
@@ -408,7 +426,10 @@ describe("resuming and restoring a campaign (T200/T201)", () => {
 
   it("redeploys the battle a save's accepted contract implies", () => {
     const started = createCampaignState(createDemoCampaign());
-    const opened = startCampaignBattle(started, asContractId("break-the-bridge"));
+    const opened = startCampaignBattle(
+      inRegion(started, asContractId("break-the-bridge")),
+      asContractId("break-the-bridge"),
+    );
     expect(opened.battle).not.toBeNull();
 
     // A save is all the campaign persists: the battle is rebuilt from its own
@@ -423,7 +444,7 @@ describe("resuming and restoring a campaign (T200/T201)", () => {
   it("restores a save wholly, so no stale battle survives", () => {
     // Campaign A is mid-action…
     const a = startCampaignBattle(
-      createCampaignState(createDemoCampaign()),
+      inRegion(createCampaignState(createDemoCampaign()), asContractId("break-the-bridge")),
       asContractId("break-the-bridge"),
     );
     // …and campaign B is a quiet, fresh ledger.

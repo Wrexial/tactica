@@ -82,14 +82,39 @@ test("marks a post requirement against the primary posts on the roster", async (
 });
 
 test("pays the fee and marks a contract posted when taken", async ({ page }) => {
-  const accept = page.getByTestId("contract-crossed-sabres-accept");
+  // T204 — a contract is fought where it is posted. The company opens at
+  // Sainte-Colombe, so this takes a contract posted **there**.
+  const accept = page.getByTestId("contract-break-the-bridge-accept");
   await expect(accept).toBeEnabled();
   await accept.click();
 
-  // The 120-Crown fee leaves the war chest at 780, and the contract is closed.
-  await expect(page.getByTestId("mess-company-crowns")).toHaveText("780");
+  // The 250-Crown fee leaves the war chest, and the contract is closed.
+  await expect(page.getByTestId("mess-company-crowns")).toHaveText("650");
   await expect(accept).toBeDisabled();
   await expect(accept).toHaveText("Posted");
+});
+
+test("shows the theatre and refuses work posted in another region (T204/T205)", async ({
+  page,
+}) => {
+  await expect(page.getByTestId("mess-theatre")).toContainText("sainte-colombe");
+
+  // Crossed Sabres is posted in the Crossroads: listed, unreachable, with the
+  // march offered beside it.
+  const accept = page.getByTestId("contract-crossed-sabres-accept");
+  await expect(accept).toBeDisabled();
+  await expect(page.getByTestId("contract-crossed-sabres-away")).toContainText("crossroads");
+  await expect(page.getByTestId("contract-crossed-sabres-march")).toBeVisible();
+});
+
+test("marches to the work and can then take the contract (T206)", async ({ page }) => {
+  await page.getByTestId("contract-crossed-sabres-march").click();
+
+  // The company arrives; the board follows.
+  await expect(page.getByTestId("mess-theatre")).toContainText("crossroads");
+  const accept = page.getByTestId("contract-crossed-sabres-accept");
+  await expect(accept).toBeEnabled();
+  await expect(page.getByTestId("contract-crossed-sabres-away")).toHaveCount(0);
 });
 
 test("filters the board by contract kind", async ({ page }) => {

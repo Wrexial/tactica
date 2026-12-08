@@ -29,7 +29,9 @@ test("takes a contract from the Mess, fights it on the Field and applies the res
   await openCamp(page, "mess");
   await expect(page.getByTestId("mess-screen")).toBeVisible();
 
-  // 1. Take the short, ungated skirmish: survives six Orders Tempo turns.
+  // 1. Take the short, ungated skirmish: survives six Orders Tempo turns. T204 —
+  // it is posted in the Crossroads, so the company marches there from the board.
+  await page.getByTestId("contract-crossed-sabres-march").click();
   const accept = page.getByTestId("contract-crossed-sabres-accept");
   await expect(accept).toBeEnabled();
   await accept.click();
@@ -68,7 +70,9 @@ test("takes a contract from the Mess, fights it on the Field and applies the res
   await expect(page.getByTestId("campaign-result-outcome")).toHaveText(
     "The company holds the field",
   );
-  await expect(page.getByTestId("campaign-result-day")).toHaveText("Day 12 → 13");
+  // T204 — the company marched to the Crossroads first, which costs travel days,
+  // so the reported span starts from the day it arrived rather than day 12.
+  await expect(page.getByTestId("campaign-result-day")).toHaveText(/Day \d+ → \d+/);
   await expect(page.getByTestId("campaign-result-crowns")).toHaveText("780 → 1,330 Crowns");
   await expect(page.getByTestId("campaign-result-honours")).toHaveText("3 → 4 Honours");
 
