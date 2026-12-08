@@ -216,6 +216,12 @@ export const AbilityDefSchema = z.object({
   hitRate: z.number().int().min(0).max(100).default(100),
   /** Targeting reach in tiles. */
   range: z.number().int().nonnegative().default(1),
+  /**
+   * Whether high ground extends this order's reach downhill (T182). Ranged fire
+   * opts in; melee and support orders leave it off, so a bayonet charge never
+   * silently gains reach from a hill.
+   */
+  elevationBonus: z.boolean().default(false),
   aoeShape: AoeShapeSchema.default("single"),
   aoeSize: z.number().int().nonnegative().default(0),
   element: ElementKeySchema.optional(),

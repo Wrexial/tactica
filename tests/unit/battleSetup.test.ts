@@ -650,3 +650,41 @@ describe("Volley and Guard Sortie catalogues (T177)", () => {
     expect(Object.keys(restored.guardSorties)).toEqual(Object.keys(battle.guardSorties));
   });
 });
+
+/* --------------------------------------------------------------------------
+ * T182 — the downhill range bonus reaches the battle
+ *
+ * The targeting rule already extended a ranged order's reach from high ground;
+ * nothing authored asked for it. The schema now carries `elevationBonus`, the
+ * translator passes it through, and the long-range fire orders opt in.
+ * ------------------------------------------------------------------------ */
+
+describe("elevation range bonus (T182)", () => {
+  it("carries the authored flag into the battle spec", () => {
+    const shell = actionSpecFromAbility(ABILITIES["shell-fire"]!);
+    expect(shell.elevationBonus).toBe(true);
+    // A bayonet charge never silently gains reach from a hill.
+    const bayonet = actionSpecFromAbility(ABILITIES["bayonet-charge"]!);
+    expect(bayonet.elevationBonus).toBeUndefined();
+  });
+
+  it("authors it on the long-range fire orders", () => {
+    // The opt-ins are authored per ability (a signal or a dressing-down at long
+    // reach is not fire and stays off the list), so this pins the fire orders
+    // whose fiction is "the high ground commands the ground below".
+    for (const id of [
+      "shell-fire",
+      "rocket-ladder",
+      "bombard-the-crossroads",
+      "massed-volley",
+      "rolling-fire",
+    ] as const) {
+      expect(ABILITIES[id].elevationBonus, id).toBe(true);
+    }
+    // Nothing with a reach of one tile opts in: a bayonet charge is a charge.
+    for (const ability of Object.values(ABILITIES)) {
+      if (ability.range > 1) continue;
+      expect(ability.elevationBonus, ability.id).toBe(false);
+    }
+  });
+});

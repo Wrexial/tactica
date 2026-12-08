@@ -271,6 +271,7 @@ export const SHARED_ABILITIES = parseAbilities({
     skillsetId: VOLLEY_SKILLSET,
     power: 60,
     range: 4,
+    elevationBonus: true,
     target: "enemy",
   },
 
@@ -282,6 +283,7 @@ export const SHARED_ABILITIES = parseAbilities({
     skillsetId: VOLLEY_SKILLSET,
     power: 45,
     range: 4,
+    elevationBonus: true,
     target: "enemy",
   },
 

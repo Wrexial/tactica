@@ -196,6 +196,8 @@ export function actionSpecFromAbility(ability: AbilityDef): ActionSpec {
     aoeSize: ability.aoeSize,
     target: ability.target,
     hitRate: ability.hitRate,
+    // T182 — the authored downhill reach flag travels into the battle spec.
+    ...(ability.elevationBonus ? { elevationBonus: true } : {}),
     ...(effects === undefined ? {} : { effects }),
   };
 }

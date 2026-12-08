@@ -2179,7 +2179,7 @@ actions. Measure the Quick Battle baseline before and after and record the
 delta in `docs/BALANCE.md`.
 
 ### T182 — Author the elevation range bonus
-- status: todo
+- status: done
 - deps: []
 - files: src/data/abilities/*.ts, tests/unit/ability.test.ts, tests/unit/content.test.ts
 - verify: npm run test -- --run tests/unit/ability.test.ts tests/unit/content.test.ts

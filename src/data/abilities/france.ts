@@ -400,6 +400,7 @@ export const FRANCE_ABILITIES = parseAbilities({
     chargeTime: 30,
     power: 70,
     range: 7,
+    elevationBonus: true,
     target: "tile",
     aoeShape: "cross",
     aoeSize: 2,

@@ -123,6 +123,7 @@ export const COMMON_ABILITIES = parseAbilities({
     chargeTime: 35,
     power: 80,
     range: 6,
+    elevationBonus: true,
     target: "tile",
     aoeShape: "cross",
     aoeSize: 1,
