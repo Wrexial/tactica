@@ -2192,11 +2192,11 @@ fires. Keep the choice authored per ability so a short-range order never
 silently gains reach.
 
 ### T183 — Award Commissions from Regimental Honours
-- status: todo
+- status: done
 - deps: [T174]
 - files: src/engine/company.ts, src/app/campaign.ts, src/app/campaignController.ts, src/ui/Menus.tsx, src/i18n/index.ts, tests/unit/company.test.ts, tests/unit/campaign.test.ts
 - verify: npm run test -- --run tests/unit/company.test.ts tests/unit/campaign.test.ts
-- done: A company can spend one **Regimental Honour** to Commission a soldier (FFTA's hero medal), the Commission is stored on the company, rides into battle on `BattleState.rules.commissions` so the Provost honours it, and a soldier carrying one only ever draws a Reprimand; the Menus roll shows the award and refuses it when the war chest of honours is empty.
+- done: A company can spend one **Regimental Honour** to Commission a soldier (FFTA's hero medal) through `awardCommission`/`commissionSoldier`, the Commission is stored on the company (a JSON-safe list that survives a save and drops a dismissed bearer's medal), rides into battle on `BattleState.rules.commissions` so the Provost honours it, and the camp roll shows the medal and its cost; a company with no Honour left is refused with `insufficient-honours`.
 
 `Commission` is a tested rules value (T059) and the Provost already shields its
 bearer from a Court-Martial (T174 reads `rules.commissions`), but nothing ever
@@ -2232,6 +2232,22 @@ Two entries on the "still rules-only" list are not work waiting to happen.
 soldiers holding ground, so nothing is blocked. Per-action XP is a deliberate
 scope choice: the campaign pays the contract's authored reward. Saying so is
 more useful than leaving them on a to-do list for ever.
+
+### T187 — Show the campaign company in the camp
+- status: todo
+- deps: [T183]
+- files: src/ui/Menus.tsx, src/ui/App.tsx, tests/unit/menus.test.ts, tests/e2e/menus.spec.ts
+- verify: npm run test:e2e -- tests/e2e/menus.spec.ts
+- done: The camp roll is built from the **campaign roster** rather than the authored demo company — the same soldiers, kit, posts and Commissions the Field will deploy — so the war chest, the medals and the discipline a player sees in camp are the ones that matter; the Commission award button is live there, spending a Regimental Honour and updating the roll, and the e2e pins both the real treasury and an awarded medal.
+
+T183 put the Commission economy on the company and the medal in the camp roll,
+but the roll itself is still `DEMO_SOLDIERS`: `MenuSoldier` is built from an
+authored `SoldierSpec`, and the campaign roster is `{ unit, assignment }`. So the
+camp shows the demo company's four soldiers beside a real war chest, and the
+award button has no campaign state to spend from — hence the read-only medal.
+Map a `RosterMember` to a `MenuSoldier` (the drill progress can be derived from
+the unit's learned abilities), pass the campaign company and roster in from the
+app shell, and wire `onCommission` to `commissionSoldier`.
 
 ### T186 — Update the guide and the balance record
 - status: todo

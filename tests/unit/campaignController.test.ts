@@ -11,10 +11,13 @@ import { describe, expect, it } from "vitest";
 
 import {
   advanceCampaignBattle,
+  campaignCommissionBlockers,
+  commissionSoldier,
   createCampaignState,
   createDemoCampaign,
   startCampaignBattle,
 } from "../../src/app/campaignController";
+import { withHonours } from "../../src/engine/company";
 import { asContractId } from "../../src/engine/ids";
 
 describe("startCampaignBattle (T164)", () => {
@@ -120,5 +123,48 @@ describe("settling a lawless action (T179)", () => {
     const settled = advanceCampaignBattle(finishWith(opened, [commander as string]));
     expect(settled.state.result?.campaignOver).toBe(false);
     expect(settled.state.result?.lostIds).toEqual([]);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T183 — a Commission rides into the action
+ *
+ * The Provost honours `BattleState.rules.commissions` (T174) and the company can
+ * now buy a medal with a Regimental Honour. This pins the journey: award it in
+ * camp, take a contract, and the deployed battle carries the shield.
+ * ------------------------------------------------------------------------ */
+
+/** Small alias so the medal tests read as prose. */
+function startBattleFor(state: ReturnType<typeof createCampaignState>, id: string) {
+  return startCampaignBattle(state, asContractId(id));
+}
+
+describe("commissions reaching the field (T183)", () => {
+  it("carries an awarded Commission into the next battle", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const soldierId = started.save.company.roster[0]!.unit.id;
+    const honoured = withHonours(started.save.company, 3);
+    const withMedal = commissionSoldier(
+      { ...started, save: { ...started.save, company: honoured } },
+      soldierId,
+    );
+
+    expect(withMedal.save.company.commissions).toEqual([{ unitId: soldierId }]);
+    expect(withMedal.save.company.honours).toBe(2);
+
+    const opened = startBattleFor(withMedal, "break-the-bridge");
+    expect(opened.battle?.rules.commissions).toEqual([{ unitId: soldierId }]);
+  });
+
+  it("refuses a medal the company cannot pay for", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const soldierId = started.save.company.roster[0]!.unit.id;
+    const broke = {
+      ...started,
+      save: { ...started.save, company: withHonours(started.save.company, 0) },
+    };
+
+    expect(campaignCommissionBlockers(broke, soldierId)).toEqual(["insufficient-honours"]);
+    expect(commissionSoldier(broke, soldierId)).toBe(broke);
   });
 });

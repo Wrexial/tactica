@@ -66,7 +66,15 @@
 import { canTakePost, isPostKey } from "../data/posts";
 import type { PowerKey } from "../data/schema";
 import { coord } from "./grid";
-import { assertId, type CompanyId, type PostId, type RegionId, type UnitId } from "./ids";
+import {
+  assertId,
+  isValidId,
+  type CompanyId,
+  type PostId,
+  type RegionId,
+  type UnitId,
+} from "./ids";
+import type { Commission } from "./rules/articles";
 import { createPostAssignment, derivePostStats, type PostAssignment } from "./progression/posts";
 import { createUnit, isPowerKey, type Unit } from "./unit";
 
@@ -197,6 +205,14 @@ export interface Company {
   readonly honours: number;
   /** The soldiers under the company's colours, in roster order. */
   readonly roster: readonly RosterMember[];
+  /**
+   * **Commissions** held by the company's soldiers (FFTA's hero medal, T059),
+   * in award order (T183). A commissioned soldier is shielded from a
+   * Court-Martial, so `rules.commissions` carries this list into every battle.
+   * Awarding one costs a Regimental Honour — the retheme's own rule, recorded in
+   * `docs/BALANCE.md`.
+   */
+  readonly commissions: readonly Commission[];
   /** Where and when the company currently is. */
   readonly theatre: TheatreState;
 }
@@ -209,6 +225,8 @@ export interface CompanyInit {
   readonly honours?: number;
   readonly roster?: readonly RosterMemberInit[];
   readonly theatre?: TheatreInit;
+  /** Commissions already held, by soldier id (T183). */
+  readonly commissions?: readonly Commission[];
 }
 
 /** Thrown when an untrusted value is not a well-formed company (see `parseCompany`). */
@@ -370,7 +388,32 @@ export function createCompany(init: CompanyInit): Company {
   const theatre = createTheatre(init.theatre);
   const roster = normalizeRoster(init.roster ?? [], theatre.day);
 
-  return { id: init.id, name: init.name, crowns, honours, roster, theatre };
+  const commissions = normalizeCommissions(init.commissions ?? [], roster);
+  return { id: init.id, name: init.name, crowns, honours, roster, commissions, theatre };
+}
+
+/**
+ * Validate and de-duplicate a company's Commissions (T183): each must name a
+ * soldier on the roster, and a soldier holds at most one. A save that named a
+ * dismissed soldier drops the medal rather than failing — the bearer is gone.
+ */
+function normalizeCommissions(
+  commissions: readonly Commission[],
+  roster: readonly RosterMember[],
+): Commission[] {
+  const ids = new Set(roster.map((member) => member.unit.id));
+  const seen = new Set<string>();
+  const result: Commission[] = [];
+  for (const entry of commissions) {
+    if (entry === null || typeof entry !== "object" || !isValidId(entry.unitId)) {
+      throw new RangeError("every Commission must name a soldier");
+    }
+    if (!ids.has(entry.unitId)) continue;
+    if (seen.has(entry.unitId)) continue;
+    seen.add(entry.unitId);
+    result.push({ unitId: entry.unitId });
+  }
+  return result;
 }
 
 /**
@@ -391,6 +434,7 @@ export function parseCompany(value: unknown, label = "company"): Company {
       crowns: record.crowns as number | undefined,
       honours: record.honours as number | undefined,
       roster: (record.roster as readonly RosterMemberInit[] | undefined) ?? [],
+      commissions: (record.commissions as readonly Commission[] | undefined) ?? [],
       theatre: (record.theatre as TheatreInit | undefined) ?? {},
     });
   } catch (error) {
@@ -490,6 +534,49 @@ export function withHonours(company: Company, honours: number): Company {
 export function awardHonours(company: Company, amount: number): Company {
   assertNonNegativeInteger(amount, "amount");
   return { ...company, honours: company.honours + amount };
+}
+
+/* --------------------------------------------------------------------------
+ * Commissions (T183)
+ * ------------------------------------------------------------------------ */
+
+/** The cost of a Commission, in **Regimental Honours**. */
+export const COMMISSION_HONOUR_COST = 1;
+
+/** Whether `unitId` already holds a Commission. */
+export function isCommissioned(company: Company, unitId: UnitId): boolean {
+  return company.commissions.some((held) => held.unitId === unitId);
+}
+
+/** Why a Commission cannot be awarded right now. */
+export type CommissionBlocker = "unknown-soldier" | "already-commissioned" | "insufficient-honours";
+
+/** Every reason `unitId` cannot be commissioned, in a stable order. */
+export function commissionBlockers(company: Company, unitId: UnitId): readonly CommissionBlocker[] {
+  const blockers: CommissionBlocker[] = [];
+  if (!company.roster.some((member) => member.unit.id === unitId)) {
+    blockers.push("unknown-soldier");
+  }
+  if (isCommissioned(company, unitId)) blockers.push("already-commissioned");
+  if (company.honours < COMMISSION_HONOUR_COST) blockers.push("insufficient-honours");
+  return blockers;
+}
+
+/**
+ * Award a **Commission** to `unitId`, spending {@link COMMISSION_HONOUR_COST}
+ * Regimental Honours (mapping §1: Honours are the clan-title analogue, so the
+ * company's distinctions buy its heroes' protection).
+ *
+ * Returns the company unchanged when the award is blocked; use
+ * {@link commissionBlockers} to say why. Pure: the input is never mutated.
+ */
+export function awardCommission(company: Company, unitId: UnitId): Company {
+  if (commissionBlockers(company, unitId).length > 0) return company;
+  return {
+    ...company,
+    honours: company.honours - COMMISSION_HONOUR_COST,
+    commissions: [...company.commissions, { unitId }],
+  };
 }
 
 /* --------------------------------------------------------------------------

@@ -1493,6 +1493,9 @@ export function App() {
           </section>
         )}
 
+        {/* The camp roll is still a preview over the authored demo company: its
+            soldiers are `MenuSoldier` records, not the campaign roster. Wiring
+            the real roster (and so a live Commission award) is T187. */}
         {view === "menus" && <Menus onClose={() => setView("battle")} />}
         {view === "posts" && <PostScreen />}
         {view === "mess" && (

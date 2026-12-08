@@ -31,6 +31,10 @@ import {
   recruitBlockers,
   recruitFee,
   recruitSoldier,
+  COMMISSION_HONOUR_COST,
+  awardCommission,
+  commissionBlockers,
+  isCommissioned,
   removeMember,
   rosterSize,
   spendCrowns,
@@ -523,5 +527,68 @@ describe("Dismissal — releasing a soldier (T069)", () => {
     expect(() => dismissMember(company, asUnitId("unit-1"))).toThrow(RangeError);
     expect(() => dismissMember(makeCompany(), asUnitId("unit-1"))).toThrow(RangeError);
     expect(() => dismissMember(company, "" as never)).toThrow(IdError);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T183 — Commissions cost a Regimental Honour
+ *
+ * `Commission` is a tested rules value (T059) and the Provost honours it
+ * (T174), but nothing awarded one and no battle ever carried one. The mapping
+ * makes Regimental Honours the clan-title analogue, so spending one is the
+ * retheme's own rule.
+ * ------------------------------------------------------------------------ */
+
+describe("commissions (T183)", () => {
+  /** A company with `honours` distinctions and a two-soldier roll. */
+  function company(honours: number): Company {
+    return createCompany({
+      id: asCompanyId("company-greycoats"),
+      name: "The Greycoats",
+      honours,
+      roster: [makeMember("unit-1"), makeMember("unit-2")],
+    });
+  }
+
+  it("starts with nobody commissioned", () => {
+    expect(company(2).commissions).toEqual([]);
+    expect(isCommissioned(company(2), asUnitId("unit-1"))).toBe(false);
+  });
+
+  it("spends one Regimental Honour and records the medal", () => {
+    const awarded = awardCommission(company(2), asUnitId("unit-1"));
+    expect(awarded.honours).toBe(2 - COMMISSION_HONOUR_COST);
+    expect(awarded.commissions).toEqual([{ unitId: "unit-1" }]);
+    expect(isCommissioned(awarded, asUnitId("unit-1"))).toBe(true);
+  });
+
+  it("refuses without an Honour to spend, and says why", () => {
+    const broke = company(0);
+    expect(commissionBlockers(broke, asUnitId("unit-1"))).toEqual(["insufficient-honours"]);
+    expect(awardCommission(broke, asUnitId("unit-1"))).toBe(broke);
+  });
+
+  it("refuses a stranger and a second medal for the same soldier", () => {
+    const once = awardCommission(company(2), asUnitId("unit-1"));
+    expect(commissionBlockers(once, asUnitId("unit-1"))).toEqual(["already-commissioned"]);
+    expect(commissionBlockers(once, asUnitId("nobody"))).toEqual(["unknown-soldier"]);
+    expect(awardCommission(once, asUnitId("unit-1"))).toBe(once);
+  });
+
+  it("does not mutate the company it was handed", () => {
+    const before = company(2);
+    awardCommission(before, asUnitId("unit-1"));
+    expect(before.honours).toBe(2);
+    expect(before.commissions).toEqual([]);
+  });
+
+  it("drops a medal whose bearer has left the roster", () => {
+    const withMedal = awardCommission(company(2), asUnitId("unit-2"));
+    const parsed = parseCompany(JSON.parse(JSON.stringify(withMedal)));
+    expect(parsed.commissions).toEqual([{ unitId: "unit-2" }]);
+
+    const afterDismissal = removeMember(parsed, asUnitId("unit-2"));
+    const reparsed = parseCompany(JSON.parse(JSON.stringify(afterDismissal)));
+    expect(reparsed.commissions).toEqual([]);
   });
 });

@@ -393,6 +393,13 @@ const en = {
   "guide.campaign.title": "The campaign",
   "guide.campaign.body":
     "Take a contract at the Officers' Mess — it lists the fee, the requirements, the reward and a recommended level. The Field deploys your roster on the contract's map. Win to be paid Crowns, Drill, Experience, Honour and kit; one day passes after every action. Chapters 1–9 open new contracts; win the finale to conclude the story, and the contract sandbox stays open.",
+  "menu.commissioned": "Commissioned",
+  "menu.commissionHeld":
+    "Holds a Commission. The Provost will not strike them from the field: a grave Article draws a Reprimand and no more.",
+  "menu.commissionNote":
+    "Spend one Regimental Honour to Commission this soldier. A commissioned soldier is shielded from a Court-Martial for the rest of the campaign.",
+  "menu.commissionAward": "Award a Commission (1 Honour)",
+  "menu.commissionShort": "No Regimental Honour to spend",
   "guide.honour.title": "Honour, Volleys and Guard Sorties",
   "guide.honour.body":
     "Honour is the company's battle reputation, banked per soldier. You earn one point for a lawful knockout and the amount a commended Article of War names — never both for the same action, and never anything on lawless ground. The Orders band offers your Volleys, which spend Honour and pull every adjacent ally into the firing line: more committed Honour means more damage, and the whole volley uses your act. A Guard Sortie spends the full ten Honour to call a national formation down on every enemy at once; the story decides which formations answer.",

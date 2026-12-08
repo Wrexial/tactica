@@ -60,7 +60,13 @@ import type { EquipSlot, PowerKey } from "../data/schema";
 
 import { createCalendar } from "../engine/calendar";
 import { createCampaignMap } from "../engine/campaignMap";
-import { createCompany, type Company } from "../engine/company";
+import {
+  awardCommission,
+  commissionBlockers,
+  createCompany,
+  type Company,
+  type CommissionBlocker,
+} from "../engine/company";
 import { createDepotInventory } from "../engine/depot";
 import { coord } from "../engine/grid";
 import {
@@ -367,6 +373,9 @@ export function startCampaignBattle(state: CampaignState, contractId: ContractId
     {
       articles: dailyArticlesFor(save).articles,
       commanderId: commanderFor(save.company, map),
+      // T183 — the company's Commissions ride into the action, so the Provost
+      // honours them (T174 reads `rules.commissions`).
+      commissions: save.company.commissions,
     },
   );
   const opened: CampaignState = { save, contractId, battle, result: null };
@@ -539,6 +548,31 @@ function settleCampaignBattle(state: CampaignState, battle: BattleState): Campai
 /** Clear the result summary (the player has read it) and return to camp. */
 export function dismissCampaignResult(state: CampaignState): CampaignState {
   return state.result === null ? state : { ...state, result: null };
+}
+
+/**
+ * Award a **Commission** to one of the company's soldiers (T183), spending a
+ * Regimental Honour. Pure: a new {@link CampaignState} is returned, and the
+ * company is left untouched when the award is blocked (no honours, an unknown
+ * soldier, one already commissioned) — ask
+ * {@link import("../engine/company").commissionBlockers} for the reason.
+ *
+ * The medal is stored on the company so it rides into **every** future action
+ * through `buildBattleFromContract`'s `commissions` option, where the Provost
+ * honours it (T174): a commissioned soldier only ever draws a Reprimand.
+ */
+export function commissionSoldier(state: CampaignState, unitId: UnitId): CampaignState {
+  const company = awardCommission(state.save.company, unitId);
+  if (company === state.save.company) return state;
+  return { ...state, save: { ...state.save, company } };
+}
+
+/** Why the campaign cannot commission `unitId` right now (empty ⇒ it can). */
+export function campaignCommissionBlockers(
+  state: CampaignState,
+  unitId: UnitId,
+): readonly CommissionBlocker[] {
+  return commissionBlockers(state.save.company, unitId);
 }
 
 /** The {@link BattleController} for the live campaign battle, or `null`. */

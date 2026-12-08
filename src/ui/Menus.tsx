@@ -68,7 +68,12 @@ import {
   type PowerKey,
   type StatBlock,
 } from "../data/schema";
-import { createCompany, type Company } from "../engine/company";
+import {
+  COMMISSION_HONOUR_COST,
+  createCompany,
+  isCommissioned,
+  type Company,
+} from "../engine/company";
 import { coord } from "../engine/grid";
 import {
   asCompanyId,
@@ -531,6 +536,12 @@ export interface MenusProps {
   readonly initialScreen?: MenuScreen;
   /** Called when the player leaves the camp for the battlefield. */
   readonly onClose?: () => void;
+  /**
+   * Award a **Commission** to a soldier (T183). The campaign shell supplies it
+   * so the medal spends a real Regimental Honour; omitted, the roll is a
+   * read-only preview.
+   */
+  readonly onCommission?: (unitId: UnitId) => void;
 }
 
 /* --------------------------------------------------------------------------
@@ -646,11 +657,17 @@ function CompanyMenu({
   soldiers,
   selectedUnitId,
   onSelect,
+  onCommission,
 }: {
   readonly company: Company;
   readonly soldiers: readonly MenuSoldier[];
   readonly selectedUnitId: UnitId | null;
   readonly onSelect: (unitId: UnitId) => void;
+  /**
+   * Award a **Commission** (T183). Omitted in the read-only preview, where the
+   * camp has no campaign save to spend an Honour from.
+   */
+  readonly onCommission?: (unitId: UnitId) => void;
 }) {
   const { t } = useTranslation();
   const selected = soldiers.find((soldier) => soldier.unit.id === selectedUnitId) ?? soldiers[0];
@@ -702,6 +719,11 @@ function CompanyMenu({
                       mp: soldier.unit.mp,
                     })}
                   </span>
+                  {isCommissioned(company, soldier.unit.id) && (
+                    <span className="company-row__medal" data-testid="company-commissioned">
+                      {t("menu.commissioned")}
+                    </span>
+                  )}
                 </button>
               </li>
             );
@@ -727,6 +749,27 @@ function CompanyMenu({
                 </div>
               ))}
             </dl>
+
+            {/* T183 — the hero medal: one Regimental Honour buys a soldier
+                immunity from the Red Card for the rest of the campaign. */}
+            <p className="muted" data-testid="company-commission">
+              {isCommissioned(company, selected.unit.id)
+                ? t("menu.commissionHeld")
+                : t("menu.commissionNote", { cost: COMMISSION_HONOUR_COST })}
+            </p>
+            {onCommission !== undefined && !isCommissioned(company, selected.unit.id) && (
+              <button
+                type="button"
+                className="button button--ghost"
+                data-testid="company-commission-award"
+                disabled={company.honours < COMMISSION_HONOUR_COST}
+                onClick={() => onCommission(selected.unit.id)}
+              >
+                {company.honours < COMMISSION_HONOUR_COST
+                  ? t("menu.commissionShort")
+                  : t("menu.commissionAward")}
+              </button>
+            )}
 
             <h4>{t("menu.kitHeading")}</h4>
             <ul className="company-kit" data-testid="company-kit">
@@ -1008,6 +1051,7 @@ export function Menus({
   soldiers: soldiersProp,
   initialScreen = "main",
   onClose,
+  onCommission,
 }: MenusProps) {
   const { t } = useTranslation();
   const [soldiers, setSoldiers] = useState<readonly MenuSoldier[]>(soldiersProp ?? DEMO_SOLDIERS);
@@ -1044,6 +1088,7 @@ export function Menus({
             soldiers={soldiers}
             selectedUnitId={selectedUnitId}
             onSelect={(unitId) => setSelectedUnitId(unitId)}
+            {...(onCommission === undefined ? {} : { onCommission })}
           />
         )}
 
