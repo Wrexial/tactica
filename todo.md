@@ -2559,6 +2559,66 @@ fight this here" to "I can".
 
 ---
 
+## Phase 36 — A war that opens as you win it
+
+The campaign currently starts at the **end** of its own progression: the demo
+company is fielded at level 30 with a full roster, every contract below chapter 9
+is posted, and every camp screen is open on day one. So the level curve, the
+recruiting office, the barracks and the Mess are all things a player reads rather
+than things they earn — several systems in a trench coat, again.
+
+This phase makes the company **start small and grow**: a weak opening roster, a
+curve that reaches FFTA's own level cap over the campaign, contracts unlocked by
+chapter instead of by default, and a first-run tutorial that teaches the loop
+before the war opens.
+
+### T208 — Start the company weak and let it grow to the curve
+- status: done
+- deps: [T196, T197]
+- files: src/app/campaignController.ts, src/data/contracts/*.ts, src/data/maps/*.json, docs/BALANCE.md, tests/unit/campaignBaseline.test.ts, tests/e2e/menus.spec.ts, tests/e2e/campaign.spec.ts
+- verify: npm run test -- --run tests/unit/campaignBaseline.test.ts
+- done: The campaign opens with a **small, weak** roster (three soldiers at level 1–2) and the authored contracts pay enough Experience that the company reaches FFTA's level cap (50) over chapters 1–9; a baseline run against each chapter's contracts records the level the company arrives at, and the demo roster's fixtures are updated.
+
+`DEMO_COMPANY_LEVEL = 30` exists for an honest reason (T152: a level-4 company
+was outrun by the regulars' Speed), but it means the campaign has no curve at
+all. Decide the curve deliberately — the opening level, the Experience per
+contract, and the level the company should reach by chapter 9 — then retune the
+authored rewards against a measured run of the campaign actions rather than by
+arithmetic alone. Record the curve in `docs/BALANCE.md` as a decision.
+
+### T209 — Contracts unlock by chapter, not by default
+- status: done
+- deps: [T208]
+- files: src/data/contracts/*.ts, src/ui/Mess.tsx, src/ui/contractLevel.ts, src/i18n/index.ts, tests/unit/contracts.test.ts, tests/e2e/mess.spec.ts
+- verify: npm run test -- --run tests/unit/contracts.test.ts && npm run test:e2e -- tests/e2e/mess.spec.ts
+- done: Every non-story contract carries a `chapter`, so the board grows as the company does; a contract below the chapter shows as **not yet posted** with the chapter that opens it, and the story contracts remain gated by their own triggers.
+
+Only ten contracts carry a `chapter`, and the Mess's `chapterOpen` check treats a
+missing one as always open — so on day one the board lists the whole war. Give
+every contract a chapter, and make the board say *what would open it* rather than
+silently greying the card, so the player can see the path rather than a wall.
+
+### T210 — A first-run tutorial that teaches the loop
+- status: done
+- deps: [T208, T209]
+- files: src/app/campaignController.ts, src/ui/App.tsx, src/ui/Tutorial.tsx, src/i18n/index.ts, tests/e2e/tutorial.spec.ts
+- verify: npm run test:e2e -- tests/e2e/tutorial.spec.ts
+- done: A **first run** (no save) opens on the Field with the campaign's first contract already in hand and the Drill Square's first lesson offered as a prompt, so a new player meets the turn, the Orders band and the posting before the war opens; finishing or dismissing it lands them on the briefing with the contract postable, and the flag is stored on the save so it is never shown twice.
+
+The Drill Square exists (T110) but is a scenario you have to know about, over a
+sandbox board that has nothing to do with the campaign. A new player should meet
+it **on their own first action**, with their own company, and then be left in the
+campaign rather than in a sandbox.
+
+### T211 — Record the curve
+- status: todo
+- deps: [T208, T209, T210]
+- files: docs/BALANCE.md, docs/HOW_TO_PLAY.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide explains the curve (where the company starts, what opens as it grows, how to read an unposted contract) and the first run; `docs/BALANCE.md` records the level curve and the chapter gate as D38–D39 with the measured table.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

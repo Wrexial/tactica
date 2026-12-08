@@ -33,6 +33,7 @@ import {
   isGuardSortieUnlocked,
   isStoryChapterKey,
   isStoryChapterNumber,
+  isStoryContract,
   isStoryContractUnlocked,
   storyChapterByNumber,
   storyGateAt,
@@ -176,10 +177,17 @@ describe("story spine — agreement with contracts and Guard Sorties (T077)", ()
     const opened = allStoryContractIds();
     expect(new Set(opened).size).toBe(opened.length);
 
-    // Every chapter-gated contract in the content table is a story contract.
+    // Every **story** contract in the spine opens at its authored chapter. A
+    // side posting may also carry a chapter as an availability gate (T209), which
+    // is not a story beat, so those are not checked against the spine.
     for (const contract of CONTRACT_LIST) {
-      if (contract.chapter === undefined) continue;
+      if (!isStoryContract(contract.id)) continue;
       expect(chapterForContract(contract.id), contract.id).toBe(contract.chapter);
+    }
+    // …and a story contract always carries the chapter the spine says.
+    for (const id of allStoryContractIds()) {
+      const contract = CONTRACT_LIST.find((entry) => entry.id === id);
+      expect(contract?.chapter, id).toBe(chapterForContract(id));
     }
   });
 });

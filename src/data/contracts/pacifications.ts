@@ -35,6 +35,7 @@ export const PACIFICATION_CONTRACTS = parseContracts({
     requires: [{ kind: "unit", count: 5 }],
     reward: { crowns: 1600, ap: 80, experience: 55, honours: 3, itemIds: ["congreve-rocket"] },
     regionId: "the-coast-road",
+    chapter: 5,
   },
   "clear-the-forest-bands": {
     name: "Clear the Forest Bands",
@@ -49,6 +50,7 @@ export const PACIFICATION_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 1300, ap: 75, experience: 50, honours: 2, itemIds: ["forester-bow"] },
     regionId: "blackwood",
+    chapter: 3,
   },
   "break-the-guerrilla-camp": {
     name: "Break the Guerrilla Camp",
@@ -84,6 +86,7 @@ export const PACIFICATION_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 1500, ap: 85, experience: 60, honours: 3, itemIds: ["jaeger-rifle"] },
     regionId: "the-highlands",
+    chapter: 6,
   },
   "clear-the-green-valley": {
     mapId: "green-valley-forage",
@@ -96,6 +99,7 @@ export const PACIFICATION_CONTRACTS = parseContracts({
     requires: [{ kind: "unit", count: 4 }],
     reward: { crowns: 1100, ap: 65, experience: 45, honours: 2, itemIds: ["forage-cap"] },
     regionId: "the-green-valley",
+    chapter: 4,
   },
   "sweep-the-ridge": {
     mapId: "ridge-reconnaissance",
@@ -112,6 +116,7 @@ export const PACIFICATION_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 1250, ap: 70, experience: 50, honours: 2, itemIds: ["rifled-piece"] },
     regionId: "the-ridge",
+    chapter: 4,
   },
   "open-the-crossroads": {
     mapId: "crossroads-skirmish",
@@ -127,5 +132,6 @@ export const PACIFICATION_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 1200, ap: 70, experience: 50, honours: 2, itemIds: ["signal-staff"] },
     regionId: "crossroads",
+    chapter: 3,
   },
 });

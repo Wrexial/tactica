@@ -21,7 +21,8 @@ test.beforeEach(async ({ page }) => {
 test("opens on the working campaign with an automatic autosave", async ({ page }) => {
   await expect(page.getByTestId("saves-current-company")).toHaveText("The Greycoats");
   await expect(page.getByTestId("saves-current-day")).toHaveText("12");
-  await expect(page.getByTestId("saves-current-roster")).toHaveText("5 soldiers");
+  // T208 — the war opens with a newly raised three-soldier company.
+  await expect(page.getByTestId("saves-current-roster")).toHaveText("3 soldiers");
   await expect(page.getByTestId("saves-current-seed")).toHaveText("campaign-1815");
   await expect(page.getByTestId("saves-current-version")).toHaveText("v1");
 

@@ -513,6 +513,8 @@ describe("createCampaignSave", () => {
       chapter: 0,
       activeContractId: null,
       completedContractIds: [],
+      // T210 — a new campaign has not seen the first-run tutorial.
+      tutorialSeen: false,
     });
     expect(minimal.history).toEqual([]);
     expect(parseCampaignSave(deserializeCampaign(serializeCampaign(minimal)))).toEqual(minimal);

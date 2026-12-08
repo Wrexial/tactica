@@ -139,6 +139,7 @@ const en = {
     "Today's posting carries {count} Articles of War. The Provost will enforce them.",
   "briefing.next":
     "No action is in progress. Take a contract at the Officers' Mess to put the company on the road.",
+  "briefing.takeOpening": "Take the opening posting: {contract}",
   "briefing.openMess": "To the Officers' Mess",
   "briefing.openCamp": "Review the company",
   "briefing.newCampaign": "Begin a new campaign",
@@ -455,6 +456,7 @@ const en = {
   "mess.chapter": "Chapter",
   "mess.theatre": "The company stands in {region}.",
   "mess.theatreOnTheRoad": "The company is on the road, between theatres.",
+  "mess.chapterLocked": "Not yet posted: the story opens this at chapter {chapter}.",
   "mess.wrongRegion": "Posted in {region}: the company must march there to fight it.",
   "mess.marchThere": "March to {region}",
   "mess.chapterLine": "Chapter {chapter} — {name}",

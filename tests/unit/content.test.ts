@@ -412,9 +412,13 @@ describe("content integrity — contracts (T094)", () => {
       if (contract.chapter !== undefined) {
         expect(contract.chapter, `${contract.id}.chapter`).toBeGreaterThanOrEqual(1);
         expect(contract.chapter, `${contract.id}.chapter`).toBeLessThanOrEqual(MAX_STORY_CHAPTER);
+        // T209 — a chapter on a contract is either a **story beat** (the spine
+        // opens it) or an **availability gate** (a side posting the board should
+        // not offer on day one). Both are legitimate; a gate must simply open at
+        // a chapter the campaign actually reaches.
         expect(
-          chapterContractIds.has(contract.id),
-          `contract ${contract.id} is chapter-gated but no story chapter opens it`,
+          chapterContractIds.has(contract.id) || contract.chapter <= MAX_STORY_CHAPTER,
+          `contract ${contract.id} gates a chapter nobody reaches`,
         ).toBe(true);
       }
 
@@ -485,14 +489,22 @@ describe("content integrity — Guard Sorties & the story spine (T094)", () => {
     }
   });
 
-  it("leaves no chapter-gated content orphaned from the spine", () => {
+  it("keeps every story contract on the spine and every gate reachable", () => {
+    // A **story** contract must be opened by a chapter (T209); a merely
+    // availability-gated posting needs its chapter to exist, not a beat for it.
     for (const contract of CONTRACT_LIST) {
-      if (contract.chapter !== undefined) {
-        expect(
-          chapterContractIds.has(contract.id),
-          `contract ${contract.id} gates a chapter nobody reaches`,
-        ).toBe(true);
-      }
+      if (contract.chapter === undefined) continue;
+      const onSpine = chapterContractIds.has(contract.id);
+      if (onSpine) continue;
+      expect(
+        contract.chapter,
+        `contract ${contract.id} gates a chapter nobody reaches`,
+      ).toBeLessThanOrEqual(MAX_STORY_CHAPTER);
+    }
+    // Every contract the spine opens carries a chapter.
+    for (const id of chapterContractIds) {
+      const contract = CONTRACT_LIST.find((entry) => entry.id === id);
+      expect(contract?.chapter, `${id} is a story contract without a chapter`).toBeDefined();
     }
     for (const guard of GUARD_SORTIE_LIST) {
       expect(

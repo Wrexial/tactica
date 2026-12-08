@@ -25,7 +25,7 @@ test("opens on the main hub with the company's war chest", async ({ page }) => {
   // the one the Mess spends (the demo campaign opens on 900 Crowns).
   await expect(page.getByTestId("menu-summary-crowns")).toHaveText("900 Crowns");
   await expect(page.getByTestId("menu-summary-honours")).toHaveText("3");
-  await expect(page.getByTestId("menu-summary-roster")).toHaveText("5 soldiers");
+  await expect(page.getByTestId("menu-summary-roster")).toHaveText("3 soldiers");
   await expect(page.getByTestId("menu-summary-day")).toHaveText("12");
 });
 
@@ -33,33 +33,34 @@ test("the company roll lists every soldier and opens a service record", async ({
   await page.getByTestId("menu-nav-company").click();
   await expect(page.getByTestId("company-screen")).toBeVisible();
 
-  await expect(page.getByTestId("company-roster").locator("li")).toHaveCount(5);
+  // T208 — the company opens small: three soldiers are raised, the rest are
+  // recruited as the war grows.
+  await expect(page.getByTestId("company-roster").locator("li")).toHaveCount(3);
   await expect(page.getByTestId("company-selected-name")).toHaveText("Sgt. Aubry");
-  await expect(page.getByTestId("company-kit-weapon")).toContainText("Baker Rifle");
+  await expect(page.getByTestId("company-kit-weapon")).toContainText("Charleville Musket");
 
-  await page.getByTestId("company-soldier-unit-voss").click();
-  await expect(page.getByTestId("company-selected-name")).toHaveText("Lt. Voss");
-  await expect(page.getByTestId("company-kit-weapon")).toContainText("Light Carbine");
+  await page.getByTestId("company-soldier-unit-okafor").click();
+  await expect(page.getByTestId("company-selected-name")).toHaveText("Pte. Okafor");
+  await expect(page.getByTestId("company-kit-weapon")).toContainText("Land Pattern Musket");
 });
 
 test("the barracks screen gates posts by mastery and shows Drill", async ({ page }) => {
   await page.getByTestId("menu-nav-post").click();
   await expect(page.getByTestId("post-screen")).toBeVisible();
 
-  // T187/T194 — the roll is the campaign company, and its sergeant is a veteran:
-  // two fusilier abilities are mastered (Grenadier unlocked) and a third is in
-  // training, while the deeper posts stay shut.
-  await expect(page.getByTestId("post-grenadier-status")).toHaveText("Unlocked");
+  // T208 — the roll is a **newly raised** company: nothing is mastered yet, so
+  // even the branch post stays shut and the drill is only just started.
+  await expect(page.getByTestId("post-grenadier-status")).toHaveText("Locked");
   await expect(page.getByTestId("post-colour-guard-status")).toHaveText("Locked");
-  await expect(page.getByTestId("drill-aim-vitals-progress")).toHaveText("40 / 150");
-  await expect(page.getByTestId("drill-aim-vitals-status")).toHaveText("In training");
+  await expect(page.getByTestId("drill-volley-fire-progress")).toHaveText("40 / 100");
+  await expect(page.getByTestId("drill-volley-fire-status")).toHaveText("In training");
 });
 
 test("the equipment screen swaps kit and changes the fielded stats", async ({ page }) => {
   await page.getByTestId("menu-nav-equipment").click();
   await expect(page.getByTestId("equipment-screen")).toBeVisible();
 
-  await expect(page.getByTestId("equipment-item-weapon")).toHaveText("Baker Rifle");
+  await expect(page.getByTestId("equipment-item-weapon")).toHaveText("Charleville Musket");
   const steel = page.getByTestId("equipment-stat-atk");
   const before = await steel.textContent();
 
@@ -71,12 +72,12 @@ test("the equipment screen swaps kit and changes the fielded stats", async ({ pa
   for (let index = 0; index < count; index++) {
     const option = options.nth(index);
     const label = (await option.textContent()) ?? "";
-    if (label.includes("Baker Rifle")) continue;
+    if (label.includes("Charleville Musket")) continue;
     await option.click();
     break;
   }
 
-  await expect(page.getByTestId("equipment-item-weapon")).not.toHaveText("Baker Rifle");
+  await expect(page.getByTestId("equipment-item-weapon")).not.toHaveText("Charleville Musket");
   await expect(steel).not.toHaveText(before ?? "");
 });
 
@@ -84,12 +85,14 @@ test("the ability ledger shows Drill progress and kit instruction", async ({ pag
   await page.getByTestId("menu-nav-abilities").click();
   await expect(page.getByTestId("abilities-screen")).toBeVisible();
 
-  await expect(page.getByTestId("ability-aim-vitals-progress")).toHaveText("40 / 150 Drill");
-  await expect(page.getByTestId("ability-aim-vitals-status")).toHaveText("In training");
+  await expect(page.getByTestId("ability-volley-fire-progress")).toHaveText("40 / 100 Drill");
+  await expect(page.getByTestId("ability-volley-fire-status")).toHaveText("In training");
 
-  // The Baker Rifle teaches Aim Vitals; the ledger names the source kit.
-  await expect(page.getByTestId("ability-kit-baker-rifle")).toContainText("Baker Rifle");
-  await expect(page.getByTestId("ability-kit-baker-rifle")).toContainText("Aim Vitals");
+  // The Charleville Musket teaches Volley Fire; the ledger names the source kit.
+  await expect(page.getByTestId("ability-kit-charleville-musket")).toContainText(
+    "Charleville Musket",
+  );
+  await expect(page.getByTestId("ability-kit-charleville-musket")).toContainText("Volley Fire");
 });
 
 test("reaches the depot, mess and campaign map from the sidebar", async ({ page }) => {
@@ -137,18 +140,27 @@ test("awards a Commission in camp and spends a Regimental Honour", async ({ page
  * render. Now a change in the barracks writes through to the campaign save, so
  * leaving the camp and coming back shows the same soldier.
  */
-test("a post change in the camp survives leaving and re-entering", async ({ page }) => {
-  await openCamp(page, "post");
-  await expect(page.getByTestId("post-current-primary")).toHaveText("Fusilier");
+test("a kit change in the camp survives leaving and re-entering", async ({ page }) => {
+  await openCamp(page, "equipment");
+  await expect(page.getByTestId("equipment-item-weapon")).toHaveText("Charleville Musket");
 
-  await page.getByTestId("post-grenadier-set-primary").click();
-  await expect(page.getByTestId("post-current-primary")).toHaveText("Grenadier");
+  // Swap the weapon for another the fusilier may carry (T196 — the edit writes
+  // through to the campaign roster).
+  const options = page.locator('[data-testid^="equipment-equip-weapon-"]');
+  const count = await options.count();
+  for (let index = 0; index < count; index++) {
+    const option = options.nth(index);
+    if (((await option.textContent()) ?? "").includes("Charleville Musket")) continue;
+    await option.click();
+    break;
+  }
+  const chosen = await page.getByTestId("equipment-item-weapon").textContent();
+  expect(chosen).not.toBe("Charleville Musket");
 
-  // Leave the camp for the Field and come back: the roster is the save, so the
-  // change is still there.
+  // Leave the camp for the Field and come back: the roster is the save.
   await page.getByTestId("nav-battle").click();
-  await openCamp(page, "post");
-  await expect(page.getByTestId("post-current-primary")).toHaveText("Grenadier");
+  await openCamp(page, "equipment");
+  await expect(page.getByTestId("equipment-item-weapon")).toHaveText(chosen ?? "");
 });
 
 /**

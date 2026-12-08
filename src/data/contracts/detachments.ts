@@ -42,6 +42,7 @@ export const DETACHMENT_CONTRACTS = parseContracts({
       { kind: "unit", count: 2 },
     ],
     reward: { crowns: 300, ap: 40, experience: 25, itemIds: ["water-canteen"] },
+    chapter: 1,
   },
   "escort-the-pay-chest": {
     name: "Escort the Pay Chest",
@@ -56,6 +57,7 @@ export const DETACHMENT_CONTRACTS = parseContracts({
       { kind: "unit", count: 3 },
     ],
     reward: { crowns: 700, ap: 50, experience: 35, honours: 1, itemIds: ["spyglass"] },
+    chapter: 2,
   },
   "reconnoitre-the-ridge": {
     name: "Reconnoitre the Ridge",
@@ -67,6 +69,7 @@ export const DETACHMENT_CONTRACTS = parseContracts({
     duration: 3,
     requires: [{ kind: "post", id: "scout" }],
     reward: { crowns: 250, ap: 45, experience: 30, honours: 1, itemIds: ["spyglass"] },
+    chapter: 1,
   },
 
   /* ----- The T093 expansion --------------------------------------------- */
@@ -85,6 +88,7 @@ export const DETACHMENT_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 360, ap: 45, experience: 28, itemIds: ["haversack"] },
     regionId: "the-green-valley",
+    chapter: 2,
   },
   "mend-the-coast-road": {
     name: "Mend the Coast Road",
@@ -100,6 +104,7 @@ export const DETACHMENT_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 420, ap: 50, experience: 30, itemIds: ["mining-tools"] },
     regionId: "the-coast-road",
+    chapter: 3,
   },
   "drill-the-recruits": {
     name: "Drill the Recruits",
@@ -114,6 +119,7 @@ export const DETACHMENT_CONTRACTS = parseContracts({
       { kind: "unit", count: 3 },
     ],
     reward: { crowns: 220, ap: 60, experience: 20, itemIds: ["cartridge-box"] },
+    chapter: 1,
   },
   "survey-the-highlands": {
     name: "Survey the Highlands",
@@ -129,5 +135,6 @@ export const DETACHMENT_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 480, ap: 55, experience: 35, honours: 1, itemIds: ["surveyors-staff"] },
     regionId: "the-highlands",
+    chapter: 5,
   },
 });

@@ -177,17 +177,22 @@ describe("contracts — lookups and filters (T070)", () => {
     expect(contractsForRegion("nowhere")).toEqual([]);
   });
 
-  it("unlocks ungated contracts plus those at or below the story chapter", () => {
-    // The story battles and the highland pacification are chapter-gated; every
-    // other contract is posted from the start. Derive the last gated chapter
-    // from the board so new chapters do not silently break this test.
-    const ungated = CONTRACT_LIST.filter((contract) => contract.chapter === undefined).length;
+  it("unlocks contracts at or below the story chapter", () => {
+    // T209 — every contract carries a chapter now (a story beat or an
+    // availability gate), so chapter 0 posts nothing at all and the board grows
+    // monotonically as the story does.
     const maxChapter = Math.max(0, ...CONTRACT_LIST.map((contract) => contract.chapter ?? 0));
-    const atMaxChapter = CONTRACT_LIST.filter((c) => c.chapter === maxChapter).length;
-    expect(contractsForChapter(0)).toHaveLength(ungated);
+    expect(contractsForChapter(0)).toHaveLength(0);
     expect(contractsForChapter(1).map((c) => c.id)).toContain("break-the-bridge");
-    expect(contractsForChapter(1)).toHaveLength(ungated + 1);
-    expect(contractsForChapter(maxChapter - 1)).toHaveLength(CONTRACT_LIST.length - atMaxChapter);
+    // Chapter 1's postings are the opening story battle and the first dispatches;
+    // the board is deliberately small there.
+    expect(contractsForChapter(1).length).toBeGreaterThan(0);
+    expect(contractsForChapter(1).length).toBeLessThan(CONTRACT_LIST.length);
+    for (let chapter = 1; chapter <= maxChapter; chapter++) {
+      const open = contractsForChapter(chapter);
+      expect(open.length).toBeGreaterThanOrEqual(contractsForChapter(chapter - 1).length);
+      expect(open.every((contract) => (contract.chapter ?? 0) <= chapter)).toBe(true);
+    }
     expect(contractsForChapter(maxChapter)).toHaveLength(CONTRACT_LIST.length);
 
     expect(() => contractsForChapter(-1)).toThrow(RangeError);

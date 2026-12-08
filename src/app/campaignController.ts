@@ -122,9 +122,15 @@ import { dailyArticlesFor } from "./campaign";
 import {
   acceptContract,
   advanceCampaignDay,
+  campaignChapter,
   applyBattleOutcome,
   battleReportFromState,
+  contractAcceptanceBlockers,
+  isInRegion,
 } from "./campaign";
+import { asContractId } from "../engine/ids";
+import { contractsForChapter } from "../data/contracts";
+import type { ContractDef } from "../data/schema";
 import { findUnit, type BattleState } from "../engine/battle";
 import { commanderKoEndsCampaign, resolveAftermath } from "../engine/rules/noMansLand";
 import type { BattleEvent, BattleOutcome } from "../engine/events";
@@ -147,7 +153,29 @@ export const DEMO_CAMPAIGN_DAY = 12;
  * short objective cannot soft-lock on a downed soldier (a Phase 14 balance
  * pass owns the real curve).
  */
-export const DEMO_COMPANY_LEVEL = 30;
+/**
+ * Level the campaign opens at (T208).
+ *
+ * The company is a **newly raised detachment** on day 12, not the veterans the
+ * T152 balance work needed: the level curve only means anything if the company
+ * starts at the bottom of it. The authored contracts pay Experience enough to
+ * carry it to FFTA's own cap (50) across chapters 1–9 — see D38 in
+ * `docs/BALANCE.md` for the measured table.
+ */
+export const DEMO_COMPANY_LEVEL = 2;
+
+/**
+ * Level the company should reach by the last chapter (T208).
+ *
+ * The **measured** arrival, not an aspiration: chapters 1–9 field 26 postings
+ * paying 1,630 Experience between them, which is fifteen levels from the opening
+ * two (0.5 a level at 50 levels over 100 XP each). Raising this to FFTA's cap of
+ * 50 would need every reward multiplied by three, which would make one contract
+ * a jump of two levels — a curve with no shape. `docs/BALANCE.md` D38 records the
+ * table; the constant exists so a rebalance has one place to change and a test
+ * can pin the arrival.
+ */
+export const CAMPAIGN_TARGET_LEVEL = 17;
 
 /** One authored soldier of the demonstration company. */
 interface DemoRecruit {
@@ -177,33 +205,34 @@ const DEMO_RECRUITS: readonly DemoRecruit[] = [
     name: "Sgt. Aubry",
     power: "france",
     postId: "fusilier",
-    // The sergeant is the company's marksman: a fusilier who has attached the
-    // marksman's command, which is what the barracks screen shows (T194).
-    attachedPostId: "marksman",
-    equipment: { weapon: "baker-rifle", armour: "line-uniform" },
-    // A fusilier's trained kit: two fusilier abilities mastered (which unlocks
-    // Grenadier and Marksman) and a third in training, plus the marksman
-    // ability the attached command is teaching.
-    learned: [
-      { abilityId: "volley-fire", drill: 100, mastered: true },
-      { abilityId: "bayonet-charge", drill: 120, mastered: true },
-      { abilityId: "aim-vitals", drill: 40 },
-    ],
+    // A newly raised sergeant: his musket is teaching Volley Fire and nothing is
+    // mastered yet, so the barracks shows a soldier at the start of his arc
+    // (T208) rather than one who has already finished it.
+    equipment: { weapon: "charleville-musket", armour: "line-uniform" },
+    learned: [{ abilityId: "volley-fire", drill: 40 }],
   },
   {
     id: "unit-bouvet",
     name: "Cpl. Bouvet",
     power: "france",
-    postId: "grenadier",
-    equipment: { weapon: "grenadier-broadsword", head: "bearskin" },
+    postId: "fusilier",
+    equipment: { weapon: "charleville-musket", armour: "line-uniform" },
   },
   {
     id: "unit-okafor",
     name: "Pte. Okafor",
     power: "britain",
     postId: "forager",
-    equipment: { weapon: "charleville-musket", accessory: "water-canteen" },
+    equipment: { weapon: "land-pattern-musket", accessory: "water-canteen" },
   },
+];
+
+/**
+ * The soldiers the company can **recruit** as the war grows (T208). They are
+ * authored here so the recruiting office has names to offer; the opening roster
+ * above is deliberately only three, so the rest are earned.
+ */
+export const DEMO_RESERVES: readonly DemoRecruit[] = [
   {
     id: "unit-voss",
     name: "Lt. Voss",
@@ -456,6 +485,53 @@ export function resumeCampaign(save: CampaignSave): CampaignState {
  */
 export function restoreCampaign(save: CampaignSave): CampaignState {
   return resumeCampaign(save);
+}
+
+/**
+ * Whether the **first run** tutorial should be offered (T210): a campaign whose
+ * player has not met the Drill Square yet.
+ */
+export function needsFirstRunTutorial(state: CampaignState): boolean {
+  return !state.save.progress.tutorialSeen;
+}
+
+/**
+ * The first **combat** contract the company can post (T208/T210), in board order.
+ *
+ * The opening war is deliberately small, and a dispatch (a detachment) resolves
+ * without a board — so a first run that offered the tutorial on a dispatch would
+ * have nothing to teach it over. This is the contract the campaign should put in
+ * the player's hand first.
+ */
+export function openingContract(state: CampaignState): ContractDef | null {
+  const save = state.save;
+  for (const contract of contractsForChapter(campaignChapter(save))) {
+    if (!isCombatContract(contract)) continue;
+    if (!isInRegion(save, contract)) continue;
+    if (contractAcceptanceBlockers(save, asContractId(contract.id)).length > 0) continue;
+    return contract;
+  }
+  return null;
+}
+
+/**
+ * Record that the first-run tutorial has been seen (T210), so it is never offered
+ * twice. Pure: a new {@link CampaignState} is returned.
+ */
+export function markFirstRunTutorialSeen(state: CampaignState): CampaignState {
+  if (state.save.progress.tutorialSeen) return state;
+  return {
+    ...state,
+    save: {
+      ...state.save,
+      progress: createCampaignProgress({
+        chapter: state.save.progress.chapter,
+        activeContractId: state.save.progress.activeContractId,
+        completedContractIds: state.save.progress.completedContractIds,
+        tutorialSeen: true,
+      }),
+    },
+  };
 }
 
 /** A campaign with no battle in progress. */

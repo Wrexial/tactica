@@ -465,6 +465,19 @@ export function chapterForGuardSortie(guardSortieId: string): number | undefined
     ?.number;
 }
 
+/**
+ * Whether `contractId` is a **story** contract: one the spine itself opens
+ * (T209). A contract can also carry a `chapter` purely as an **availability**
+ * gate — a side posting that the board should not offer on day one — and that is
+ * not a story beat, so it does not appear in any chapter's `contractIds`.
+ *
+ * The distinction matters to both halves: the spine's cross-check must not
+ * demand a beat for every gate, and the board must still honour the gate.
+ */
+export function isStoryContract(contractId: string): boolean {
+  return allStoryContractIds().includes(contractId);
+}
+
 /** Every story contract id opened anywhere in the spine, in chapter order. */
 export function allStoryContractIds(): readonly string[] {
   return STORY_CHAPTER_LIST.flatMap((chapter) => chapter.contractIds);

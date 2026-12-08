@@ -126,6 +126,14 @@ export interface CampaignProgress {
   readonly activeContractId: ContractId | null;
   /** Contracts completed, in completion order (deduplicated). */
   readonly completedContractIds: readonly ContractId[];
+  /**
+   * Whether the player has finished the **first run** tutorial (T210).
+   *
+   * The Drill Square used to be a scenario a new player had to know about; it is
+   * now offered on their own first action and this flag is what stops it being
+   * shown twice. Stored on the save so it survives a reload.
+   */
+  readonly tutorialSeen: boolean;
 }
 
 /** Authoring input for {@link createCampaignProgress}; every field is optional. */
@@ -133,6 +141,8 @@ export interface CampaignProgressInit {
   readonly chapter?: number;
   readonly activeContractId?: ContractId | string | null;
   readonly completedContractIds?: readonly (ContractId | string)[];
+  /** Defaults to `false`: a new campaign has not seen the tutorial. */
+  readonly tutorialSeen?: boolean;
 }
 
 /* --------------------------------------------------------------------------
@@ -364,7 +374,12 @@ export function createCampaignProgress(init: CampaignProgressInit = {}): Campaig
     completedContractIds.push(contractId);
   }
 
-  return { chapter, activeContractId, completedContractIds };
+  return {
+    chapter,
+    activeContractId,
+    completedContractIds,
+    tutorialSeen: init.tutorialSeen === true,
+  };
 }
 
 /**

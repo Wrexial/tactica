@@ -470,6 +470,14 @@ export function Mess({
                 )}
               </section>
 
+              {/* T209 — a posting the story has not opened yet says **which**
+                  chapter opens it, so the board shows a path rather than a wall. */}
+              {!chapterOpen && contract.chapter !== undefined && (
+                <p className="contract__gated" data-testid={`contract-${contract.id}-gated`}>
+                  {t("mess.chapterLocked", { chapter: contract.chapter })}
+                </p>
+              )}
+
               {!reachable && contract.regionId !== undefined && (
                 <p className="contract__away" data-testid={`contract-${contract.id}-away`}>
                   {t("mess.wrongRegion", { region: contract.regionId })}

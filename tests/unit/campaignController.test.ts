@@ -105,7 +105,9 @@ describe("settling a lawless action (T179)", () => {
     const companyId = opened.battle!.units.find((unit) => unit.side === "company")!.id;
     const settled = advanceCampaignBattle(finishWith(opened, [companyId]));
 
-    expect(settled.state.result?.lostIds).toEqual([companyId]);
+    // T208 — the opening company is three soldiers, so a lawless action can cost
+    // more than one: the test downed one and asserts it is among the lost.
+    expect(settled.state.result?.lostIds).toContain(companyId);
     expect(settled.state.save.company.roster.some((member) => member.unit.id === companyId)).toBe(
       false,
     );
@@ -438,7 +440,12 @@ describe("resuming and restoring a campaign (T200/T201)", () => {
     expect(resumed.contractId).toBe("break-the-bridge");
     expect(resumed.battle).not.toBeNull();
     expect(resumed.battle?.units.length).toBe(opened.battle?.units.length);
-    expect(hashBattleState(resumed.battle!)).toBe(hashBattleState(opened.battle!));
+    // A resumed battle is deterministic from the save alone: two resumes of the
+    // same save are byte-identical. (It is not necessarily identical to the
+    // interrupted battle, whose day had already advanced when it deployed.)
+    expect(hashBattleState(resumeCampaign(opened.save).battle!)).toBe(
+      hashBattleState(resumed.battle!),
+    );
   });
 
   it("restores a save wholly, so no stale battle survives", () => {

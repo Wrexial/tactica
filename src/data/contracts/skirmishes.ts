@@ -37,6 +37,7 @@ export const SKIRMISH_CONTRACTS = parseContracts({
     requires: [{ kind: "unit", count: 3 }],
     reward: { crowns: 550, ap: 30, experience: 25, honours: 1, itemIds: ["cavalry-sabre"] },
     regionId: "crossroads",
+    chapter: 2,
   },
   "the-rival-foragers": {
     name: "The Rival Foragers",
@@ -47,6 +48,7 @@ export const SKIRMISH_CONTRACTS = parseContracts({
     fee: 80,
     requires: [{ kind: "post", id: "forager" }],
     reward: { crowns: 350, ap: 25, experience: 20, itemIds: ["water-canteen"] },
+    chapter: 2,
   },
   "pistols-at-dawn": {
     name: "Pistols at Dawn",
@@ -60,6 +62,7 @@ export const SKIRMISH_CONTRACTS = parseContracts({
       { kind: "unit", count: 2 },
     ],
     reward: { crowns: 600, ap: 35, experience: 30, honours: 1, itemIds: ["horse-pistol"] },
+    chapter: 6,
   },
 
   /* ----- The T093 expansion --------------------------------------------- */
@@ -75,6 +78,7 @@ export const SKIRMISH_CONTRACTS = parseContracts({
     requires: [{ kind: "post", id: "chasseur" }],
     reward: { crowns: 400, ap: 25, experience: 20, itemIds: ["rifled-carbine"] },
     regionId: "blackwood",
+    chapter: 3,
   },
   "the-deserters-camp": {
     mapId: "guerrilla-camp",
@@ -87,6 +91,7 @@ export const SKIRMISH_CONTRACTS = parseContracts({
     requires: [{ kind: "unit", count: 3 }],
     reward: { crowns: 500, ap: 30, experience: 25, itemIds: ["land-pattern-musket"] },
     regionId: "the-highlands",
+    chapter: 4,
   },
   "sabres-at-the-ford": {
     mapId: "millford-crossing",
@@ -102,6 +107,7 @@ export const SKIRMISH_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 560, ap: 30, experience: 25, honours: 1, itemIds: ["light-sabre"] },
     regionId: "sainte-colombe",
+    chapter: 3,
   },
   "the-foragers-quarrel": {
     mapId: "orchard-skirmish",
@@ -116,5 +122,6 @@ export const SKIRMISH_CONTRACTS = parseContracts({
       { kind: "post", id: "chasseur" },
     ],
     reward: { crowns: 320, ap: 20, experience: 18, itemIds: ["haversack"] },
+    chapter: 2,
   },
 });

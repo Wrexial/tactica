@@ -3368,7 +3368,13 @@ body {
   position: absolute;
   top: 18px;
   left: 18px;
-  z-index: 6;
+  /*
+   * T210 — the first run opens the exercise over the campaign's own action, so
+   * it must sit **above** the contract panel (which shares this corner). It was
+   * z-index 6 and the panel 7, which left the exercise's own controls
+   * unclickable.
+   */
+  z-index: 9;
   width: min(380px, 46vw);
   max-height: calc(100% - 168px);
   overflow-y: auto;

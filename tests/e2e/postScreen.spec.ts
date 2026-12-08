@@ -18,46 +18,41 @@ test.beforeEach(async ({ page }) => {
 });
 
 test("opens on the soldier's current primary and attached posts", async ({ page }) => {
+  // T208 — a newly raised sergeant: a fusilier with no attached command yet.
   await expect(page.getByTestId("post-current-primary")).toHaveText("Fusilier");
-  await expect(page.getByTestId("post-current-attached")).toHaveText("Marksman");
+  await expect(page.getByTestId("post-current-attached")).toHaveText("—");
 });
 
-test("unlocks posts whose mastery requirement is met", async ({ page }) => {
-  // Two fusilier abilities are mastered, so Grenadier (needs 2) is unlocked.
-  await expect(page.getByTestId("post-grenadier-status")).toHaveText("Unlocked");
-  await expect(page.getByTestId("post-grenadier-set-primary")).toBeEnabled();
+test("locks the branch posts until kit is mastered", async ({ page }) => {
+  // T208 — nothing is mastered yet, so Grenadier (needs 2) stays shut…
+  await expect(page.getByTestId("post-grenadier-status")).toHaveText("Locked");
+  await expect(page.getByTestId("post-grenadier-set-primary")).toBeDisabled();
 
-  // Fusilier is the current primary, so its own control is a no-op.
+  // …while Fusilier is the current primary, so its own control is a no-op.
   await expect(page.getByTestId("post-fusilier-status")).toHaveText("Current");
   await expect(page.getByTestId("post-fusilier-set-primary")).toBeDisabled();
 });
 
 test("locks posts whose mastery requirement is unmet and shows progress", async ({ page }) => {
-  // Colour Guard needs three fusilier abilities; only two are mastered.
+  // Colour Guard needs three fusilier abilities; none are mastered yet.
   await expect(page.getByTestId("post-colour-guard-status")).toHaveText("Locked");
   await expect(page.getByTestId("post-colour-guard-requirement")).toHaveText(
-    "Requires 3 from Fusilier (2/3)",
+    "Requires 3 from Fusilier (0/3)",
   );
   await expect(page.getByTestId("post-colour-guard-set-primary")).toBeDisabled();
 });
 
 test("shows Drill progress toward ability mastery", async ({ page }) => {
-  // A mastered ability reads full and mastered.
-  await expect(page.getByTestId("drill-volley-fire-progress")).toHaveText("100 / 100");
-  await expect(page.getByTestId("drill-volley-fire-status")).toHaveText("Mastered");
-
-  // An in-progress ability shows its accumulated Drill against the cost.
-  await expect(page.getByTestId("drill-aim-vitals-progress")).toHaveText("40 / 150");
-  await expect(page.getByTestId("drill-aim-vitals-status")).toHaveText("In training");
+  // T208 — the sergeant's musket has taught 40 of the 100 Drill Volley Fire needs.
+  await expect(page.getByTestId("drill-volley-fire-progress")).toHaveText("40 / 100");
+  await expect(page.getByTestId("drill-volley-fire-status")).toHaveText("In training");
 });
 
-test("changes the primary post when the requirement is met", async ({ page }) => {
-  await page.getByTestId("post-grenadier-set-primary").click();
-
-  await expect(page.getByTestId("post-current-primary")).toHaveText("Grenadier");
-  // Changing the primary resets the attached command to the new post's kit.
-  await expect(page.getByTestId("post-current-attached")).toHaveText("—");
-  await expect(page.getByTestId("post-grenadier-status")).toHaveText("Current");
+test("refuses a post change the mastery gate has not opened", async ({ page }) => {
+  // T208 — a branch post is locked until its parent's kit is mastered, so the
+  // control is disabled and the primary post cannot move yet.
+  await expect(page.getByTestId("post-grenadier-set-primary")).toBeDisabled();
+  await expect(page.getByTestId("post-current-primary")).toHaveText("Fusilier");
 
   // The locked post stays locked — drill, not the primary choice, is the gate.
   await expect(page.getByTestId("post-colour-guard-set-primary")).toBeDisabled();

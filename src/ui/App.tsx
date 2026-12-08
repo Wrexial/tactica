@@ -21,6 +21,8 @@ import {
   campaignBattleController,
   commissionSoldier,
   createNewCampaign,
+  markFirstRunTutorialSeen,
+  openingContract,
   restoreCampaign,
   resumeCampaign,
   huntCampaignTreasure,
@@ -211,7 +213,10 @@ export function App() {
   const [view, setView] = useState<"battle" | "menus" | "settings" | "lobby" | "guide">("battle");
   // T110 — the drill-square overlay runs on top of the battlefield; it does not
   // change the view, so the field stays the source of truth while it is open.
+  // T210 — a **first run** opens it over the campaign's own opening action, so a
+  // new player meets the turn and the Orders band before the war opens.
   const [tutorialActive, setTutorialActive] = useState(false);
+  const [tutorialOffered, setTutorialOffered] = useState(false);
   /** The camp screen the suite is showing (T194). */
   type CampScreen = MenuScreen;
 
@@ -342,6 +347,20 @@ export function App() {
       cancelled = true;
     };
   }, [applyController, store]);
+
+  // T210 — offer the Drill Square on the **first run**, once the campaign's
+  // opening action is on the Field. It runs over the player's own company rather
+  // than a sandbox board, and dismissing it marks the save so it never returns.
+  useEffect(() => {
+    if (tutorialOffered || !resumed) return;
+    if (fieldMode !== "campaign" || campaign.battle === null) return;
+    if (campaign.save.progress.tutorialSeen) {
+      setTutorialOffered(true);
+      return;
+    }
+    setTutorialOffered(true);
+    setTutorialActive(true);
+  }, [campaign.battle, campaign.save.progress.tutorialSeen, fieldMode, resumed, tutorialOffered]);
 
   // T102 — rolling autosave: every change to the working campaign is written to
   // the dedicated autosave slot, so the company always has a restore point.
@@ -542,6 +561,9 @@ export function App() {
    * scenarios always do. With none, the Field shows the camp briefing instead of
    * a commandable board, so the player can never issue a demo order by accident.
    */
+  // T210 — the first posting this company can fight, if any.
+  const opening = useMemo(() => openingContract(campaign), [campaign]);
+
   const hasLiveAction =
     fieldMode !== "campaign" ||
     (campaign.contractId !== null && campaign.battle !== null && campaign.result === null);
@@ -1407,7 +1429,15 @@ export function App() {
         )}
 
         {view === "battle" && tutorialActive && (
-          <Tutorial controller={controller} onClose={() => setTutorialActive(false)} />
+          <Tutorial
+            controller={controller}
+            onClose={() => {
+              setTutorialActive(false);
+              // T210 — the first run is remembered on the save, so the exercise
+              // is offered once.
+              setCampaign((current) => markFirstRunTutorialSeen(current));
+            }}
+          />
         )}
 
         {view === "battle" && campaign.contractId !== null && campaign.result === null && (
@@ -1544,9 +1574,21 @@ export function App() {
             </p>
             <p className="muted">{t("briefing.next")}</p>
             <div className="campaign-action__buttons">
+              {/* T208/T210 — the first posting a small company can actually fight,
+                  offered straight from the briefing so a new war has one step. */}
+              {opening !== null && (
+                <button
+                  type="button"
+                  className="button"
+                  data-testid="briefing-take-opening"
+                  onClick={() => acceptContract(opening)}
+                >
+                  {t("briefing.takeOpening", { contract: opening.name })}
+                </button>
+              )}
               <button
                 type="button"
-                className="button"
+                className="button button--ghost"
                 data-testid="briefing-to-mess"
                 onClick={() => openCamp("mess")}
               >

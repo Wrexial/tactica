@@ -119,3 +119,37 @@ test("teaches move, act, tempo, Articles and Drill in one exercise", async ({ pa
   await page.getByTestId("tutorial-finish").click();
   await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);
 });
+
+/**
+ * T210 — the first run meets the tutorial on its own action.
+ *
+ * A fresh campaign has not seen the Drill Square, so the Field's first action
+ * offers the exercise over the player's own company; dismissing it marks the save
+ * and it never returns.
+ */
+test("offers the Drill Square on the first campaign action, once", async ({ page }) => {
+  await page.goto("/");
+  await expect(page.getByTestId("campaign-briefing")).toBeVisible();
+
+  // Before any contract the Field has nothing to fight, so no exercise is owed.
+  await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);
+
+  // Take the opening posting the briefing offers: the campaign's own board.
+  await page.getByTestId("briefing-take-opening").click();
+  await expect(page.getByTestId("campaign-battle")).toBeVisible();
+
+  // The first run is offered, over the company's own action, and is dismissed
+  // into the campaign rather than a sandbox.
+  await expect(page.getByTestId("tutorial-panel")).toBeVisible();
+  // A first run leaves the exercise rather than grinding it: the campaign is the
+  // point, and the Drill Square stays available from the camp's Scenarios.
+  await page.getByTestId("tutorial-close").click({ timeout: 5_000 });
+  await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);
+  await expect(page.getByTestId("campaign-battle")).toBeVisible();
+
+  // It is remembered on the save: a reload does not offer it again.
+  await page.waitForTimeout(300);
+  await page.goto("/");
+  await expect(page.getByTestId("battle-canvas")).toBeVisible();
+  await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);
+});

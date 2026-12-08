@@ -88,6 +88,7 @@ export const BATTLE_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 950, ap: 50, experience: 40, honours: 1, itemIds: ["mining-tools"] },
     regionId: "sainte-colombe",
+    chapter: 2,
   },
   "clear-the-orchard": {
     mapId: "orchard-skirmish",
@@ -100,6 +101,7 @@ export const BATTLE_CONTRACTS = parseContracts({
     requires: [{ kind: "unit", count: 3 }],
     reward: { crowns: 700, ap: 40, experience: 30, itemIds: ["hunting-bow"] },
     regionId: "crossroads",
+    chapter: 2,
   },
   "silence-the-battery": {
     mapId: "churchyard-stand",
@@ -116,6 +118,7 @@ export const BATTLE_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 1150, ap: 60, experience: 45, honours: 2, itemIds: ["spyglass"] },
     regionId: "the-ridge",
+    chapter: 4,
   },
   "clear-the-sunken-lane": {
     name: "Clear the Sunken Lane",
@@ -179,5 +182,6 @@ export const BATTLE_CONTRACTS = parseContracts({
     ],
     reward: { crowns: 1400, ap: 70, experience: 55, honours: 2, itemIds: ["tower-shield"] },
     regionId: "the-highlands",
+    chapter: 5,
   },
 });

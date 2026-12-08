@@ -22,7 +22,8 @@ test("shows the company's war chest, honours and roster", async ({ page }) => {
   await expect(page.getByTestId("mess-company-name")).toHaveText("The Greycoats");
   await expect(page.getByTestId("mess-company-crowns")).toHaveText("900");
   await expect(page.getByTestId("mess-company-honours")).toHaveText("3");
-  await expect(page.getByTestId("mess-company-roster")).toHaveText("5 soldiers");
+  // T208 — the company opens small: three soldiers are raised.
+  await expect(page.getByTestId("mess-company-roster")).toHaveText("3 soldiers");
 });
 
 test("posts each contract with its kind, fee and reward preview", async ({ page }) => {
@@ -49,13 +50,18 @@ test("posts each contract with its kind, fee and reward preview", async ({ page 
 });
 
 test("marks a unit requirement met when the roster is large enough", async ({ page }) => {
-  // Four soldiers required, five on the roster.
-  const requirement = page.getByTestId("contract-break-the-bridge-req-0");
+  // T208 — a Skirmish needs three soldiers, and the newly raised company is
+  // exactly three, so the gate is met at the minimum.
+  const requirement = page.getByTestId("contract-crossed-sabres-req-0");
   await expect(requirement).toHaveAttribute("data-met", "true");
   await expect(requirement).toContainText("Soldiers");
-  await expect(requirement).toContainText("5 / 4");
-  await expect(page.getByTestId("contract-break-the-bridge-req-0-status")).toHaveText("Met");
-  await expect(page.getByTestId("contract-break-the-bridge-accept")).toBeEnabled();
+  await expect(requirement).toContainText("3 / 3");
+  await expect(page.getByTestId("contract-crossed-sabres-req-0-status")).toHaveText("Met");
+
+  // The bespoke battle needs five, so the same board shows that gate unmet.
+  const unmet = page.getByTestId("contract-break-the-bridge-req-0");
+  await expect(unmet).toHaveAttribute("data-met", "false");
+  await expect(unmet).toContainText("3 / 4");
 });
 
 test("marks an item requirement unmet and disables the contract", async ({ page }) => {
@@ -75,21 +81,23 @@ test("marks a post requirement against the primary posts on the roster", async (
   await expect(requirement).toContainText("Artilleryman");
   await expect(requirement).toContainText("0 / 1");
 
-  // A Skirmish unit gate of three soldiers is satisfied by the five-man roster.
+  // A Skirmish unit gate of three soldiers is satisfied by the three-man roster.
   const skirmish = page.getByTestId("contract-crossed-sabres-req-0");
   await expect(skirmish).toHaveAttribute("data-met", "true");
-  await expect(skirmish).toContainText("5 / 3");
+  await expect(skirmish).toContainText("3 / 3");
 });
 
 test("pays the fee and marks a contract posted when taken", async ({ page }) => {
-  // T204 — a contract is fought where it is posted. The company opens at
-  // Sainte-Colombe, so this takes a contract posted **there**.
-  const accept = page.getByTestId("contract-break-the-bridge-accept");
+  // T204/T208 — a contract is fought where it is posted, and a newly raised
+  // company cannot field the bespoke battle's five soldiers. The first dispatch
+  // it can actually post is the one the board opens with.
+  const accept = page.getByTestId("contract-forage-the-valley-accept");
   await expect(accept).toBeEnabled();
+  const fee = 60;
   await accept.click();
 
-  // The 250-Crown fee leaves the war chest, and the contract is closed.
-  await expect(page.getByTestId("mess-company-crowns")).toHaveText("650");
+  // The fee leaves the war chest, and the contract is closed.
+  await expect(page.getByTestId("mess-company-crowns")).toHaveText(String(900 - fee));
   await expect(accept).toBeDisabled();
   await expect(accept).toHaveText("Posted");
 });
@@ -110,11 +118,18 @@ test("shows the theatre and refuses work posted in another region (T204/T205)", 
 test("marches to the work and can then take the contract (T206)", async ({ page }) => {
   await page.getByTestId("contract-crossed-sabres-march").click();
 
-  // The company arrives; the board follows.
+  // The company arrives; the board follows and the posting is now reachable.
   await expect(page.getByTestId("mess-theatre")).toContainText("crossroads");
-  const accept = page.getByTestId("contract-crossed-sabres-accept");
-  await expect(accept).toBeEnabled();
   await expect(page.getByTestId("contract-crossed-sabres-away")).toHaveCount(0);
+
+  // T209 — the card still answers to its own gates: this skirmish opens at
+  // chapter 2, so a chapter-1 company sees **why** rather than a mute button.
+  await expect(page.getByTestId("contract-crossed-sabres-gated")).toContainText("chapter 2");
+
+  // The chapter-1 skirmish it unlocked on arrival can be taken: three soldiers
+  // are fielded and the company is three strong (T208).
+  const reachable = page.locator('[data-testid$="-accept"]:not([disabled])');
+  expect(await reachable.count()).toBeGreaterThan(0);
 });
 
 test("filters the board by contract kind", async ({ page }) => {
@@ -177,12 +192,14 @@ test("gates on the campaign's chapter and concludes after the finale (T162)", as
 test("shows each combat contract's recommended level (T169)", async ({ page }) => {
   // The board's hint comes from the map the contract is fought on.
   await expect(page.getByTestId("contract-break-the-bridge-level")).toHaveText("Lv 1");
-  await expect(page.getByTestId("contract-clear-the-orchard-level")).toHaveText("Lv 3");
+  await expect(page.getByTestId("contract-clear-the-orchard-level")).toContainText("Lv 3");
   await expect(page.getByTestId("contract-hold-the-churchyard-level")).toContainText("Lv 6");
 
   // Detachments field no board, so they carry no level.
   await expect(page.getByTestId("contract-gather-the-harvest-level")).toHaveCount(0);
 
-  // The demo company is level 30: nothing on the board is out of reach.
-  await expect(page.getByTestId("contract-hold-the-churchyard-under-level")).toHaveCount(0);
+  // T208 — the company is level 2, so the harder boards say so: the churchyard
+  // (level 6) is out of reach while the opening bridge (level 1) is not.
+  await expect(page.getByTestId("contract-hold-the-churchyard-under-level")).toBeVisible();
+  await expect(page.getByTestId("contract-break-the-bridge-under-level")).toHaveCount(0);
 });
