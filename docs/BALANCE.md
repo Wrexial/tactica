@@ -526,13 +526,14 @@ fought under a law the company itself imposed. Two authoring choices:
 
 ## What Phase 30 leaves open
 
-Two UI follow-ups, both scoped as their own tasks: the Orders band does not offer
-the cards yet (T188), and the camp roll still lists the demo company, so the
-Commission award is controller-only until T187 wires the real roster. Everything
-else the guide used to apologise for now runs — the Articles, the Provost,
-Honour, Volleys, Guard Sorties, speed and control conditions, the lawless
-aftermath, the AI's use of the Honour orders, the elevation range bonus and the
-pre-battle hand.
+Nothing that the guide used to apologise for: the Articles, the Provost, Honour,
+Volleys, Guard Sorties, Commissions, the pre-battle hand, the card band, the camp
+roll built from the real company, speed and control conditions, the lawless
+aftermath, the AI's use of the Honour orders and the elevation range bonus all
+run. **General Orders** (the privilege that waives an Article without spending a
+turn) remain rules-and-tests only — the order cards are the live way to change a
+posting — and the campaign's own mid-battle reward bookkeeping (per-action XP)
+stays a decision (D30).
 
 ## Still open
 

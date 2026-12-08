@@ -2271,6 +2271,20 @@ app shell, and wire `onCommission` to `commissionSoldier`.
 
 ---
 
+### T189 — Finish the honest docs
+- status: done
+- deps: [T186, T187, T188]
+- files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide documents the order cards and the live Commission award, the Field Manual's "not yet" note names only General Orders and the two decisions, and `docs/BALANCE.md` stops listing the card band and the camp roll as open work.
+
+T186 wrote the list when the card band and the camp roll were still pending (T188,
+T187). Both landed, so the guide and the Field Manual now describe systems that
+are in play as if they were not — the one thing the last two phases set out to
+avoid.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**
