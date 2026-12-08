@@ -1,5 +1,7 @@
 import { expect, test } from "@playwright/test";
 
+import { openCamp } from "./helpers";
+
 /**
  * T084 — camp menu suite.
  *
@@ -126,4 +128,25 @@ test("awards a Commission in camp and spends a Regimental Honour", async ({ page
   await expect(page.getByTestId("company-commission")).toContainText("Holds a Commission");
   await expect(page.getByTestId("company-commission-award")).toHaveCount(0);
   await expect(page.getByTestId("company-commissioned").first()).toBeVisible();
+});
+
+/**
+ * T196 — the camp edits the company, and the edit survives.
+ *
+ * The suite used to hold its own roster, so a post change "worked" for one
+ * render. Now a change in the barracks writes through to the campaign save, so
+ * leaving the camp and coming back shows the same soldier.
+ */
+test("a post change in the camp survives leaving and re-entering", async ({ page }) => {
+  await openCamp(page, "post");
+  await expect(page.getByTestId("post-current-primary")).toHaveText("Fusilier");
+
+  await page.getByTestId("post-grenadier-set-primary").click();
+  await expect(page.getByTestId("post-current-primary")).toHaveText("Grenadier");
+
+  // Leave the camp for the Field and come back: the roster is the save, so the
+  // change is still there.
+  await page.getByTestId("nav-battle").click();
+  await openCamp(page, "post");
+  await expect(page.getByTestId("post-current-primary")).toHaveText("Grenadier");
 });

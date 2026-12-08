@@ -64,8 +64,10 @@ import {
   awardCommission,
   commissionBlockers,
   createCompany,
+  withRosterMember,
   type Company,
   type CommissionBlocker,
+  type RosterMemberInit,
 } from "../engine/company";
 import { createDepotInventory } from "../engine/depot";
 import { coord } from "../engine/grid";
@@ -582,6 +584,22 @@ function settleCampaignBattle(state: CampaignState, battle: BattleState): Campai
 /** Clear the result summary (the player has read it) and return to camp. */
 export function dismissCampaignResult(state: CampaignState): CampaignState {
   return state.result === null ? state : { ...state, result: null };
+}
+
+/**
+ * Replace one soldier's roster record from a camp edit (T196).
+ *
+ * The camp's barracks and kit screens show a soldier; a change there has to
+ * reach the roster the Field deploys from, so this writes it through the
+ * engine's `withRosterMember` (which re-validates through the authored
+ * factories). A soldier who is not on the roll leaves the state untouched.
+ *
+ * Pure: a new {@link CampaignState} is returned.
+ */
+export function updateRosterMember(state: CampaignState, member: RosterMemberInit): CampaignState {
+  const company = withRosterMember(state.save.company, member);
+  if (company === state.save.company) return state;
+  return { ...state, save: { ...state.save, company } };
 }
 
 /**

@@ -2381,6 +2381,67 @@ spec goes the way a player would.
 
 ---
 
+## Phase 33 — One company, one ledger
+
+Phase 32 made the campaign the game and collapsed the navigation. What it did
+not do is make the camp **the company**: the suite is still a *preview* over the
+campaign. Changing a soldier's post or kit in the barracks edits local component
+state that is thrown away on the next render, the Quartermaster trades a demo
+company's war chest, and the Campaign Map places markers on a prototype map. So
+the camp looks like the game and does not change it.
+
+This phase closes that: every camp screen reads **and writes** the live
+`CampaignSave`, so what a player does in camp is what the Field deploys.
+
+### T196 — The camp edits the company
+- status: done
+- deps: [T187]
+- files: src/app/campaignController.ts, src/ui/Menus.tsx, src/ui/App.tsx, tests/unit/campaignController.test.ts, tests/e2e/menus.spec.ts
+- verify: npm run test -- --run tests/unit/campaignController.test.ts && npm run test:e2e -- tests/e2e/menus.spec.ts
+- done: A post change or a kit change made in the camp writes through to the campaign roster, so closing and reopening the camp (or taking a contract) shows the same soldier; the Field deploys the post and kit the camp shows; and the suite's local copy is only used when no campaign is attached (the read-only preview).
+
+The suite holds `soldiers` in component state (T187 feeds it from the roster, but
+every edit calls `updateSoldier`, which only `setSoldiers`). So the barracks
+"changes" a post for one render and the next roster derivation overwrites it —
+the most misleading kind of bug, because the screen looks like it worked. Give
+the suite an `onRosterChange(member)` and have the shell write it into
+`CampaignSave.company.roster`; keep local state only for the preview path.
+
+### T197 — The Quartermaster trades the campaign's war chest
+- status: todo
+- deps: [T196]
+- files: src/ui/Depot.tsx, src/ui/Menus.tsx, src/ui/App.tsx, src/app/campaignController.ts, tests/unit/campaignController.test.ts, tests/e2e/menus.spec.ts
+- verify: npm run test -- --run tests/unit/campaignController.test.ts && npm run test:e2e -- tests/e2e/menus.spec.ts
+- done: Buying and selling in the camp's Quartermaster spends and earns **campaign** Crowns and moves kit in and out of the **campaign** reserve, so the Mess's war chest and the contract's item requirements see the purchase; the demo company and reserve are used only when no campaign is attached.
+
+`Depot` already takes `company`, `inventory`, `onBuy` and `onSell`, but the camp
+renders `<Depot />` bare and the component keeps its own state, so every purchase
+is spent against the authored demo company. Wire the save in and write the trade
+back through the engine's `buyKit`/`sellKit` (T075), which already own the
+power-adjusted price and the reserve.
+
+### T198 — The Campaign Map is the campaign's map
+- status: todo
+- deps: [T197]
+- files: src/ui/CampaignMap.tsx, src/ui/Menus.tsx, src/ui/App.tsx, src/app/campaignController.ts, tests/unit/campaignController.test.ts, tests/e2e/menus.spec.ts
+- verify: npm run test -- --run tests/unit/campaignController.test.ts && npm run test:e2e -- tests/e2e/menus.spec.ts
+- done: Placing a marker, marching to a region and hunting treasure in the camp all change the **campaign save** (map, theatre and war chest), so the change survives a contract, a day advance and a reload; the prototype map is used only when no campaign is attached.
+
+`CampaignMap` takes `company`, `map`, `onPlace`, `onTravel` and `onHunt`, and the
+camp renders it bare. A player can therefore shape a map that nothing else in the
+game ever reads. Wire the campaign's map and company in and write each mutation
+back, so the theatre state the Mess and the Field report is the one the player
+built.
+
+### T199 — Record the consolidation
+- status: todo
+- deps: [T196, T197, T198]
+- files: docs/BALANCE.md, docs/HOW_TO_PLAY.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide says plainly that the camp **is** the company (post, kit, trade, map travel and Commissions all change the campaign), `docs/BALANCE.md` records the write-through as D35, and the Field Manual's camp section matches.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

@@ -21,6 +21,7 @@ import {
   campaignBattleController,
   commissionSoldier,
   createCampaignState,
+  updateRosterMember,
   createDemoCampaign,
   dismissCampaignResult,
   resolveCampaignBattle,
@@ -1604,6 +1605,9 @@ export function App() {
             concluded={isCampaignConcluded(campaign.save)}
             onClose={() => setView("battle")}
             onCommission={(unitId) => setCampaign((current) => commissionSoldier(current, unitId))}
+            onRosterChange={(member) =>
+              setCampaign((current) => updateRosterMember(current, member))
+            }
             onAcceptContract={acceptContract}
             onScenario={openScenario}
             campaignSave={campaign.save}

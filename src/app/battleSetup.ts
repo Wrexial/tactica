@@ -315,6 +315,11 @@ function deployCompany(company: Company, tiles: readonly Coord[], focus: Coord):
     });
     return createUnit({
       ...member.unit,
+      // T196 — the soldier takes the field in the post the camp shows them in.
+      // The stored `postId` is a snapshot from when they were created, so a post
+      // change in the barracks would otherwise deploy the old post's name and
+      // Article facts alongside the new post's stats.
+      postId: member.assignment.primaryPostId,
       side: "company",
       at,
       facing: facingTowards(at, focus),

@@ -536,6 +536,25 @@ export function awardHonours(company: Company, amount: number): Company {
   return { ...company, honours: company.honours + amount };
 }
 
+/**
+ * Replace one soldier's roster record (T196). The camp edits a soldier's post
+ * assignment and kit, and that edit has to reach the roster the Field deploys
+ * from — so the update runs through the same factory an authored member does.
+ *
+ * Returns the company unchanged when the soldier is not on the roll, so a stale
+ * selection can never add a stranger to the company. Pure: the input is never
+ * mutated.
+ *
+ * @throws RangeError when the replacement itself is malformed.
+ */
+export function withRosterMember(company: Company, member: RosterMemberInit): Company {
+  const index = company.roster.findIndex((held) => held.unit.id === member.unit.id);
+  if (index === -1) return company;
+  const next = createRosterMember(member, company.theatre.day);
+  const roster = company.roster.map((held, at) => (at === index ? next : held));
+  return { ...company, roster };
+}
+
 /* --------------------------------------------------------------------------
  * Commissions (T183)
  * ------------------------------------------------------------------------ */

@@ -14,11 +14,15 @@ import {
   campaignCommissionBlockers,
   commissionSoldier,
   createCampaignState,
+  updateRosterMember,
   createDemoCampaign,
   startCampaignBattle,
 } from "../../src/app/campaignController";
 import { withHonours } from "../../src/engine/company";
-import { asContractId } from "../../src/engine/ids";
+import { asContractId, asPostId, asUnitId } from "../../src/engine/ids";
+import { coord } from "../../src/engine/grid";
+import { createPostAssignment } from "../../src/engine/progression/posts";
+import { createUnit } from "../../src/engine/unit";
 
 describe("startCampaignBattle (T164)", () => {
   it("opens a battle for a contract that names a reused board", () => {
@@ -166,5 +170,63 @@ describe("commissions reaching the field (T183)", () => {
 
     expect(campaignCommissionBlockers(broke, soldierId)).toEqual(["insufficient-honours"]);
     expect(commissionSoldier(broke, soldierId)).toBe(broke);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T196 — the camp edits the company
+ *
+ * The suite used to hold the roster in component state, so a post or kit change
+ * survived exactly one render. The camp is the company: an edit must reach the
+ * save the Field deploys from.
+ * ------------------------------------------------------------------------ */
+
+describe("writing camp edits back to the roster (T196)", () => {
+  it("replaces one soldier's record and leaves the rest alone", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const soldier = started.save.company.roster[0]!;
+
+    const changed = updateRosterMember(started, {
+      unit: { ...soldier.unit, name: "Sgt. Aubry (brevet)" },
+      assignment: soldier.assignment,
+      recruitedOnDay: soldier.recruitedOnDay,
+    });
+
+    expect(changed).not.toBe(started);
+    expect(changed.save.company.roster[0]?.unit.name).toBe("Sgt. Aubry (brevet)");
+    // Everyone else is untouched, and the input save is not mutated.
+    expect(changed.save.company.roster[1]).toBe(started.save.company.roster[1]);
+    expect(started.save.company.roster[0]?.unit.name).toBe("Sgt. Aubry");
+  });
+
+  it("survives a contract, so the Field deploys the edited soldier", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const soldier = started.save.company.roster[0]!;
+    const edited = updateRosterMember(started, {
+      unit: soldier.unit,
+      assignment: createPostAssignment({ primaryPostId: asPostId("grenadier"), power: "france" }),
+      recruitedOnDay: soldier.recruitedOnDay,
+    });
+
+    const opened = startCampaignBattle(edited, asContractId("break-the-bridge"));
+    const deployed = opened.battle?.units.find((unit) => unit.id === soldier.unit.id);
+    expect(deployed?.postId).toBe("grenadier");
+  });
+
+  it("ignores an edit for a soldier who is not on the roll", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const stranger = {
+      unit: createUnit({
+        id: asUnitId("unit-stranger"),
+        name: "A Stranger",
+        power: "france",
+        postId: asPostId("fusilier"),
+        level: 1,
+        at: coord(0, 0),
+        stats: { hp: 40, mp: 10, atk: 20, def: 10, mag: 5, res: 5, spd: 20, move: 4, jump: 2 },
+      }),
+      assignment: createPostAssignment({ primaryPostId: asPostId("fusilier"), power: "france" }),
+    };
+    expect(updateRosterMember(started, stranger)).toBe(started);
   });
 });

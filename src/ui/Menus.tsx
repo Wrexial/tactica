@@ -73,6 +73,7 @@ import {
   createCompany,
   isCommissioned,
   type Company,
+  type RosterMemberInit,
 } from "../engine/company";
 import { coord } from "../engine/grid";
 import {
@@ -551,6 +552,12 @@ export interface MenusProps {
   readonly campaignSave?: CampaignSave;
   /** Restore a save chosen in the camp (T194). */
   readonly onCampaignSaveChange?: (save: CampaignSave) => void;
+  /**
+   * Write a soldier's edited record back to the campaign roster (T196). The camp
+   * is the company, so a post or kit change here must reach the Field; omitted,
+   * the suite edits its own local copy (the read-only preview).
+   */
+  readonly onRosterChange?: (member: RosterMemberInit) => void;
 }
 
 /* --------------------------------------------------------------------------
@@ -1061,6 +1068,7 @@ export function Menus({
   initialScreen = "main",
   onClose,
   onCommission,
+  onRosterChange,
   chapter = 1,
   concluded = false,
   onAcceptContract,
@@ -1077,11 +1085,26 @@ export function Menus({
 
   const selected = soldiers.find((soldier) => soldier.unit.id === selectedUnitId) ?? soldiers[0];
 
-  /** Replace one soldier's record, keeping the rest of the roll untouched. */
+  /**
+   * Replace one soldier's record. With a campaign attached (T196) the edit is
+   * written straight through to the **roster** the Field deploys, so the camp is
+   * no longer a preview: post changes and kit changes survive the next render, a
+   * contract and a reload. Without one (the read-only preview) it edits the
+   * local copy only.
+   */
   const updateSoldier = (unitId: UnitId, update: (soldier: MenuSoldier) => MenuSoldier): void => {
-    setSoldiers((current) =>
-      current.map((soldier) => (soldier.unit.id === unitId ? update(soldier) : soldier)),
+    const next = soldiers.map((soldier) =>
+      soldier.unit.id === unitId ? update(soldier) : soldier,
     );
+    setSoldiers(next);
+    if (onRosterChange === undefined) return;
+    const edited = next.find((soldier) => soldier.unit.id === unitId);
+    if (edited === undefined) return;
+    onRosterChange({
+      unit: edited.unit,
+      assignment: edited.assignment,
+      recruitedOnDay: edited.recruitedOnDay,
+    });
   };
 
   const open = (next: MenuScreen): void => {
