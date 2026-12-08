@@ -482,6 +482,15 @@ body {
   flex-direction: column;
   gap: 6px;
   max-width: min(760px, calc(100vw - 36px));
+  /*
+   * T191 — the band now carries the actions, the Volleys, the General Orders,
+   * the order cards, the Guard Sortie and End Turn. Cap its height and let it
+   * scroll: an unbounded band pushed the battlefield HUD off the viewport, and a
+   * band that grows every time content lands would keep doing so.
+   */
+  max-height: min(52vh, 460px);
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 8px 12px 10px;
   color: var(--parchment);
   background: rgba(20, 27, 40, 0.92);

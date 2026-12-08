@@ -299,8 +299,10 @@ export function skirmishSetup(): BattleSetup {
     rules: {
       field: createArticlesField(asRegionId(SKIRMISH_REGION_ID)),
       // T191 — the preset scene is fought under a posting, so the company's
-      // privileges and counter-orders have something to act on.
-      orders: createBattleOrders([ARTICLES["no-fire"]]),
+      // privileges and counter-orders have something to act on. `no-rifle` is
+      // the one the hand can strike, and it leaves `no-fire` free for the
+      // Standing Order card to post.
+      orders: createBattleOrders([ARTICLES["no-rifle"]]),
       unlockedGuardSorties: [asGuardSortieId("old-guard")],
     },
     objective: { kind: "annihilation" },

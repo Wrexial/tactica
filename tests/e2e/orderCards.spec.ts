@@ -40,9 +40,11 @@ test("greys out a card the posting cannot take", async ({ page }) => {
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
 
-  // The Quick Battle opens under no posting, so every Counter-Order names an
-  // Article that is not in force: listed, disabled, and honest about why.
+  // The Quick Battle opens under the "No Rifle Fire" standing order, so the
+  // rifle counter-order is playable and the edged one — naming an Article that
+  // is not in force — is listed but disabled, honest about why.
   const strikes = page.locator('[data-testid^="order-card-"][data-kind="counterOrder"]');
-  expect(await strikes.count()).toBeGreaterThan(0);
-  await expect(strikes.first()).toBeDisabled();
+  expect(await strikes.count()).toBeGreaterThan(1);
+  await expect(strikes.first()).toBeEnabled();
+  await expect(strikes.last()).toBeDisabled();
 });
