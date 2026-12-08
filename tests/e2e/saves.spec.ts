@@ -1,3 +1,4 @@
+import { openCamp } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -13,7 +14,7 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("nav-saves").click();
+  await openCamp(page, "saves");
   await expect(page.getByTestId("saves-screen")).toBeVisible();
 });
 
@@ -35,7 +36,7 @@ test("keeps the day advanced in the camp keep when leaving and returning", async
   await expect(page.getByTestId("saves-current-day")).toHaveText("13");
 
   await page.getByTestId("nav-battle").click();
-  await page.getByTestId("nav-saves").click();
+  await openCamp(page, "saves");
   await expect(page.getByTestId("saves-screen")).toBeVisible();
   await expect(page.getByTestId("saves-current-day")).toHaveText("13");
 });

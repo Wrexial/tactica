@@ -131,9 +131,20 @@ const en = {
   /* ---------------------------------------------------------------------- */
   /* Navigation + screen names                                             */
   /* ---------------------------------------------------------------------- */
+  "briefing.label": "Camp briefing",
+  "briefing.kicker": "The Field · Camp",
+  "briefing.standing":
+    "Day {day}. {soldiers} soldiers under the colours, {crowns} Crowns in the war chest, {honours} Regimental Honours.",
+  "briefing.posting":
+    "Today's posting carries {count} Articles of War. The Provost will enforce them.",
+  "briefing.next":
+    "No action is in progress. Take a contract at the Officers' Mess to put the company on the road.",
+  "briefing.openMess": "To the Officers' Mess",
+  "briefing.openCamp": "Review the company",
   "nav.label": "Screens",
   "nav.battlefield": "Field",
   "nav.quickBattle": "Quick Battle",
+  "nav.camp": "Camp",
   "nav.campOrders": "Camp Orders",
   "nav.barracks": "Barracks",
   "nav.mess": "Officers' Mess",
@@ -685,6 +696,17 @@ const en = {
   "menu.mess.label": "Officers' Mess",
   "menu.mess.kicker": "Contracts",
   "menu.mess.blurb": "Take contracts posted by the garrison.",
+  "menu.saves.label": "Saves",
+  "menu.saves.kicker": "Camp · Ledger",
+  "menu.saves.blurb": "Autosaves and manual slots: keep a restore point before a hard contract.",
+  "menu.scenarios.label": "Scenarios",
+  "menu.scenarios.kicker": "Development · Sandbox",
+  "menu.scenarios.blurb":
+    "Authored sandbox actions for trying the systems without the campaign. Not part of the game.",
+  "menu.scenarios.quickBattle": "Quick Battle",
+  "menu.scenarios.sandbox": "Sandbox Field",
+  "menu.scenarios.tutorial": "Drill Square",
+  "menu.scenarios.lobby": "Lobby (skirmish)",
   "menu.map.label": "Campaign Map",
   "menu.map.kicker": "Theatre",
   "menu.map.blurb": "Place markers, march and hunt for treasure.",

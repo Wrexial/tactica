@@ -1,6 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T030 / T087 — input controller, path preview, keyboard & gamepad navigation.
@@ -66,7 +66,7 @@ async function tapGamepad(page: Page, index: number): Promise<void> {
 test("keyboard selects a soldier, reveals the move range and previews the march", async ({
   page,
 }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");
   await expect(page.getByTestId("hud-cursor")).toHaveText("3, 4");
@@ -87,7 +87,7 @@ test("keyboard selects a soldier, reveals the move range and previews the march"
 });
 
 test("docks the focused soldier's card bottom-left above the Orders band", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // At rest the field stays clear: the card is an on-demand readout, not a
   // permanent panel parked over the middle of the map.
@@ -123,7 +123,7 @@ test("the opening Field runs its hostile phase after the player passes", async (
   // Reduced motion only shortens the animation gate; the AI's own think beat is
   // still observed below, so this remains a real Field turn rather than a jump.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openBattlefield(page);
+  await openSandbox(page);
 
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");
   await expect(page.getByTestId("hud-phase")).toHaveText("select");
@@ -152,7 +152,7 @@ test("the opening Field runs its hostile phase after the player passes", async (
 });
 
 test("pointer selects the tile under the cursor", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   const canvas = page.getByTestId("battle-canvas");
   await expect(canvas).toBeVisible();
@@ -168,7 +168,7 @@ test("pointer selects the tile under the cursor", async ({ page }) => {
 });
 
 test("keyboard opens the Orders menu and fires an action without a mouse", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // Select the acting soldier, then confirm its own tile again to open Orders.
   await page.keyboard.press("Enter");
@@ -194,7 +194,7 @@ async function cursorX(page: Page): Promise<number> {
 
 test("gamepad confirms a soldier and opens Orders", async ({ page }) => {
   await page.addInitScript(GAMEPAD_INIT);
-  await openBattlefield(page);
+  await openSandbox(page);
   await expect(page.getByTestId("hud-cursor")).toHaveText("3, 4");
 
   // A confirms the actor under the initial cursor; a second A focuses Orders.
@@ -213,7 +213,7 @@ test("gamepad confirms a soldier and opens Orders", async ({ page }) => {
 
 test("gamepad D-pad walks the battlefield cursor", async ({ page }) => {
   await page.addInitScript(GAMEPAD_INIT);
-  await openBattlefield(page);
+  await openSandbox(page);
   await expect(page.getByTestId("hud-cursor")).toHaveText("3, 4");
 
   // Holding a direction may auto-repeat, so assert the axis of travel rather
@@ -233,7 +233,7 @@ test("gamepad D-pad walks the battlefield cursor", async ({ page }) => {
  * ------------------------------------------------------------------------ */
 
 test("keyboard navigates the camp menus and returns to the field", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
   await page.getByTestId("nav-menu").click();
   await expect(page.getByTestId("menus")).toBeVisible();
 
@@ -257,7 +257,7 @@ test("keyboard navigates the camp menus and returns to the field", async ({ page
 });
 
 test("M toggles the camp menu without a mouse", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
   await page.keyboard.press("m");
   await expect(page.getByTestId("menus")).toBeVisible();
   await page.keyboard.press("m");
@@ -266,7 +266,7 @@ test("M toggles the camp menu without a mouse", async ({ page }) => {
 
 test("gamepad Start opens the camp and B returns to the field", async ({ page }) => {
   await page.addInitScript(GAMEPAD_INIT);
-  await openBattlefield(page);
+  await openSandbox(page);
 
   await tapGamepad(page, 9); // Start
   await expect(page.getByTestId("menus")).toBeVisible();
@@ -284,7 +284,7 @@ test("reflows on a phone-sized viewport without horizontal overflow", async ({ p
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/");
   await expect(page.getByTestId("battle-canvas")).toBeVisible();
-  await expect(page.getByTestId("nav-map")).toBeVisible();
+  await expect(page.getByTestId("nav-menu")).toBeVisible();
 
   const overflow = await page.evaluate(
     () => document.documentElement.scrollWidth - window.innerWidth,

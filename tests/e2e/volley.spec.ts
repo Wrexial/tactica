@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openBattlefield, openScenario } from "./helpers";
 
 /**
  * T178 — the Honour orders reach the player.
@@ -13,7 +13,7 @@ import { openBattlefield } from "./helpers";
 
 test("opens a Volley from the Orders band and spends the Honour", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   // Sgt. Aubry holds the opening turn and carries the company's Volley.
@@ -51,7 +51,7 @@ test("opens a Volley from the Orders band and spends the Honour", async ({ page 
 
 test("offers the Guard Sortie and shows why it cannot be called yet", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   await page.keyboard.press("Enter");

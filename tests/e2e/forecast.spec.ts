@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T086 — battle forecast.
@@ -13,7 +13,7 @@ import { openBattlefield } from "./helpers";
  */
 
 test("shows hit chance, expected damage and reaction risk before confirming", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // Select the acting soldier, then aim the musket.
   await page.keyboard.press("Enter");

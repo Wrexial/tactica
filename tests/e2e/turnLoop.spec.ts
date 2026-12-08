@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T142 — the canonical core combat loop, locked through the real canvas.
@@ -23,7 +23,7 @@ test("commits a march, then resolves the act from the new tile as one command", 
   // Keep the two dispatches close together: reduced motion removes the
   // animation gate between the committed march and the order that follows.
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openBattlefield(page);
+  await openSandbox(page);
 
   const log = page.getByTestId("animation-log");
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");
@@ -85,7 +85,7 @@ test("commits a march, then resolves the act from the new tile as one command", 
 
 test("End Turn closes an open turn with a single wait after the march", async ({ page }) => {
   await page.emulateMedia({ reducedMotion: "reduce" });
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // March one tile east and confirm it; the soldier remains in command.
   await page.keyboard.press("Enter");

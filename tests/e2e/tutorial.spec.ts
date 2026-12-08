@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openBattlefield, openScenario } from "./helpers";
 
 /**
  * T110 — tutorial mission (the Drill Square).
@@ -18,10 +18,10 @@ test("teaches move, act, tempo, Articles and Drill in one exercise", async ({ pa
   await page.emulateMedia({ reducedMotion: "reduce" });
   await openBattlefield(page);
 
-  // Open the drill square from the nav; it overlays the field as an active
-  // tutorial without changing the battle underneath.
-  await page.getByTestId("nav-tutorial").click();
-  await expect(page.getByTestId("nav-tutorial")).toHaveAttribute("aria-pressed", "true");
+  // T193/T194 — the drill square is a scenario: it overlays the authored sandbox
+  // board, so open that first and then the exercise on it.
+  await openScenario(page, "sandbox");
+  await openScenario(page, "tutorial");
   await expect(page.getByTestId("tutorial-panel")).toBeVisible();
   await expect(page.getByTestId("tutorial-title")).toHaveText("The Exercise at Grey Meadow");
 
@@ -118,5 +118,4 @@ test("teaches move, act, tempo, Articles and Drill in one exercise", async ({ pa
   // Leaving the exercise returns the battlefield to its normal state.
   await page.getByTestId("tutorial-finish").click();
   await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);
-  await expect(page.getByTestId("nav-tutorial")).toHaveAttribute("aria-pressed", "false");
 });

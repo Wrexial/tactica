@@ -2330,6 +2330,57 @@ uses counter shown to the player is the one the engine spends.
 
 ---
 
+## Phase 32 — One game, one front door
+
+The build has become a **collection of systems in tabs**: a demo Field, a Quick
+Battle, a Campaign, and four camp screens duplicated both in the top nav and
+inside the camp suite. That is a development harness, not a game. This phase
+makes the **campaign the game**: one company, one war chest, one Field fed by
+contracts, one camp, and a front door that says where you are.
+
+Nothing is deleted. The sandbox scenes (the authored demo Field, the Quick
+Battle, the Drill Square, the lockstep lobby) are genuine development tools, so
+they move behind a **Scenarios** entry inside the camp rather than sitting in the
+player's navigation beside the campaign. `docs/HOW_TO_PLAY.md` §9 keeps
+describing them as what they are.
+
+### T193 — The campaign is the game
+- status: done
+- deps: [T187]
+- files: src/ui/App.tsx, src/i18n/index.ts, src/ui/styles.css, tests/e2e/campaign.spec.ts
+- verify: npm run test:e2e -- tests/e2e/campaign.spec.ts
+- done: The build opens on the **campaign's** Field, not a demo: with an action live it shows that battle and its contract, and with no action live it shows a briefing panel naming the company, the day, the war chest and the posting, with a button that opens the camp's Officers' Mess; no sandbox scene is reachable from the player's navigation.
+
+The app currently boots into `fieldMode: "demo"` — an authored sandbox with three
+soldiers and no campaign behind it — so the first thing a player meets is a
+training harness. Boot the campaign instead. When the company has no live action,
+the Field has nothing to draw, so it needs a **briefing**: the same facts the
+camp shows (company, day, crowns, today's Articles) and one clear next step
+(Mess → contract). That panel is the game's home screen.
+
+### T194 — One navigation, one camp
+- status: done
+- deps: [T193]
+- files: src/ui/App.tsx, src/ui/Menus.tsx, src/i18n/index.ts, tests/e2e/helpers.ts, tests/e2e/menus.spec.ts, tests/e2e/mess.spec.ts, tests/e2e/postScreen.spec.ts, tests/e2e/saves.spec.ts, tests/e2e/skirmish.spec.ts, tests/e2e/tooltips.spec.ts, tests/e2e/volley.spec.ts, tests/e2e/orderCards.spec.ts, tests/e2e/generalOrder.spec.ts, tests/e2e/lobby.spec.ts, tests/e2e/tutorial.spec.ts
+- verify: npm run test:e2e
+- done: The top navigation is **Field · Camp · Field Manual · Settings**; the camp suite owns every camp screen and gains **Scenarios** (Quick Battle, Sandbox Field, Drill Square, Lobby) and **Saves**; the duplicated `nav-posts`/`nav-mess`/`nav-map`/`nav-depot`/`nav-saves`/`nav-quick-battle`/`nav-lobby`/`nav-tutorial` tabs are gone, and the e2e suite reaches each screen through the camp.
+
+Ten top-level tabs, five of which are camp screens the suite already routes to.
+Collapsing them is what makes the game feel like one place: a player is either in
+**camp** (company, kit, posts, Drill, depot, Mess, map, saves, scenarios) or on
+the **Field**. Keep `nav-battle`, `nav-menu`, `nav-guide`, `nav-settings`; add the
+two suite screens; and give the e2e a `openCamp(page, screen)` helper so every
+spec goes the way a player would.
+
+### T195 — Document the single-game shape
+- status: todo
+- deps: [T193, T194]
+- files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide opens with the game's shape (one company, camp ↔ Field, contracts as the loop) and describes the sandbox scenes as developer scenarios reached from the camp; the Field Manual matches it, and `docs/BALANCE.md` records the consolidation as D34.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

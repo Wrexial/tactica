@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T140 — the explicit End Turn control.
@@ -12,7 +12,7 @@ import { openBattlefield } from "./helpers";
  */
 
 test("End Turn passes the acting soldier's turn without a move or an action", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // The opening actor is selected and holds the turn.
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");
@@ -34,7 +34,7 @@ test("End Turn passes the acting soldier's turn without a move or an action", as
 });
 
 test("End Turn after a march adds no second move or act", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // Select, preview a march and commit it: the soldier stays in command (T138).
   await page.keyboard.press("Enter");
@@ -64,7 +64,7 @@ test("End Turn after a march adds no second move or act", async ({ page }) => {
 });
 
 test("End Turn is unavailable while an order is aimed", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("end-turn")).toBeVisible();

@@ -1,3 +1,4 @@
+import { openCamp } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -25,7 +26,7 @@ test("takes a contract from the Mess, fights it on the Field and applies the res
   page,
 }) => {
   await page.goto("/");
-  await page.getByTestId("nav-mess").click();
+  await openCamp(page, "mess");
   await expect(page.getByTestId("mess-screen")).toBeVisible();
 
   // 1. Take the short, ungated skirmish: survives six Orders Tempo turns.

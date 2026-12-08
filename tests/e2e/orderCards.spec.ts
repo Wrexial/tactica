@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openBattlefield, openScenario } from "./helpers";
 
 /**
  * T188 — the order cards reach the player.
@@ -13,7 +13,7 @@ import { openBattlefield } from "./helpers";
 
 test("plays a Standing Order from the Orders band", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   await page.keyboard.press("Enter"); // select the acting soldier
@@ -34,7 +34,7 @@ test("plays a Standing Order from the Orders band", async ({ page }) => {
 
 test("greys out a card the posting cannot take", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   await page.keyboard.press("Enter");

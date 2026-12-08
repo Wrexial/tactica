@@ -44,10 +44,12 @@ test("the barracks screen gates posts by mastery and shows Drill", async ({ page
   await page.getByTestId("menu-nav-post").click();
   await expect(page.getByTestId("post-screen")).toBeVisible();
 
-  // T187 — the roll is the campaign company now, so this is a fresh soldier:
-  // the Baker Rifle has taught nothing yet, and the deeper posts stay shut.
+  // T187/T194 — the roll is the campaign company, and its sergeant is a veteran:
+  // two fusilier abilities are mastered (Grenadier unlocked) and a third is in
+  // training, while the deeper posts stay shut.
+  await expect(page.getByTestId("post-grenadier-status")).toHaveText("Unlocked");
   await expect(page.getByTestId("post-colour-guard-status")).toHaveText("Locked");
-  await expect(page.getByTestId("drill-aim-vitals-progress")).toHaveText("0 / 150");
+  await expect(page.getByTestId("drill-aim-vitals-progress")).toHaveText("40 / 150");
   await expect(page.getByTestId("drill-aim-vitals-status")).toHaveText("In training");
 });
 
@@ -80,7 +82,7 @@ test("the ability ledger shows Drill progress and kit instruction", async ({ pag
   await page.getByTestId("menu-nav-abilities").click();
   await expect(page.getByTestId("abilities-screen")).toBeVisible();
 
-  await expect(page.getByTestId("ability-aim-vitals-progress")).toHaveText("0 / 150 Drill");
+  await expect(page.getByTestId("ability-aim-vitals-progress")).toHaveText("40 / 150 Drill");
   await expect(page.getByTestId("ability-aim-vitals-status")).toHaveText("In training");
 
   // The Baker Rifle teaches Aim Vitals; the ledger names the source kit.

@@ -18,3 +18,55 @@ export async function openBattlefield(page: Page): Promise<void> {
     timeout: 20_000,
   });
 }
+
+/**
+ * T194 — open the camp on a named screen.
+ *
+ * The game has four places now (Field, Camp, Field Manual, Settings) and every
+ * camp screen lives in the suite, so a spec reaches the Mess, the barracks, the
+ * depot, the map, saves or the sandbox scenarios the way a player does.
+ */
+export async function openCamp(
+  page: Page,
+  screen:
+    | "main"
+    | "company"
+    | "post"
+    | "equipment"
+    | "abilities"
+    | "depot"
+    | "mess"
+    | "campaign-map"
+    | "saves"
+    | "scenarios" = "main",
+): Promise<void> {
+  await page.getByTestId("nav-menu").click();
+  await expect(page.getByTestId("menus")).toBeVisible();
+  if (screen === "main") return;
+  await page.getByTestId(`menu-nav-${screen}`).click();
+  await expect(page.getByTestId("menus")).toBeVisible();
+}
+
+/** T194 — open a sandbox scenario (the development scenes) from the camp. */
+export async function openScenario(
+  page: Page,
+  id: "quick-battle" | "sandbox" | "tutorial" | "lobby",
+): Promise<void> {
+  await openCamp(page, "scenarios");
+  await page.getByTestId(`scenario-${id}`).click();
+}
+
+/**
+ * T193 — open the **sandbox Field**: the authored demonstration action, reached
+ * through the camp's Scenarios screen.
+ *
+ * The shipped game boots into the campaign, where the Field shows a briefing
+ * until a contract is taken. Specs that exercise the battlefield itself (HUD,
+ * turn loop, input, animations, forecasting) want a commandable board without
+ * the campaign, and this is the sanctioned way to get one.
+ */
+export async function openSandbox(page: Page): Promise<void> {
+  await openBattlefield(page);
+  await openScenario(page, "sandbox");
+  await expect(page.getByTestId("demo-battle")).toBeVisible();
+}

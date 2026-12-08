@@ -28,7 +28,7 @@ import {
   startCampaignBattle,
   type CampaignState,
 } from "../app/campaignController";
-import { campaignChapter, isCampaignConcluded } from "../app/campaign";
+import { campaignChapter, dailyArticlesFor, isCampaignConcluded } from "../app/campaign";
 import { createDemoBattle, DEMO_NAME, resolveDemoBattle } from "../app/demoScenario";
 import { GUARD_SORTIE_COST } from "../engine/rules/honour";
 import {
@@ -63,18 +63,13 @@ import {
   type SaveStore,
 } from "../persist";
 import { announce, describeEvents, installAccessibility } from "./a11y";
-import { CampaignMap } from "./CampaignMap";
-import { Depot } from "./Depot";
 import { Forecast } from "./Forecast";
 import { Guide } from "./Guide";
 import { AbilityInfo } from "./AbilityInfo";
 import { InfoTip, Tooltip } from "./Tooltip";
 import { targetForCursor } from "./battleForecast";
-import { Menus } from "./Menus";
-import { menuSoldierFromMember } from "./menuRoll";
-import { Mess } from "./Mess";
-import { PostScreen } from "./PostScreen";
-import { Saves } from "./Saves";
+import { Menus, type MenuScreen } from "./Menus";
+import { menuSoldierFromMember, type ScenarioId as MenuScenarioId } from "./menuRoll";
 import { Settings } from "./Settings";
 import { LobbyScreen } from "./Lobby";
 import { TempoTray } from "./TempoTray";
@@ -201,21 +196,24 @@ export function App() {
   // be previewed on the field before the order is chosen.
   const [previewActionId, setPreviewActionId] = useState<AbilityId | null>(null);
   const [inputReady, setInputReady] = useState(false);
-  const [view, setView] = useState<
-    | "battle"
-    | "menus"
-    | "posts"
-    | "mess"
-    | "map"
-    | "depot"
-    | "saves"
-    | "settings"
-    | "lobby"
-    | "guide"
-  >("battle");
+  // T194 — a player is either on the **Field** or in the **Camp** (or reading the
+  // manual / changing settings). Every camp screen is a screen of the suite, so
+  // the shell never needs to know which one.
+  const [view, setView] = useState<"battle" | "menus" | "settings" | "lobby" | "guide">("battle");
   // T110 — the drill-square overlay runs on top of the battlefield; it does not
   // change the view, so the field stays the source of truth while it is open.
   const [tutorialActive, setTutorialActive] = useState(false);
+  /** The camp screen the suite is showing (T194). */
+  type CampScreen = MenuScreen;
+
+  // T194 — which camp screen the suite opens on. The camp is one screen with a
+  // sidebar, so the app shell only passes the entry point.
+  const [campScreen, setCampScreen] = useState<CampScreen>("main");
+  /** Open the camp, optionally on a named screen (Mess from the briefing, …). */
+  const openCamp = useCallback((screen: CampScreen = "main") => {
+    setCampScreen(screen);
+    setView("menus");
+  }, []);
   const controllerRef = useRef(controller);
   const viewRef = useRef(view);
   viewRef.current = view;
@@ -231,9 +229,10 @@ export function App() {
   // renderer a fresh canvas instead of re-initialising WebGL on the old one
   // (which Pixi cannot do synchronously). See the scene effect below.
   const [fieldEpoch, setFieldEpoch] = useState(0);
-  // Which battle owns the Field: the sandbox demo (initial), a preset Quick
-  // Battle, or the campaign contract currently being fought (T121).
-  const [fieldMode, setFieldMode] = useState<"demo" | "skirmish" | "campaign">("demo");
+  // Which battle owns the Field: the **campaign** contract being fought (T193 —
+  // the game), or one of the sandbox scenarios (the authored demo Field, the
+  // preset Quick Battle) which are development tools reached from the camp.
+  const [fieldMode, setFieldMode] = useState<"demo" | "skirmish" | "campaign">("campaign");
   const campaignRef = useRef(campaign);
   campaignRef.current = campaign;
   // The shared Field-AI timer reads the live mode so a pending enemy turn is
@@ -369,6 +368,9 @@ export function App() {
         setFieldEpoch((current) => current + 1);
         applyController(field);
       }
+      // The Mess stays put: the player sees the fee leave the war chest and the
+      // post marked "Posted", then takes the Field when ready. The Field already
+      // holds the deployed battle, so the briefing gives way to it on return.
     },
     [applyController, resetFieldActivity],
   );
@@ -399,6 +401,33 @@ export function App() {
     applyController(createBattleController(createSkirmishBattle()));
   }, [applyController, resetFieldActivity]);
 
+  /**
+   * T194 — open a **sandbox scenario** from the camp. These are development
+   * tools (the authored demo Field, the preset Quick Battle, the Drill Square,
+   * the lockstep lobby), so they live behind the camp's Scenarios screen instead
+   * of in the game's navigation.
+   */
+  const openScenario = useCallback(
+    (id: MenuScenarioId) => {
+      switch (id) {
+        case "quick-battle":
+          startSkirmish();
+          return;
+        case "sandbox":
+          startDemo();
+          return;
+        case "tutorial":
+          setView("battle");
+          setTutorialActive(true);
+          return;
+        case "lobby":
+          setView("lobby");
+          return;
+      }
+    },
+    [startDemo, startSkirmish],
+  );
+
   // Quick Battle: hand the rest of the action to the deterministic AI and show
   // the result.
   const resolveSkirmish = useCallback(() => {
@@ -422,17 +451,26 @@ export function App() {
     if (next !== null) applyController({ ...next, lastEvents: update.events });
   }, [applyController]);
 
+  /**
+   * T193 — whether the Field has a **live action** to show. In campaign mode
+   * that means an accepted contract with its battle in progress; the sandbox
+   * scenarios always do. With none, the Field shows the camp briefing instead of
+   * a commandable board, so the player can never issue a demo order by accident.
+   */
+  const hasLiveAction =
+    fieldMode !== "campaign" ||
+    (campaign.contractId !== null && campaign.battle !== null && campaign.result === null);
+
   // Close the after-action report and return to the Mess to take the next post.
+  // T193 — the Field then shows the campaign's briefing rather than a sandbox
+  // board, so a finished contract is never left lying on the battlefield.
   const dismissResult = useCallback(() => {
     resetFieldActivity();
     setCampaign((current) => dismissCampaignResult(current));
-    // Reset the Field to a fresh Quick Battle behind the Mess, so the finished
-    // contract is not left on the board when the player returns.
-    setFieldMode("skirmish");
+    setFieldMode("campaign");
     setFieldEpoch((current) => current + 1);
-    applyController(createBattleController(createSkirmishBattle()));
-    setView("mess");
-  }, [applyController, resetFieldActivity]);
+    openCamp("mess");
+  }, [openCamp, resetFieldActivity]);
 
   // Targeting preview (T085): reach, area footprint, danger zone and elevation.
   // Derived purely from the controller so the overlay and the HUD read the same
@@ -710,6 +748,9 @@ export function App() {
       </header>
 
       <nav className="viewnav" aria-label={t("nav.label")}>
+        {/* T194 — four places, not ten: the Field (the war), the Camp (the
+            company), the Field Manual and Settings. Everything the old tabs
+            opened is a camp screen, reached from the camp's own sidebar. */}
         <button
           type="button"
           className={view === "battle" ? "viewnav__button is-active" : "viewnav__button"}
@@ -721,100 +762,12 @@ export function App() {
         </button>
         <button
           type="button"
-          className={
-            fieldMode === "skirmish" && view === "battle"
-              ? "viewnav__button is-active"
-              : "viewnav__button"
-          }
-          data-testid="nav-quick-battle"
-          aria-pressed={fieldMode === "skirmish" && view === "battle"}
-          onClick={startSkirmish}
-        >
-          {t("nav.quickBattle")}
-        </button>
-        <button
-          type="button"
           className={view === "menus" ? "viewnav__button is-active" : "viewnav__button"}
           data-testid="nav-menu"
           aria-pressed={view === "menus"}
-          onClick={() => setView("menus")}
+          onClick={() => openCamp("main")}
         >
-          {t("nav.campOrders")}
-        </button>
-        <button
-          type="button"
-          className={view === "posts" ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-posts"
-          aria-pressed={view === "posts"}
-          onClick={() => setView("posts")}
-        >
-          {t("nav.barracks")}
-        </button>
-        <button
-          type="button"
-          className={view === "mess" ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-mess"
-          aria-pressed={view === "mess"}
-          onClick={() => setView("mess")}
-        >
-          {t("nav.mess")}
-        </button>
-        <button
-          type="button"
-          className={view === "map" ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-map"
-          aria-pressed={view === "map"}
-          onClick={() => setView("map")}
-        >
-          {t("nav.campaignMap")}
-        </button>
-        <button
-          type="button"
-          className={view === "depot" ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-depot"
-          aria-pressed={view === "depot"}
-          onClick={() => setView("depot")}
-        >
-          {t("nav.quartermaster")}
-        </button>
-        <button
-          type="button"
-          className={view === "saves" ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-saves"
-          aria-pressed={view === "saves"}
-          onClick={() => setView("saves")}
-        >
-          {t("nav.saves")}
-        </button>
-        <button
-          type="button"
-          className={view === "settings" ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-settings"
-          aria-pressed={view === "settings"}
-          onClick={() => setView("settings")}
-        >
-          {t("nav.settings")}
-        </button>
-        <button
-          type="button"
-          className={view === "lobby" ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-lobby"
-          aria-pressed={view === "lobby"}
-          onClick={() => setView("lobby")}
-        >
-          {t("nav.lobby")}
-        </button>
-        <button
-          type="button"
-          className={tutorialActive ? "viewnav__button is-active" : "viewnav__button"}
-          data-testid="nav-tutorial"
-          aria-pressed={tutorialActive}
-          onClick={() => {
-            setView("battle");
-            setTutorialActive((current) => !current);
-          }}
-        >
-          {t("nav.drillSquare")}
+          {t("nav.camp")}
         </button>
         <button
           type="button"
@@ -824,6 +777,15 @@ export function App() {
           onClick={() => setView("guide")}
         >
           {t("nav.guide")}
+        </button>
+        <button
+          type="button"
+          className={view === "settings" ? "viewnav__button is-active" : "viewnav__button"}
+          data-testid="nav-settings"
+          aria-pressed={view === "settings"}
+          onClick={() => setView("settings")}
+        >
+          {t("nav.settings")}
         </button>
       </nav>
 
@@ -896,8 +858,9 @@ export function App() {
         {/* T135 — the field's bottom dock: the compact command band (FFT Blue's
             `ActionMenu`) stacks directly above the Orders Tempo tray so the two
             bottom surfaces never overlap. Pointer events pass through the dock
-            so it never steals a click from the field. */}
-        {view === "battle" && (
+            so it never steals a click from the field. T193 — with no live action
+            there is nothing to command, so the dock steps aside for the briefing. */}
+        {view === "battle" && hasLiveAction && (
           <div className="field-dock">
             {/* T134 — the per-character card for the inspected soldier
                 (selected, or a hovered soldier the player is looking over).
@@ -1472,6 +1435,50 @@ export function App() {
           </section>
         )}
 
+        {/* T193 — the campaign's home screen: what the company is, what the day
+            demands, and the one next step. Shown whenever no action is live, so
+            the Field is never a commandable board with nothing behind it. */}
+        {view === "battle" && !hasLiveAction && (
+          <section
+            className="campaign-briefing"
+            data-testid="campaign-briefing"
+            aria-label={t("briefing.label")}
+          >
+            <p className="kicker">{t("briefing.kicker")}</p>
+            <h2 data-testid="briefing-company">{campaign.save.company.name}</h2>
+            <p className="muted" data-testid="briefing-standing">
+              {t("briefing.standing", {
+                day: campaign.save.company.theatre.day,
+                crowns: campaign.save.company.crowns,
+                soldiers: campaign.save.company.roster.length,
+                honours: campaign.save.company.honours,
+              })}
+            </p>
+            <p className="muted" data-testid="briefing-posting">
+              {t("briefing.posting", { count: dailyArticlesFor(campaign.save).articles.length })}
+            </p>
+            <p className="muted">{t("briefing.next")}</p>
+            <div className="campaign-action__buttons">
+              <button
+                type="button"
+                className="button"
+                data-testid="briefing-to-mess"
+                onClick={() => openCamp("mess")}
+              >
+                {t("briefing.openMess")}
+              </button>
+              <button
+                type="button"
+                className="button button--ghost"
+                data-testid="briefing-to-camp"
+                onClick={() => openCamp("company")}
+              >
+                {t("briefing.openCamp")}
+              </button>
+            </div>
+          </section>
+        )}
+
         {view === "battle" && fieldMode === "demo" && controller.battle.phase !== "finished" && (
           <section
             className="campaign-action"
@@ -1589,27 +1596,18 @@ export function App() {
             the medals a player sees here are the ones that matter. */}
         {view === "menus" && (
           <Menus
+            key={campScreen}
+            initialScreen={campScreen}
             company={campaign.save.company}
             soldiers={campaign.save.company.roster.map(menuSoldierFromMember)}
-            onClose={() => setView("battle")}
-            onCommission={(unitId) => setCampaign((current) => commissionSoldier(current, unitId))}
-          />
-        )}
-        {view === "posts" && <PostScreen />}
-        {view === "mess" && (
-          <Mess
-            company={campaign.save.company}
             chapter={campaignChapter(campaign.save)}
             concluded={isCampaignConcluded(campaign.save)}
-            onAccept={acceptContract}
-          />
-        )}
-        {view === "map" && <CampaignMap />}
-        {view === "depot" && <Depot />}
-        {view === "saves" && (
-          <Saves
-            campaign={campaign.save}
-            onChange={(save) => setCampaign(createCampaignState(save))}
+            onClose={() => setView("battle")}
+            onCommission={(unitId) => setCampaign((current) => commissionSoldier(current, unitId))}
+            onAcceptContract={acceptContract}
+            onScenario={openScenario}
+            campaignSave={campaign.save}
+            onCampaignSaveChange={(save) => setCampaign(createCampaignState(save))}
           />
         )}
         {view === "settings" && <Settings />}

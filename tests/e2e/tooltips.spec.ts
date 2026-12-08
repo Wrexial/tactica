@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openBattlefield, openCamp, openScenario } from "./helpers";
 
 /**
  * Tooltips & info (UX).
@@ -11,7 +11,10 @@ import { openBattlefield } from "./helpers";
  * and the Orders Tempo tray's soldier stat lines.
  */
 test("explains the HUD terms on hover and on focus", async ({ page }) => {
+  // T193/T194 — the game opens on the campaign Field, so a spec that wants a
+  // commandable board opens a sandbox scene through the camp first.
   await openBattlefield(page);
+  await openScenario(page, "sandbox");
 
   await page.getByTestId("hud-help-move-range").hover();
   await expect(page.getByTestId("hud-help-move-range-bubble")).toBeVisible();
@@ -25,6 +28,7 @@ test("explains the HUD terms on hover and on focus", async ({ page }) => {
 
 test("explains an Orders action with its rules text and numbers", async ({ page }) => {
   await openBattlefield(page);
+  await openScenario(page, "sandbox");
 
   await page.keyboard.press("Enter"); // select the acting soldier
   await expect(page.getByTestId("action-menu")).toBeVisible();
@@ -39,7 +43,7 @@ test("explains an Orders action with its rules text and numbers", async ({ page 
 
 test("shows an authored ability's description in Quick Battle", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   await page.keyboard.press("Enter"); // select Pte. Okafor
@@ -53,6 +57,7 @@ test("shows an authored ability's description in Quick Battle", async ({ page })
 
 test("shows a soldier's stat line from the Orders Tempo tray", async ({ page }) => {
   await openBattlefield(page);
+  await openScenario(page, "sandbox");
 
   const bubble = page.getByTestId("tempo-info-0");
   await page.getByTestId("tempo-entry-0").hover();
@@ -63,7 +68,7 @@ test("shows a soldier's stat line from the Orders Tempo tray", async ({ page }) 
 
 test("explains a depot item's stats before you buy it", async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("nav-depot").click();
+  await openCamp(page, "depot");
   await expect(page.getByTestId("depot-screen")).toBeVisible();
 
   await page.locator(".depot-item-name").first().hover();

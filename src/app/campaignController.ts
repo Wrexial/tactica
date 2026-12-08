@@ -70,6 +70,7 @@ import {
 import { createDepotInventory } from "../engine/depot";
 import { coord } from "../engine/grid";
 import {
+  asAbilityId,
   asCompanyId,
   asEquipmentId,
   asMapTokenId,
@@ -132,6 +133,18 @@ interface DemoRecruit {
   readonly name: string;
   readonly power: PowerKey;
   readonly postId: string;
+  /** The mastered post whose skillset this soldier also commands (T051). */
+  readonly attachedPostId?: string;
+  /**
+   * Abilities already learned from Drill (T048). The Greycoats are veterans by
+   * day 12, so the senior soldiers have trained kit behind them — which is what
+   * the barracks screen reads (T194).
+   */
+  readonly learned?: readonly {
+    readonly abilityId: string;
+    readonly drill: number;
+    readonly mastered?: boolean;
+  }[];
   readonly equipment: Partial<Record<EquipSlot, string>>;
 }
 
@@ -142,7 +155,18 @@ const DEMO_RECRUITS: readonly DemoRecruit[] = [
     name: "Sgt. Aubry",
     power: "france",
     postId: "fusilier",
+    // The sergeant is the company's marksman: a fusilier who has attached the
+    // marksman's command, which is what the barracks screen shows (T194).
+    attachedPostId: "marksman",
     equipment: { weapon: "baker-rifle", armour: "line-uniform" },
+    // A fusilier's trained kit: two fusilier abilities mastered (which unlocks
+    // Grenadier and Marksman) and a third in training, plus the marksman
+    // ability the attached command is teaching.
+    learned: [
+      { abilityId: "volley-fire", drill: 100, mastered: true },
+      { abilityId: "bayonet-charge", drill: 120, mastered: true },
+      { abilityId: "aim-vitals", drill: 40 },
+    ],
   },
   {
     id: "unit-bouvet",
@@ -179,6 +203,7 @@ function makeDemoMember(spec: DemoRecruit, level: number) {
   const assignment = createPostAssignment({
     primaryPostId: asPostId(spec.postId),
     power: spec.power,
+    ...(spec.attachedPostId === undefined ? {} : { attachedPostId: asPostId(spec.attachedPostId) }),
   });
   const equipment = Object.fromEntries(
     Object.entries(spec.equipment).map(([slot, id]) => [slot, asEquipmentId(id as string)]),
@@ -192,6 +217,15 @@ function makeDemoMember(spec: DemoRecruit, level: number) {
     at: coord(0, 0),
     stats: derivePostStats({ level, assignment }),
     equipment,
+    ...(spec.learned === undefined
+      ? {}
+      : {
+          abilities: spec.learned.map((entry) => ({
+            abilityId: asAbilityId(entry.abilityId),
+            drill: entry.drill,
+            mastered: entry.mastered === true,
+          })),
+        }),
   });
   return { unit, assignment };
 }

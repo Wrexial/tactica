@@ -98,8 +98,12 @@ import {
 import { createUnit, withEquipment, type Unit } from "../engine/unit";
 import { useTranslation, type MessageKey, type Translator } from "../i18n";
 import { abilityLabel } from "./unitLabels";
+import { SCENARIO_ENTRIES } from "./menuRoll";
 
 import { CampaignMap } from "./CampaignMap";
+import { Saves } from "./Saves";
+import type { ContractDef } from "../data/schema";
+import type { CampaignSave } from "../persist/campaign";
 import { Depot } from "./Depot";
 import { Mess } from "./Mess";
 import { PostScreen, type DrillProgress, type PostScreenSoldier } from "./PostScreen";
@@ -118,6 +122,8 @@ const MENU_SCREENS = [
   "depot",
   "mess",
   "campaign-map",
+  "scenarios",
+  "saves",
 ] as const;
 export type MenuScreen = (typeof MENU_SCREENS)[number];
 
@@ -178,6 +184,20 @@ const MENU_ENTRIES: readonly MenuEntry[] = [
     labelKey: "menu.map.label",
     kickerKey: "menu.map.kicker",
     blurbKey: "menu.map.blurb",
+  },
+  // T194 — the sandbox scenes and the save manager live in the camp, not in the
+  // game's top navigation: they are for development and housekeeping, not play.
+  {
+    screen: "saves",
+    labelKey: "menu.saves.label",
+    kickerKey: "menu.saves.kicker",
+    blurbKey: "menu.saves.blurb",
+  },
+  {
+    screen: "scenarios",
+    labelKey: "menu.scenarios.label",
+    kickerKey: "menu.scenarios.kicker",
+    blurbKey: "menu.scenarios.blurb",
   },
 ];
 
@@ -516,6 +536,21 @@ export interface MenusProps {
    * read-only preview.
    */
   readonly onCommission?: (unitId: UnitId) => void;
+  /** The campaign's story chapter, for the Mess's gating (T194). */
+  readonly chapter?: number;
+  /** Whether the story is finished, for the Mess's conclusion banner (T194). */
+  readonly concluded?: boolean;
+  /** Accept a contract from the camp's Mess (T194 — the camp *is* the game). */
+  readonly onAcceptContract?: (contract: ContractDef) => void;
+  /** Open a sandbox scene (T194). Omitted in a read-only preview. */
+  readonly onScenario?: (id: import("./menuRoll").ScenarioId) => void;
+  /**
+   * The working campaign save, so the camp's Saves screen manages the **real**
+   * ledger rather than a preview (T194). Omitted in a preview.
+   */
+  readonly campaignSave?: CampaignSave;
+  /** Restore a save chosen in the camp (T194). */
+  readonly onCampaignSaveChange?: (save: CampaignSave) => void;
 }
 
 /* --------------------------------------------------------------------------
@@ -1026,6 +1061,12 @@ export function Menus({
   initialScreen = "main",
   onClose,
   onCommission,
+  chapter = 1,
+  concluded = false,
+  onAcceptContract,
+  onScenario,
+  campaignSave,
+  onCampaignSaveChange,
 }: MenusProps) {
   const { t } = useTranslation();
   const [soldiers, setSoldiers] = useState<readonly MenuSoldier[]>(soldiersProp ?? DEMO_SOLDIERS);
@@ -1102,8 +1143,49 @@ export function Menus({
           ))}
 
         {screen === "depot" && <Depot />}
-        {screen === "mess" && <Mess />}
+        {screen === "mess" && (
+          <Mess
+            company={company}
+            chapter={chapter}
+            concluded={concluded}
+            {...(onAcceptContract === undefined ? {} : { onAccept: onAcceptContract })}
+          />
+        )}
         {screen === "campaign-map" && <CampaignMap />}
+        {screen === "saves" && (
+          <Saves
+            {...(campaignSave === undefined ? {} : { campaign: campaignSave })}
+            {...(onCampaignSaveChange === undefined ? {} : { onChange: onCampaignSaveChange })}
+          />
+        )}
+        {screen === "scenarios" && (
+          <section
+            className="menu-scenarios"
+            data-testid="scenarios-screen"
+            aria-label={t("menu.scenarios.label")}
+          >
+            <header className="menu-panel__header">
+              <p className="kicker">{t("menu.scenarios.kicker")}</p>
+              <h2>{t("menu.scenarios.label")}</h2>
+              <p className="muted">{t("menu.scenarios.blurb")}</p>
+            </header>
+            <ul className="menu-scenarios__list">
+              {SCENARIO_ENTRIES.map((entry) => (
+                <li key={entry.id}>
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    data-testid={`scenario-${entry.id}`}
+                    onClick={() => onScenario?.(entry.id)}
+                    disabled={onScenario === undefined}
+                  >
+                    {t(entry.labelKey)}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          </section>
+        )}
       </div>
     </section>
   );

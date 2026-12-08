@@ -1,3 +1,4 @@
+import { openCamp } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -12,7 +13,7 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("nav-posts").click();
+  await openCamp(page, "post");
   await expect(page.getByTestId("post-screen")).toBeVisible();
 });
 

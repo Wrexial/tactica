@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T145 — tile inspection.
@@ -11,7 +11,7 @@ import { openBattlefield } from "./helpers";
  * cursor; `hud-tile` carries the same facts for assistive tech and tests.
  */
 test("inspects the occupied opening tile and a raised hill under the cursor", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // The field opens with the cursor on Sgt. Aubry's flat, open tile.
   await expect(page.getByTestId("hud-cursor")).toHaveText("3, 4");
@@ -48,7 +48,7 @@ test("inspects the occupied opening tile and a raised hill under the cursor", as
 });
 
 test("reports rough, sight-blocking ground while browsing the Orders band", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // Select the acting soldier, then inspect the copse at (2, 2).
   await page.keyboard.press("Enter");
@@ -66,7 +66,7 @@ test("reports rough, sight-blocking ground while browsing the Orders band", asyn
 });
 
 test("steps aside for the forecast while aiming an order", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("action-menu")).toBeVisible();

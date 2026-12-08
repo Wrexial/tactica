@@ -51,8 +51,8 @@ test("announces the active screen as the view changes", async ({ page }) => {
   await page.getByTestId("nav-settings").click();
   await expect(live).toHaveText("Settings");
 
-  await page.getByTestId("nav-mess").click();
-  await expect(live).toHaveText("Officers' mess");
+  await page.getByTestId("nav-menu").click();
+  await expect(live).toHaveText("Camp orders");
 });
 
 test("drives the camp menu by keyboard and returns to the field", async ({ page }) => {

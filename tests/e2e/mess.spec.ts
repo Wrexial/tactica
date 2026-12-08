@@ -1,3 +1,4 @@
+import { openCamp } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -13,7 +14,7 @@ import { expect, test } from "@playwright/test";
 
 test.beforeEach(async ({ page }) => {
   await page.goto("/");
-  await page.getByTestId("nav-mess").click();
+  await openCamp(page, "mess");
   await expect(page.getByTestId("mess-screen")).toBeVisible();
 });
 
@@ -115,7 +116,7 @@ test("gates on the campaign's chapter and concludes after the finale (T162)", as
 
   // Import a finished campaign: export the working save, advance its clock and
   // ledger to the end of the spine, and adopt it through the camp keep (T163).
-  await page.getByTestId("nav-saves").click();
+  await openCamp(page, "saves");
   await page.getByTestId("saves-export").click();
   const exported = await page.getByTestId("saves-export-json").inputValue();
   const save = JSON.parse(exported) as {
@@ -141,7 +142,7 @@ test("gates on the campaign's chapter and concludes after the finale (T162)", as
   await expect(page.getByTestId("saves-current-day")).toHaveText("60");
 
   // The Mess now shows the last beat and the concluded panel.
-  await page.getByTestId("nav-mess").click();
+  await openCamp(page, "mess");
   await expect(page.getByTestId("mess-screen")).toBeVisible();
   await expect(page.getByTestId("mess-chapter")).toHaveText("Chapter 9 — The Last Muster");
   await expect(page.getByTestId("campaign-concluded")).toBeVisible();

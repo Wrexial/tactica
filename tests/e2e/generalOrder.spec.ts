@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openBattlefield, openScenario } from "./helpers";
 
 /**
  * T191 — the company's privilege reaches the player.
@@ -13,7 +13,7 @@ import { openBattlefield } from "./helpers";
 
 test("invokes a General Order and keeps the soldier's turn", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   await page.keyboard.press("Enter"); // select the acting soldier
@@ -38,7 +38,7 @@ test("invokes a General Order and keeps the soldier's turn", async ({ page }) =>
 
 test("greys the privilege out once its one waiver is spent", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   await page.keyboard.press("Enter");

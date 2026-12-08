@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openBattlefield, openScenario } from "./helpers";
 
 /**
  * Quick Battle — the preset two-team scene.
@@ -14,7 +14,7 @@ import { openBattlefield } from "./helpers";
 test("opens the preset Quick Battle and fights it to a result", async ({ page }) => {
   await openBattlefield(page);
 
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
   await expect(page.getByTestId("skirmish-name")).toHaveText("The Farmhouse");
   await expect(page.getByTestId("skirmish-objective")).toContainText("Defeat every hostile");
@@ -38,7 +38,7 @@ test("opens the preset Quick Battle and fights it to a result", async ({ page })
 
 test("reads the raised farmhouse terrace from the low approach", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   // The cursor begins on the opening soldier's low approach tile (0, 3).
@@ -57,7 +57,7 @@ test("reads the raised farmhouse terrace from the low approach", async ({ page }
 
 test("lets the player move and strike an enemy", async ({ page }) => {
   await openBattlefield(page);
-  await page.getByTestId("nav-quick-battle").click();
+  await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
   // Select, plan and commit a march. T142 — the march commits on its own and

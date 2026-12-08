@@ -1,3 +1,4 @@
+import { openScenario } from "./helpers";
 import { expect, test } from "@playwright/test";
 
 /**
@@ -15,7 +16,7 @@ test("matches two free companies and runs an agreed 1v1 skirmish", async ({ page
   await page.goto("/");
 
   // Open the lobby from the camp navigation.
-  await page.getByTestId("nav-lobby").click();
+  await openScenario(page, "lobby");
   await expect(page.getByTestId("lobby-screen")).toBeVisible();
   await expect(page.getByTestId("lobby-home-name")).toHaveText("The Greycoats");
   await expect(page.getByTestId("lobby-idle")).toBeVisible();

@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T082 — event-driven animations.
@@ -14,13 +14,13 @@ import { openBattlefield } from "./helpers";
  */
 
 test("opening events produce no battle animations", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
   await expect(page.getByRole("heading", { name: "Battle log" })).toBeVisible();
   await expect(page.getByTestId("animation-log").locator("li")).toHaveCount(0);
 });
 
 test("keeps the battle log behind a toggle", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // T137 — the log is collapsed by default; its heading is the toggle.
   const log = page.getByTestId("battle-log");
@@ -33,7 +33,7 @@ test("keeps the battle log behind a toggle", async ({ page }) => {
 });
 
 test("a committed march animates from the engine's moved event", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // Select the acting soldier, then plan and confirm a one-tile march.
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");

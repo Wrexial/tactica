@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T085 — targeting UX.
@@ -12,7 +12,7 @@ import { openBattlefield } from "./helpers";
  */
 
 test("shows an action's reach, area footprint and the hostile danger zone", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // Select the acting soldier: the danger zone and orders menu appear.
   await page.keyboard.press("Enter");
@@ -33,7 +33,7 @@ test("shows an action's reach, area footprint and the hostile danger zone", asyn
 });
 
 test("previews the elevation of the tile under the cursor", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // The cursor starts on Sgt. Aubry's flat tile.
   await expect(page.getByTestId("hud-cursor")).toHaveText("3, 4");
@@ -53,7 +53,7 @@ test("previews the elevation of the tile under the cursor", async ({ page }) => 
 });
 
 test("previews an order's reach on hover before it is chosen", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   // Select the acting soldier: the Orders menu appears, no reach shown yet.
   await page.keyboard.press("Enter");

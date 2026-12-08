@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T083 — Orders Tempo tray.
@@ -12,7 +12,7 @@ import { openBattlefield } from "./helpers";
  */
 
 test("visualises the upcoming turn order", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   await expect(page.getByTestId("tempo-tray")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Orders Tempo" })).toBeVisible();
@@ -32,7 +32,7 @@ test("visualises the upcoming turn order", async ({ page }) => {
 });
 
 test("advances the tray after a turn is closed", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
   await expect(page.getByTestId("tempo-entry-0")).toContainText("Sgt. Aubry");
 
   // Select the acting soldier, plan a one-tile march and commit it (T142: the

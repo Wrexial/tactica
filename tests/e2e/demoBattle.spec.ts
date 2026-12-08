@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield } from "./helpers";
+import { openSandbox } from "./helpers";
 
 /**
  * T146 — the opening Field is a real action, not an endless sandbox.
@@ -10,7 +10,7 @@ import { openBattlefield } from "./helpers";
  * Quick Battle) brings the action to a terminal result that can be restarted.
  */
 test("plays the opening Field action to a result and restarts it", async ({ page }) => {
-  await openBattlefield(page);
+  await openSandbox(page);
 
   await expect(page.getByTestId("demo-battle")).toBeVisible();
   await expect(page.getByTestId("demo-name")).toHaveText("The River Ford");
