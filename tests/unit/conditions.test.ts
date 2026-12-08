@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { effectiveSpeed } from "../../src/engine/battle";
+
 import {
   CONDITION_KEYS,
   CONDITION_LIST,
@@ -472,5 +474,39 @@ describe("condition queries", () => {
     expect(again.cured).toBe(false);
     expect(again.unit).toBe(cured.unit);
     expect(again.events).toEqual([]);
+  });
+
+  /* ------------------------------------------------------------------------
+   * T176 — the tempo stats actually reach the clock
+   *
+   * `statMods.spd` was authored on Double-Quick and Bogged but never read by
+   * anything that paces a turn. `effectiveSpeed` is that reader; this pins the
+   * arithmetic so a rebalance of the authored ±20 fails here, not in play.
+   * ---------------------------------------------------------------------- */
+
+  it("reads Double-Quick and Bogged as a percentage of base Speed", () => {
+    const base = makeUnit();
+    const quick = applyCondition(base, "haste").unit;
+    const bogged = applyCondition(base, "slow").unit;
+
+    expect(effectiveSpeed(base)).toBe(base.stats.spd);
+    expect(effectiveSpeed(quick)).toBe(
+      Math.floor((base.stats.spd * (100 + CONDITIONS.haste.statMods.spd)) / 100),
+    );
+    expect(effectiveSpeed(bogged)).toBe(
+      Math.floor((base.stats.spd * (100 + CONDITIONS.slow.statMods.spd)) / 100),
+    );
+    expect(effectiveSpeed(quick)).toBeGreaterThan(effectiveSpeed(base));
+    expect(effectiveSpeed(bogged)).toBeLessThan(effectiveSpeed(base));
+  });
+
+  it("reports zero effective Speed for a soldier out of action", () => {
+    const downed = { ...makeUnit(), hp: 0 };
+    expect(effectiveSpeed(downed)).toBe(0);
+  });
+
+  it("never lets a stacked debuff drive Speed below zero", () => {
+    const crushed = applyConditions(makeUnit(), ["slow", "slow"]).unit;
+    expect(effectiveSpeed(crushed)).toBeGreaterThanOrEqual(0);
   });
 });

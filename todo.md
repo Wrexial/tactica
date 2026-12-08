@@ -2072,7 +2072,7 @@ friendly-fire tripwire this needs) and the commended path (an Article the
 resolver so the Jagd rule is honoured by construction rather than by a branch.
 
 ### T176 — Honour the speed and control conditions in the turn loop
-- status: todo
+- status: done
 - deps: [T172, T039]
 - files: src/engine/battle.ts, tests/unit/battle.test.ts, tests/unit/turn.test.ts, tests/unit/conditions.test.ts
 - verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/turn.test.ts tests/unit/conditions.test.ts

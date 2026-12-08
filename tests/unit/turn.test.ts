@@ -375,3 +375,35 @@ describe("Orders Tempo — determinism", () => {
     expect(JSON.stringify(state)).toBe(before);
   });
 });
+
+/* --------------------------------------------------------------------------
+ * T176 — a condition-adjusted Speed reorders the clock
+ *
+ * `effectiveSpeed` (in `battle.ts`) is what the scheduler is handed, so a
+ * hastened soldier must take more turns than it did before. This pins the
+ * outcome rather than the arithmetic: the same two speeds, one condition.
+ * ------------------------------------------------------------------------ */
+
+describe("condition-driven Speed in the scheduler (T176)", () => {
+  it("gives a hastened soldier more turns over the same horizon", () => {
+    const even = speedLookup({ [A]: 20, [B]: 20 });
+    const hastened = speedLookup({ [A]: 24, [B]: 20 });
+    const state = makeState([A, B], { seed: "waterloo" });
+
+    const countOf = (speedOf: typeof even): number =>
+      previewTurns(state, speedOf, 24).filter((id) => id === A).length;
+
+    expect(countOf(hastened)).toBeGreaterThan(countOf(even));
+  });
+
+  it("gives a bogged soldier fewer turns over the same horizon", () => {
+    const even = speedLookup({ [A]: 20, [B]: 20 });
+    const bogged = speedLookup({ [A]: 16, [B]: 20 });
+    const state = makeState([A, B], { seed: "waterloo" });
+
+    const countOf = (speedOf: typeof even): number =>
+      previewTurns(state, speedOf, 24).filter((id) => id === A).length;
+
+    expect(countOf(bogged)).toBeLessThan(countOf(even));
+  });
+});

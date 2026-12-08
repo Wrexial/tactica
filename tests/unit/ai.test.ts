@@ -1629,9 +1629,12 @@ describe("naive Ai", () => {
   });
 
   it("infers the provoker from a condition's source", () => {
+    // The condition must not bar the turn: **Stunned** pins the soldier in place
+    // (`blocksMove`/`blocksAct`), and T176 makes the engine honour that, so the
+    // provocation is carried by **Bleeding** instead.
     const battle = makeBattle([
       makeUnit(ACTOR_ID, coord(0, 0), "company", ACTOR_STATS, {
-        conditions: [{ conditionId: asConditionId("pinned"), duration: 2, sourceId: WEAK_ID }],
+        conditions: [{ conditionId: asConditionId("poison"), duration: 8, sourceId: WEAK_ID }],
       }),
       makeUnit(WEAK_ID, coord(2, 0), "enemy", ENEMY_STATS),
       makeUnit(TOUGH_ID, coord(2, 2), "enemy", ENEMY_STATS),

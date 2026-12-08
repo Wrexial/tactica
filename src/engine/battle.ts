@@ -95,7 +95,8 @@ import { createBattleOrders, type BattleOrders } from "./actions/orders";
 import { createArticlesField, type Battlefield } from "./rules/noMansLand";
 import type { Commissions } from "./rules/articles";
 import type { Seed } from "./rng";
-import { tickConditions } from "./rules/conditions";
+import { conditionStatMods, tickConditions } from "./rules/conditions";
+import { isAbilityBlocked, isActBlocked, isMoveBlocked } from "./rules/conditions";
 import { settleElan } from "./rules/elan";
 import type { TerrainMap } from "./terrain";
 import {
@@ -147,6 +148,9 @@ export const BATTLE_REJECTION_REASONS = [
   "illegal-move",
   "already-moved",
   "already-acted",
+  "condition-blocks-move",
+  "condition-blocks-act",
+  "condition-blocks-ability",
 ] as const;
 export type BattleRejectionReason = (typeof BATTLE_REJECTION_REASONS)[number];
 
@@ -532,14 +536,39 @@ export function findUnit(state: BattleState, unitId: UnitId): Unit | undefined {
 }
 
 /**
- * Effective Orders Tempo Speed for every deployed soldier: base Speed, or `0`
- * for anyone out of action (a downed soldier does not charge). Haste/Slow and
- * other modifiers will layer on here as their abilities land (T039/T040).
+ * A soldier's **effective** Speed: the stat block plus every active condition's
+ * authored `statMods.spd` percentage (T176), clamped at zero.
+ *
+ * This is the one definition of "how fast is this soldier right now", so the
+ * Orders Tempo clock (`battleSpeedOf`), the tray's projection (`src/ui/tempo
+ * Order.ts`) and the evasion term (`evasionOf`, T037) all read the same number.
+ * **Double-Quick** is `+20` and **Bogged** is `-20` (`src/data/conditions.ts`),
+ * so a hastened soldier takes `spd × 1.2` and a slowed one `spd × 0.8`.
+ *
+ * The condition is read, not the scheduler: a Haste that lands mid-battle
+ * changes the very next tick's charge, which is what makes it worth spending a
+ * turn on. Pure and integer-only, so a replay never drifts on floating point.
+ */
+export function effectiveSpeed(unit: Unit): number {
+  if (isOutOfAction(unit)) return 0;
+  const pct = conditionStatMods(unit).spd;
+  // `spd + pct% of spd`, truncated once at the boundary (an honest integer).
+  return Math.max(0, Math.floor((unit.stats.spd * (100 + pct)) / 100));
+}
+
+/**
+ * Effective Orders Tempo Speed for every deployed soldier (T176): the condition
+ * -adjusted {@link effectiveSpeed}, or `0` for anyone out of action (a downed
+ * soldier does not charge).
+ *
+ * Speed is captured once per call rather than re-read per tick, so the whole
+ * advance consumes one consistent picture of the field — a condition that
+ * lands *during* an advance takes effect from the next one.
  */
 export function battleSpeedOf(state: BattleState): TempoSpeedOf {
   const speeds = new Map<string, number>();
   for (const unit of state.units) {
-    speeds.set(unit.id, isOutOfAction(unit) ? 0 : unit.stats.spd);
+    speeds.set(unit.id, effectiveSpeed(unit));
   }
   return (unitId: UnitId): number => {
     const speed = speeds.get(unitId);
@@ -687,7 +716,21 @@ export function validateCommand(state: BattleState, command: unknown): BattleRej
     };
   }
 
+  // T176 — conditions the engine already authors now actually bite. **Pinned**
+  // blocks the march, **Stunned** blocks every order, **Lamed** blocks action
+  // abilities. Read from `unit.conditions` on every order rather than cached,
+  // so a condition that lands mid-turn takes effect on the very next command.
+  if (isActBlocked(unit)) {
+    return {
+      reason: "condition-blocks-act",
+      message: `${unit.name} is in no state to take an order`,
+    };
+  }
+
   if (command.kind === "move") {
+    if (isMoveBlocked(unit)) {
+      return { reason: "condition-blocks-move", message: `${unit.name} cannot move` };
+    }
     if (state.hasMovedThisTurn) {
       return {
         reason: "already-moved",
@@ -701,6 +744,12 @@ export function validateCommand(state: BattleState, command: unknown): BattleRej
   }
 
   if (command.kind === "act") {
+    if (isAbilityBlocked(unit)) {
+      return {
+        reason: "condition-blocks-ability",
+        message: `${unit.name} cannot use abilities`,
+      };
+    }
     // The turn budget is the single source of truth (T141): an act slot that is
     // already spent refuses every further action, folded or standalone. This is
     // what lets free/extra actions and Volleys land later without reopening the

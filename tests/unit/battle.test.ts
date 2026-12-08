@@ -5,6 +5,8 @@ import { isBattleEvent, type BattleEvent } from "../../src/engine/events";
 import {
   BattleSetupError,
   TURN_UPKEEP_PHASES,
+  battleSpeedOf,
+  effectiveSpeed,
   advanceToDecision,
   applyCommand,
   beginBattle,
@@ -20,6 +22,7 @@ import { buildActionCatalogue, type ActionSpec } from "../../src/engine/actions/
 import type { Command } from "../../src/engine/commands";
 import {
   asAbilityId,
+  asConditionId,
   asGuardSortieId,
   asPostId,
   asRegionId,
@@ -52,6 +55,7 @@ import {
 } from "../../src/engine/unit";
 import type { Objective } from "../../src/engine/objectives";
 import { applyCondition, hasActiveCondition } from "../../src/engine/rules/conditions";
+import type { ActiveCondition } from "../../src/engine/unit";
 import type { StatBlock } from "../../src/data/schema";
 
 /* --------------------------------------------------------------------------
@@ -1796,5 +1800,118 @@ describe("battle rules — the legal regime the state carries (T172)", () => {
     });
     const restored = deserializeBattleState(serializeBattleState(state));
     expect(restored).toEqual(state);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T176 — conditions reach the turn loop
+ *
+ * Condition data already declared `statMods.spd` for Double-Quick and Bogged,
+ * `blocksMove` for Pinned, `blocksAct` for Stunned and `blocksAbilities` for
+ * Lamed, and `tempoSpeed` already implemented Haste/Slow — but nothing in the
+ * battle layer read any of it, so no condition could slow a soldier's clock or
+ * pin it in place. This block pins the wiring, not the data.
+ * ------------------------------------------------------------------------ */
+
+describe("conditions in the turn loop (T176)", () => {
+  /** A field where the FAST soldier stands next to a foe it can reach. */
+  function fieldWith(conditions: readonly ActiveCondition[]): BattleState {
+    const actor = makeUnit(FAST, coord(1, 1), {
+      stats: { ...BASE_STATS, spd: 20 },
+      conditions,
+    });
+    const foe = makeUnit(SLOW, coord(4, 1), { side: "enemy" });
+    return createBattle(1, makeActionSetup([INSTANT_ACTION], [actor, foe]));
+  }
+
+  it("speeds a Double-Quick soldier's Orders Tempo clock up", () => {
+    const plain = fieldWith([]);
+    const quick = fieldWith([{ conditionId: asConditionId("haste"), duration: 8 }]);
+    expect(effectiveSpeed(findUnit(plain, FAST)!)).toBe(20);
+    expect(effectiveSpeed(findUnit(quick, FAST)!)).toBe(24);
+    // The scheduler reads the same number, so a hastened soldier charges faster.
+    expect(battleSpeedOf(quick)(FAST)).toBe(24);
+  });
+
+  it("slows a Bogged soldier's Orders Tempo clock down", () => {
+    const slow = fieldWith([{ conditionId: asConditionId("slow"), duration: 8 }]);
+    expect(effectiveSpeed(findUnit(slow, FAST)!)).toBe(16);
+    expect(battleSpeedOf(slow)(FAST)).toBe(16);
+  });
+
+  it("cancels Double-Quick and Bogged against each other", () => {
+    const both = fieldWith([
+      { conditionId: asConditionId("haste"), duration: 8 },
+      { conditionId: asConditionId("slow"), duration: 8 },
+    ]);
+    expect(effectiveSpeed(findUnit(both, FAST)!)).toBe(20);
+  });
+
+  it("still reports zero Speed for a soldier out of action", () => {
+    const downed = fieldWith([]);
+    const unit = findUnit(downed, FAST)!;
+    expect(effectiveSpeed({ ...unit, hp: 0 })).toBe(0);
+  });
+
+  it("refuses a march from a Pinned soldier but still allows an action", () => {
+    const pinned = fieldWith([{ conditionId: asConditionId("immobilize"), duration: 8 }]);
+    const move = validateCommand(pinned, {
+      kind: "move",
+      unitId: FAST,
+      path: [coord(2, 1)],
+    });
+    expect(move?.reason).toBe("condition-blocks-move");
+    // Pinned pins the feet, not the hands.
+    expect(
+      validateCommand(pinned, {
+        kind: "act",
+        unitId: FAST,
+        abilityId: INSTANT_ACTION.id,
+        target: { kind: "unit", unitId: SLOW },
+      }),
+    ).toBeNull();
+  });
+
+  it("refuses a Lamed soldier's action but still allows a march", () => {
+    const lamed = fieldWith([{ conditionId: asConditionId("disable"), duration: 8 }]);
+    expect(
+      validateCommand(lamed, {
+        kind: "act",
+        unitId: FAST,
+        abilityId: INSTANT_ACTION.id,
+        target: { kind: "unit", unitId: SLOW },
+      })?.reason,
+    ).toBe("condition-blocks-ability");
+    expect(
+      validateCommand(lamed, { kind: "move", unitId: FAST, path: [coord(1, 1), coord(2, 1)] }),
+    ).toBeNull();
+  });
+
+  it("refuses every order from a Stunned soldier", () => {
+    const stunned = fieldWith([{ conditionId: asConditionId("stop"), duration: 8 }]);
+    expect(
+      validateCommand(stunned, { kind: "move", unitId: FAST, path: [coord(2, 1)] })?.reason,
+    ).toBe("condition-blocks-act");
+    expect(
+      validateCommand(stunned, {
+        kind: "act",
+        unitId: FAST,
+        abilityId: INSTANT_ACTION.id,
+        target: { kind: "unit", unitId: SLOW },
+      })?.reason,
+    ).toBe("condition-blocks-act");
+    expect(validateCommand(stunned, { kind: "wait", unitId: FAST })?.reason).toBe(
+      "condition-blocks-act",
+    );
+  });
+
+  it("lets a condition that lands mid-battle change the next tick's charge", () => {
+    // Adding the condition to the state is exactly what a haste effect does, so
+    // the scheduler must notice it on the very next advance.
+    const before = fieldWith([]);
+    const after = fieldWith([{ conditionId: asConditionId("haste"), duration: 8 }]);
+    const speedBefore = battleSpeedOf(before)(FAST);
+    const speedAfter = battleSpeedOf(after)(FAST);
+    expect(speedAfter).toBeGreaterThan(speedBefore);
   });
 });
