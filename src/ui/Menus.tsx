@@ -105,6 +105,9 @@ import { CampaignMap } from "./CampaignMap";
 import { Saves } from "./Saves";
 import type { ContractDef } from "../data/schema";
 import type { CampaignSave } from "../persist/campaign";
+import type { CampaignMarker } from "../engine/campaignMap";
+import type { Coord } from "../engine/grid";
+import type { RegionId } from "../engine/ids";
 import { Depot } from "./Depot";
 import type { Depot as DepotDef } from "../engine/depot";
 import { Mess } from "./Mess";
@@ -557,6 +560,12 @@ export interface MenusProps {
    * trades the authored demo company.
    */
   readonly onTrade?: (depot: DepotDef, itemId: string, direction: "buy" | "sell") => void;
+  /** Place a Campaign Marker on the campaign map (T198). */
+  readonly onPlaceMarker?: (marker: CampaignMarker, at: Coord) => void;
+  /** March the company to a placed region (T198). */
+  readonly onTravel?: (regionId: RegionId) => void;
+  /** Hunt treasure in a placed slot (T198). */
+  readonly onHunt?: (at: Coord) => void;
   /** Restore a save chosen in the camp (T194). */
   readonly onCampaignSaveChange?: (save: CampaignSave) => void;
   /**
@@ -1083,6 +1092,9 @@ export function Menus({
   campaignSave,
   onCampaignSaveChange,
   onTrade,
+  onPlaceMarker,
+  onTravel,
+  onHunt,
 }: MenusProps) {
   const { t } = useTranslation();
   const [soldiers, setSoldiers] = useState<readonly MenuSoldier[]>(soldiersProp ?? DEMO_SOLDIERS);
@@ -1187,7 +1199,19 @@ export function Menus({
             {...(onAcceptContract === undefined ? {} : { onAccept: onAcceptContract })}
           />
         )}
-        {screen === "campaign-map" && <CampaignMap />}
+        {screen === "campaign-map" && (
+          <CampaignMap
+            {...(campaignSave === undefined
+              ? {}
+              : {
+                  company: campaignSave.company,
+                  map: campaignSave.map,
+                })}
+            {...(onPlaceMarker === undefined ? {} : { onPlace: onPlaceMarker })}
+            {...(onTravel === undefined ? {} : { onTravel })}
+            {...(onHunt === undefined ? {} : { onHunt })}
+          />
+        )}
         {screen === "saves" && (
           <Saves
             {...(campaignSave === undefined ? {} : { campaign: campaignSave })}

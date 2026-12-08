@@ -59,7 +59,16 @@ import { getContract, isContractKey } from "../data/contracts";
 import type { EquipSlot, PowerKey } from "../data/schema";
 
 import { createCalendar } from "../engine/calendar";
-import { createCampaignMap } from "../engine/campaignMap";
+import {
+  createCampaignMap,
+  huntTreasure,
+  isHunted,
+  placeMarker,
+  placementAt,
+  placementBlockers,
+  travelCompany,
+  type CampaignMarker,
+} from "../engine/campaignMap";
 import {
   awardCommission,
   commissionBlockers,
@@ -69,6 +78,7 @@ import {
   type CommissionBlocker,
   type RosterMemberInit,
 } from "../engine/company";
+import { addToInventory } from "../engine/depot";
 import {
   buyKit,
   canBuy,
@@ -77,7 +87,7 @@ import {
   sellKit,
   type Depot as CampaignDepot,
 } from "../engine/depot";
-import { coord } from "../engine/grid";
+import { coord, type Coord } from "../engine/grid";
 import {
   asAbilityId,
   asCompanyId,
@@ -88,8 +98,10 @@ import {
   asUnitId,
   type ContractId,
   type EquipmentId,
+  type RegionId,
   type UnitId,
 } from "../engine/ids";
+import { isEquipmentKey } from "../data/equipment";
 import { createPostAssignment, derivePostStats } from "../engine/progression/posts";
 import type { Seed } from "../engine/rng";
 import { createUnit } from "../engine/unit";
@@ -644,6 +656,60 @@ export function tradeKit(
     ...state,
     save: { ...state.save, company: trade.company, inventory: trade.inventory },
   };
+}
+
+/**
+ * Place a **Campaign Marker** on the campaign map (T198).
+ *
+ * The map is the campaign's, not a prototype: a placement the player makes is
+ * the one the theatre reports and the one a later travel plan reads. Returns the
+ * state unchanged when the slot refuses the marker.
+ */
+export function placeCampaignMarker(
+  state: CampaignState,
+  marker: CampaignMarker,
+  at: Coord,
+): CampaignState {
+  if (placementBlockers(state.save.map, marker, at).length > 0) return state;
+  return { ...state, save: { ...state.save, map: placeMarker(state.save.map, marker, at) } };
+}
+
+/**
+ * March the company to an already-placed region (T198), carrying the theatre and
+ * the campaign clock forward by the plan's days.
+ */
+export function marchToRegion(state: CampaignState, regionId: RegionId): CampaignState {
+  const { company } = travelCompany(state.save.company, state.save.map, regionId);
+  const days = Math.max(0, company.theatre.day - state.save.company.theatre.day);
+  return {
+    ...state,
+    save: {
+      ...state.save,
+      company,
+      calendar: advanceCampaignDay({ ...state.save, company: state.save.company }, days).calendar,
+    },
+  };
+}
+
+/**
+ * Hunt treasure in a placed slot (T198): the map records the hunt and, when the
+ * slot has a find, the war chest or the reserve receives it.
+ */
+export function huntCampaignTreasure(state: CampaignState, at: Coord): CampaignState {
+  const placement = placementAt(state.save.map, at);
+  if (placement === undefined || isHunted(state.save.map, at)) return state;
+
+  const { map, finds } = huntTreasure(state.save.map, at);
+  let inventory = state.save.inventory;
+  for (const find of finds) {
+    for (let copy = 0; copy < find.count; copy++) {
+      if (!isEquipmentKey(find.itemId)) continue;
+      inventory = addToInventory(inventory, asEquipmentId(find.itemId));
+    }
+  }
+  // The engine's hunt pays **kit**; the Crowns value of a find is the depot's
+  // to decide when it is sold, so nothing else moves here.
+  return { ...state, save: { ...state.save, inventory, map } };
 }
 
 /**

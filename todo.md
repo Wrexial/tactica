@@ -2421,7 +2421,7 @@ back through the engine's `buyKit`/`sellKit` (T075), which already own the
 power-adjusted price and the reserve.
 
 ### T198 — The Campaign Map is the campaign's map
-- status: todo
+- status: done
 - deps: [T197]
 - files: src/ui/CampaignMap.tsx, src/ui/Menus.tsx, src/ui/App.tsx, src/app/campaignController.ts, tests/unit/campaignController.test.ts, tests/e2e/menus.spec.ts
 - verify: npm run test -- --run tests/unit/campaignController.test.ts && npm run test:e2e -- tests/e2e/menus.spec.ts

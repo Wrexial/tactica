@@ -21,6 +21,9 @@ import {
   campaignBattleController,
   commissionSoldier,
   createCampaignState,
+  huntCampaignTreasure,
+  marchToRegion,
+  placeCampaignMarker,
   tradeKit,
   updateRosterMember,
   createDemoCampaign,
@@ -1612,6 +1615,11 @@ export function App() {
             onTrade={(depot, itemId, direction) =>
               setCampaign((current) => tradeKit(current, depot, itemId, direction))
             }
+            onPlaceMarker={(marker, at) =>
+              setCampaign((current) => placeCampaignMarker(current, marker, at))
+            }
+            onTravel={(regionId) => setCampaign((current) => marchToRegion(current, regionId))}
+            onHunt={(at) => setCampaign((current) => huntCampaignTreasure(current, at))}
             onAcceptContract={acceptContract}
             onScenario={openScenario}
             campaignSave={campaign.save}

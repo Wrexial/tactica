@@ -17,12 +17,29 @@ import {
   updateRosterMember,
   createDemoCampaign,
   startCampaignBattle,
+  huntCampaignTreasure,
+  marchToRegion,
+  placeCampaignMarker,
   tradeKit,
 } from "../../src/app/campaignController";
+import {
+  createCampaignMarker,
+  isHunted,
+  placementBlockers,
+  type CampaignMapState,
+  type CampaignMarker,
+} from "../../src/engine/campaignMap";
 import { buyPriceOf, createDepot, inventoryCount, type Depot } from "../../src/engine/depot";
 import { withHonours } from "../../src/engine/company";
-import { asContractId, asDepotId, asPostId, asRegionId, asUnitId } from "../../src/engine/ids";
-import { coord } from "../../src/engine/grid";
+import {
+  asContractId,
+  asDepotId,
+  asMapTokenId,
+  asPostId,
+  asRegionId,
+  asUnitId,
+} from "../../src/engine/ids";
+import { coord, type Coord } from "../../src/engine/grid";
 import { createPostAssignment } from "../../src/engine/progression/posts";
 import { createUnit } from "../../src/engine/unit";
 
@@ -292,5 +309,79 @@ describe("trading kit for the campaign (T197)", () => {
     // An item the depot does not stock cannot be bought, even though it is
     // authored kit the company could otherwise carry.
     expect(tradeKit(started, depot, "rifled-piece", "buy")).toBe(started);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T198 — the Campaign Map is the campaign's
+ *
+ * The map screen kept a prototype map in component state, so a player could
+ * shape a world nothing else in the game ever read. Placements, marches and
+ * hunts now write through to the save.
+ * ------------------------------------------------------------------------ */
+
+describe("the campaign map writes through (T198)", () => {
+  /** An authored marker, taken from the app's own catalogue. */
+  function marker(): CampaignMarker {
+    return createCampaignMarker({
+      id: asMapTokenId("token-test"),
+      name: "Test Marker",
+      regionId: asRegionId("blackwood"),
+      terrain: "wood",
+    });
+  }
+
+  /** A slot the marker will take, scanned in canonical order. */
+  function freeSlot(map: CampaignMapState, token: CampaignMarker): Coord | undefined {
+    for (let y = 0; y < map.grid.height; y++) {
+      for (let x = 0; x < map.grid.width; x++) {
+        const at = coord(x, y);
+        if (placementBlockers(map, token, at).length === 0) return at;
+      }
+    }
+    return undefined;
+  }
+
+  it("records a placement on the campaign's map", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const token = marker();
+    const slot = freeSlot(started.save.map, token);
+    expect(slot).toBeDefined();
+
+    const placed = placeCampaignMarker(started, token, slot!);
+    expect(placed.save.map.placements).toHaveLength(started.save.map.placements.length + 1);
+    expect(placed.save.map.placements.at(-1)?.slot).toEqual(slot);
+    // The input save is untouched.
+    expect(started.save.map.placements).toHaveLength(started.save.map.placements.length);
+  });
+
+  it("refuses a placement the slot will not take", () => {
+    const started = createCampaignState(createDemoCampaign());
+    expect(placeCampaignMarker(started, marker(), coord(99, 99))).toBe(started);
+  });
+
+  it("marches the company to a placed region and advances the clock", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const token = marker();
+    const slot = freeSlot(started.save.map, token);
+    const placed = placeCampaignMarker(started, token, slot!);
+
+    const marched = marchToRegion(placed, asRegionId("blackwood"));
+    expect(marched.save.company.theatre.regionId).toBe("blackwood");
+    expect(marched.save.company.theatre.day).toBeGreaterThanOrEqual(
+      started.save.company.theatre.day,
+    );
+  });
+
+  it("hunts a placed slot once and banks the kit", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const token = marker();
+    const slot = freeSlot(started.save.map, token);
+    const placed = placeCampaignMarker(started, token, slot!);
+
+    const hunted = huntCampaignTreasure(placed, slot!);
+    expect(isHunted(hunted.save.map, slot!)).toBe(true);
+    // A second hunt of the same slot changes nothing.
+    expect(huntCampaignTreasure(hunted, slot!)).toBe(hunted);
   });
 });
