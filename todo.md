@@ -2123,7 +2123,7 @@ own catalogues (never a hard-coded list), add the dispatch, and keep the two-ste
 march/act budget intact: a Volley spends the act slot like any action.
 
 ### T179 — Settle a No-Man's Land aftermath on the campaign roster
-- status: todo
+- status: done
 - deps: [T173, T177]
 - files: src/app/campaignController.ts, src/app/campaign.ts, tests/unit/campaignController.test.ts, tests/unit/campaign.test.ts
 - verify: npm run test -- --run tests/unit/campaignController.test.ts tests/unit/campaign.test.ts

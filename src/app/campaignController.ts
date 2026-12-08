@@ -72,6 +72,7 @@ import {
   asUnitId,
   type ContractId,
   type EquipmentId,
+  type UnitId,
 } from "../engine/ids";
 import { createPostAssignment, derivePostStats } from "../engine/progression/posts";
 import type { Seed } from "../engine/rng";
@@ -96,6 +97,7 @@ import {
   battleReportFromState,
 } from "./campaign";
 import { findUnit, type BattleState } from "../engine/battle";
+import { commanderKoEndsCampaign, resolveAftermath } from "../engine/rules/noMansLand";
 import type { BattleEvent, BattleOutcome } from "../engine/events";
 
 /* --------------------------------------------------------------------------
@@ -264,6 +266,17 @@ export interface CampaignResult {
   readonly crownsAfter: number;
   readonly honoursBefore: number;
   readonly honoursAfter: number;
+  /**
+   * Soldiers struck from the roster for good (T179): everyone still out of
+   * action when a **No-Man's Land** action ended. Ordinary ground loses nobody —
+   * the Judges protect the fallen (T065).
+   */
+  readonly lostIds: readonly UnitId[];
+  /**
+   * `true` when the company commander fell on lawless ground (T179). There is no
+   * revive window and no further order: the campaign run is over (mapping §9).
+   */
+  readonly campaignOver: boolean;
 }
 
 /**
@@ -481,7 +494,20 @@ function settleCampaignBattle(state: CampaignState, battle: BattleState): Campai
     return { state, battle: null, events: [] };
   }
 
-  const report = battleReportFromState(battle, contractId);
+  // T179 — the region's law settles who gets up again. `battle.rules.field`
+  // carries the regime (T172/T173), so the settlement asks the battle instead of
+  // a caller guessing: a No-Man's Land makes every fallen soldier a permanent
+  // loss, ordinary ground recovers them.
+  const field = battle.rules.field;
+  const companyUnits = battle.units.filter((unit) => unit.side === "company");
+  const { lostIds } = resolveAftermath(field, companyUnits);
+  const commanderId = battle.rules.commanderId;
+  const commanderLost =
+    commanderId !== undefined &&
+    lostIds.some((id) => id === commanderId) &&
+    commanderKoEndsCampaign(field);
+
+  const report = battleReportFromState(battle, contractId, { lostIds });
   const dayBefore = state.save.calendar.day;
   const crownsBefore = state.save.company.crowns;
   const honoursBefore = state.save.company.honours;
@@ -499,6 +525,8 @@ function settleCampaignBattle(state: CampaignState, battle: BattleState): Campai
     crownsAfter: settledSave.company.crowns,
     honoursBefore,
     honoursAfter: settledSave.company.honours,
+    lostIds,
+    campaignOver: commanderLost,
   };
 
   return {

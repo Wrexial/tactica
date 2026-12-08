@@ -10,6 +10,7 @@
 import { describe, expect, it } from "vitest";
 
 import {
+  advanceCampaignBattle,
   createCampaignState,
   createDemoCampaign,
   startCampaignBattle,
@@ -33,5 +34,91 @@ describe("startCampaignBattle (T164)", () => {
 
     expect(started.contractId).toBe("break-the-bridge");
     expect(started.battle).not.toBeNull();
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T179 — a No-Man's Land keeps its dead
+ *
+ * `resolveAftermath` and `commanderKoEndsCampaign` were written and tested, and
+ * `battleReportFromState` accepted `lostIds` — but settlement never passed any,
+ * so no knockout was ever permanent and no commander's fall ever ended a run.
+ * The regime now rides on the battle (T172/T173), so settlement can ask it.
+ * ------------------------------------------------------------------------ */
+
+describe("settling a lawless action (T179)", () => {
+  /** Force a finished battle on the live campaign state, with `downed` KO'd. */
+  function finishWith(state: ReturnType<typeof startCampaignBattle>, downed: readonly string[]) {
+    const battle = state.battle;
+    if (battle === null) throw new Error("the action has no battle");
+    const units = battle.units.map((unit) =>
+      downed.some((id) => id === unit.id) ? { ...unit, hp: 0, mp: 0 } : unit,
+    );
+    const finished = {
+      ...battle,
+      units,
+      phase: "finished" as const,
+      outcome: "companyVictory" as const,
+    };
+    return { ...state, battle: finished };
+  }
+
+  it("strikes the fallen from the roster on lawless ground", () => {
+    const opened = startCampaignBattle(
+      createCampaignState(createDemoCampaign()),
+      asContractId("carry-the-pass"),
+    );
+    expect(opened.battle?.rules.field.lawless).toBe(true);
+
+    const companyId = opened.battle!.units.find((unit) => unit.side === "company")!.id;
+    const settled = advanceCampaignBattle(finishWith(opened, [companyId]));
+
+    expect(settled.state.result?.lostIds).toEqual([companyId]);
+    expect(settled.state.save.company.roster.some((member) => member.unit.id === companyId)).toBe(
+      false,
+    );
+  });
+
+  it("recovers every casualty on ordinary ground", () => {
+    const opened = startCampaignBattle(
+      createCampaignState(createDemoCampaign()),
+      asContractId("break-the-bridge"),
+    );
+    expect(opened.battle?.rules.field.lawless).toBe(false);
+
+    const companyId = opened.battle!.units.find((unit) => unit.side === "company")!.id;
+    const settled = advanceCampaignBattle(finishWith(opened, [companyId]));
+
+    expect(settled.state.result?.lostIds).toEqual([]);
+    expect(settled.state.result?.campaignOver).toBe(false);
+    expect(settled.state.save.company.roster.some((member) => member.unit.id === companyId)).toBe(
+      true,
+    );
+  });
+
+  it("ends the campaign when the commander falls on lawless ground", () => {
+    const opened = startCampaignBattle(
+      createCampaignState(createDemoCampaign()),
+      asContractId("carry-the-pass"),
+    );
+    const commander = opened.battle?.rules.commanderId;
+    expect(commander).toBeDefined();
+
+    const settled = advanceCampaignBattle(finishWith(opened, [commander as string]));
+    expect(settled.state.result?.campaignOver).toBe(true);
+    expect(settled.state.result?.lostIds).toContain(commander);
+  });
+
+  it("does not end the campaign when the commander falls on ordinary ground", () => {
+    const opened = startCampaignBattle(
+      createCampaignState(createDemoCampaign()),
+      asContractId("break-the-bridge"),
+    );
+    const commander = opened.battle?.rules.commanderId;
+    expect(commander).toBeDefined();
+
+    const settled = advanceCampaignBattle(finishWith(opened, [commander as string]));
+    expect(settled.state.result?.campaignOver).toBe(false);
+    expect(settled.state.result?.lostIds).toEqual([]);
   });
 });

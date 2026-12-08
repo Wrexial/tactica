@@ -365,3 +365,31 @@ describe("campaign loop", () => {
     expect(first.calendar.day).toBe(2);
   });
 });
+
+/* --------------------------------------------------------------------------
+ * T179 — a No-Man's Land keeps its dead
+ *
+ * `applyBattleOutcome` already struck `report.lostIds` from the roster; what was
+ * missing was anyone computing them (`campaignController` does now). This pins
+ * the reducer's half: a report naming the fallen removes them for good, pays
+ * them nothing, and leaves the caller's save untouched.
+ * ------------------------------------------------------------------------ */
+
+describe("applying a lawless aftermath (T179)", () => {
+  it("strikes a permanently lost soldier from the roster", () => {
+    const save = campaign();
+    const lost = save.company.roster[0]!.unit.id;
+    const before = save.company.roster.length;
+
+    const after = applyBattleOutcome(save, {
+      contractId: BREAK_THE_BRIDGE,
+      outcome: "companyDefeat",
+      lostIds: [lost],
+    });
+
+    expect(after.company.roster).toHaveLength(before - 1);
+    expect(after.company.roster.some((member) => member.unit.id === lost)).toBe(false);
+    // The input save is untouched.
+    expect(save.company.roster).toHaveLength(before);
+  });
+});

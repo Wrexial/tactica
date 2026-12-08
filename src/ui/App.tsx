@@ -1358,6 +1358,18 @@ export function App() {
                 </dd>
               </div>
             </dl>
+            {/* T179 — the lawless ground's bill: whoever fell there never gets
+                up, and a commander's fall ends the run outright. */}
+            {campaign.result.lostIds.length > 0 && (
+              <p className="rejection" data-testid="campaign-result-lost">
+                {t("contract.result.lost", { count: campaign.result.lostIds.length })}
+              </p>
+            )}
+            {campaign.result.campaignOver && (
+              <p className="rejection" data-testid="campaign-result-campaign-over">
+                {t("contract.result.campaignOver")}
+              </p>
+            )}
             <button
               type="button"
               className="button"

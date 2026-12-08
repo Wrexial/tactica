@@ -202,6 +202,10 @@ const en = {
   "hud.endTurn": "End Turn",
   "hud.endTurnHint": "Pass",
   "hud.elanCost": "Élan {amount}",
+  "contract.result.lost": "{count} lost for good",
+  "contract.result.lostOne": "{name} is lost for good",
+  "contract.result.campaignOver":
+    "The commander fell on lawless ground. There is no Provost here and no Provost means no reprieve: the campaign is over.",
   "hud.volleysHeading": "Volleys",
   "hud.volleyCost": "Honour {amount}",
   "hud.volleyHonour": "Honour committed",
