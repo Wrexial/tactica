@@ -524,6 +524,30 @@ fought under a law the company itself imposed. Two authoring choices:
   card costs a whole turn, so a small hand is a real decision; the wider FFTA
   Anti-Law ranks are left as future variants.
 
+## D33 — A General Order is free, and one use per battle (T190)
+
+FFTA's Advanced Law is a card the Judgemaster plays; the retheme makes it the
+**company's** privilege, so it costs the company nothing but the privilege
+itself. Two authored numbers, both in `src/data/generalOrders.ts`:
+
+- **One waiver per battle** (`DEFAULT_GENERAL_ORDER_USES`). A free order that
+  could strike every Article would make the posting meaningless; one waiver is
+  enough to answer a posting that has closed off the company's best plan, which
+  is exactly the tactical situation the mechanic exists for.
+- **Two privileges** (`Royal Warrant`, `Colonel's Discretion`), both one use.
+  They are the same mechanic with different fiction: a second *name* rather than
+  a second use, so the band reads as a company's staff work. Content can author
+  a privilege with more uses without touching the engine.
+
+It is the engine's first genuinely **free** order: `commandEndsTurn` is false for
+it, so the soldier keeps both slots, and `applyCommand` records no spent march —
+the `hasMovedThisTurn`/`hasActedThisTurn` pair from T127 is what makes that
+expressible without a special case in the turn pipeline.
+
+Measured effect on the T152 Quick Battle sweep: none. The field AI does not
+invoke privileges (they are the player's call), so the 8-seed table is unchanged
+at 5–3 and 4–4.
+
 ## What Phase 30 leaves open
 
 Nothing that the guide used to apologise for: the Articles, the Provost, Honour,

@@ -2322,7 +2322,7 @@ the Field still could not issue it. Enumerate from the battle's own board so the
 uses counter shown to the player is the one the engine spends.
 
 ### T192 — Document the privilege
-- status: todo
+- status: done
 - deps: [T190, T191]
 - files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts

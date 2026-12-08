@@ -31,7 +31,7 @@ const SECTIONS: readonly GuideSection[] = [
   { id: "honour", title: "guide.honour.title", body: "guide.honour.body" },
   { id: "commission", title: "guide.commission.title", body: "guide.commission.body" },
   { id: "law", title: "guide.law.title", body: "guide.law.body" },
-  { id: "pending", title: "guide.pending.title", body: "guide.pending.body" },
+  { id: "generalOrders", title: "guide.generalOrders.title", body: "guide.generalOrders.body" },
 ];
 
 /** Props for {@link Guide}. */

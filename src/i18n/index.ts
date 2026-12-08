@@ -416,9 +416,9 @@ const en = {
   "guide.law.title": "The Articles of War",
   "guide.law.body":
     "A Provost Marshal stands on every battlefield except a No-Man's Land, and enforces the day's posting. Fire a forbidden element, weapon or action and you will see the Article broken and a Reprimand issued; a second offence, or a grave Article on its first, is a Court-Martial and that soldier leaves the field — if it is the company commander, the action is lost. On lawless ground there is no Provost and no reprieve: no Honour is earned, and anyone still down when the smoke clears is gone for good.",
-  "guide.pending.title": "Not yet in live battles",
-  "guide.pending.body":
-    "General Orders — the company privilege that waives one Article without spending a turn — have rules and tests but no live order yet; the order cards in the Orders band change the posting today. Two entries are decisions rather than gaps: casualties never block a tile, and one action's reward is the contract's number. Everything else is in play — the Articles, the Provost, Honour, Volleys, Guard Sorties, Commissions, conditions, the lawless aftermath — and the AI opens Volleys and calls formations itself. docs/BALANCE.md records the design.",
+  "guide.generalOrders.title": "General Orders and order cards",
+  "guide.generalOrders.body":
+    "Two ways to change the Articles of War mid-battle. An order card is played by a soldier and costs their act: a Standing Order posts another Article for the rest of the action, a Counter-Order strikes one out. A General Order is the company's own privilege and is free — it waives the first Article in force without spending the soldier's move or act, and each privilege allows a small number of waivers per battle (one, for the authored pair). Neither can be used on a No-Man's Land, where there is no Provost to rule.",
   "guide.close": "Return to the field",
 
   /* ---------------------------------------------------------------------- */

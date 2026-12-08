@@ -27,7 +27,7 @@ test("opens the Field Manual, shows every section and returns to the field", asy
     "honour",
     "commission",
     "law",
-    "pending",
+    "generalOrders",
   ]) {
     await expect(page.getByTestId(`guide-section-${id}`)).toBeVisible();
   }
@@ -35,12 +35,14 @@ test("opens the Field Manual, shows every section and returns to the field", asy
   // The manual names the controls and the turn loop in player language.
   await expect(page.getByTestId("guide-section-controls")).toContainText("T / gamepad Y");
   await expect(page.getByTestId("guide-section-turn")).toContainText("End Turn");
-  // T180 — the manual now explains the systems Phase 29 wired, and the
-  // "not yet" note lists only what is genuinely still module-only.
+  // T192 — the manual now explains every system; there is no "not yet" note
+  // left, because every designed system has a live path.
   await expect(page.getByTestId("guide-section-honour")).toContainText("Honour");
   await expect(page.getByTestId("guide-section-commission")).toContainText("commissioned");
   await expect(page.getByTestId("guide-section-law")).toContainText("Court-Martial");
-  await expect(page.getByTestId("guide-section-pending")).toContainText("General Orders");
+  await expect(page.getByTestId("guide-section-generalOrders")).toContainText(
+    "General Order is the company",
+  );
 
   await page.getByTestId("guide-close").click();
   await expect(page.getByTestId("battle-canvas")).toBeVisible();
