@@ -217,6 +217,8 @@ export function App() {
   // new player meets the turn and the Orders band before the war opens.
   const [tutorialActive, setTutorialActive] = useState(false);
   const [tutorialOffered, setTutorialOffered] = useState(false);
+  // T212 — the briefing's "begin a new campaign" asks once before it wipes the war.
+  const [briefingArmed, setBriefingArmed] = useState(false);
   /** The camp screen the suite is showing (T194). */
   type CampScreen = MenuScreen;
 
@@ -496,6 +498,7 @@ export function App() {
    * it overwrites the autosave.
    */
   const beginNewCampaign = useCallback(() => {
+    setBriefingArmed(false);
     resetFieldActivity();
     const fresh = createNewCampaign();
     setCampaign(fresh);
@@ -1602,18 +1605,44 @@ export function App() {
               >
                 {t("briefing.openCamp")}
               </button>
-              {/* T202 — a concluded war can be restarted without a fresh profile. */}
-              {isCampaignConcluded(campaign.save) && (
+              {/* T202/T212 — starting a fresh war is reachable from the home
+                  screen, not only from the camp's Saves list. It replaces the
+                  working company and its autosave, so it arms first. */}
+              {briefingArmed ? (
+                <>
+                  <button
+                    type="button"
+                    className="button"
+                    data-testid="briefing-new-campaign-yes"
+                    onClick={beginNewCampaign}
+                  >
+                    {t("briefing.newCampaignYes")}
+                  </button>
+                  <button
+                    type="button"
+                    className="button button--ghost"
+                    data-testid="briefing-new-campaign-no"
+                    onClick={() => setBriefingArmed(false)}
+                  >
+                    {t("briefing.newCampaignNo")}
+                  </button>
+                </>
+              ) : (
                 <button
                   type="button"
                   className="button button--ghost"
                   data-testid="briefing-new-campaign"
-                  onClick={beginNewCampaign}
+                  onClick={() => setBriefingArmed(true)}
                 >
                   {t("briefing.newCampaign")}
                 </button>
               )}
             </div>
+            {briefingArmed && (
+              <p className="muted" data-testid="briefing-new-campaign-hint">
+                {t("briefing.newCampaignHint")}
+              </p>
+            )}
           </section>
         )}
 

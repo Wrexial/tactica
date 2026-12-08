@@ -143,6 +143,10 @@ const en = {
   "briefing.openMess": "To the Officers' Mess",
   "briefing.openCamp": "Review the company",
   "briefing.newCampaign": "Begin a new campaign",
+  "briefing.newCampaignYes": "Yes, start over",
+  "briefing.newCampaignNo": "Keep this war",
+  "briefing.newCampaignHint":
+    "Starting over replaces this company and its autosave with the authored opening. Filed save slots are kept.",
   "nav.label": "Screens",
   "nav.battlefield": "Field",
   "nav.quickBattle": "Quick Battle",

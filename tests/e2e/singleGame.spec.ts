@@ -80,3 +80,38 @@ test("keeps the sandbox scenes behind the camp", async ({ page }) => {
   await page.getByTestId("nav-menu").click();
   await expect(page.getByTestId("menus")).toBeVisible();
 });
+
+/**
+ * T212 — starting a new campaign is reachable from the home screen.
+ *
+ * The only route used to be the camp's Saves list, which a player has no reason
+ * to visit when what they want is a fresh war. The briefing offers it, armed
+ * behind a confirmation because it replaces the working company and its autosave.
+ */
+test("begins a new campaign from the briefing, behind a confirmation", async ({ page }) => {
+  await openBattlefield(page);
+  await expect(page.getByTestId("campaign-briefing")).toBeVisible();
+
+  // Advance the clock, so a fresh campaign is visibly different from this one.
+  await openCamp(page, "saves");
+  await page.getByTestId("saves-advance-day").click();
+  await expect(page.getByTestId("saves-current-day")).toHaveText("13");
+  await page.getByTestId("nav-battle").click();
+
+  // Armed, not fired: the briefing explains what it replaces and offers a way out.
+  await page.getByTestId("briefing-new-campaign").click();
+  await expect(page.getByTestId("briefing-new-campaign-hint")).toContainText(
+    "replaces this company",
+  );
+  await page.getByTestId("briefing-new-campaign-no").click();
+  await expect(page.getByTestId("briefing-new-campaign-hint")).toHaveCount(0);
+  await expect(page.getByTestId("briefing-standing")).toContainText("Day 13");
+
+  // Now go through with it.
+  await page.getByTestId("briefing-new-campaign").click();
+  await page.getByTestId("briefing-new-campaign-yes").click();
+  await expect(page.getByTestId("campaign-briefing")).toBeVisible();
+  await expect(page.getByTestId("briefing-company")).toHaveText("The Greycoats");
+  await expect(page.getByTestId("briefing-standing")).toContainText("Day 12");
+  await expect(page.getByTestId("briefing-standing")).toContainText("900 Crowns");
+});
