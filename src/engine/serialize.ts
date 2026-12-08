@@ -41,6 +41,7 @@ import {
 import type { ActionCatalogue, ActionSpec, PendingAction } from "./actions/resolve";
 import { isOrderCard, parseCommand, serializeCommand, type Command } from "./commands";
 import type { OrderCard } from "./actions/orders";
+import type { GeneralOrder, GeneralOrders } from "./rules/generalOrders";
 import { BATTLE_OUTCOMES } from "./events";
 import { coordKey, inBounds, isFacing, type Coord, type Grid } from "./grid";
 import { isValidId, type EquipmentId } from "./ids";
@@ -555,6 +556,7 @@ export function isBattleState(value: unknown): value is BattleState {
   if (!isSpecCatalogue(value.guardSorties)) return false;
   if (!Array.isArray(value.orderCards)) return false;
   if (!value.orderCards.every(isOrderCard)) return false;
+  if (!isGeneralOrdersBoard(value.generalOrders)) return false;
   if (!Array.isArray(value.pendingActions) || !value.pendingActions.every(isPendingAction)) {
     return false;
   }
@@ -664,6 +666,43 @@ function toActionCatalogue(catalogue: ActionCatalogue): ActionCatalogue {
   return result;
 }
 
+/**
+ * Whether `value` is a well-formed **General Orders** board (T190): a list of
+ * holdings, each with a valid privilege id and a non-negative use count.
+ */
+function isGeneralOrdersBoard(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Array.isArray(value.holdings) &&
+    value.holdings.every(
+      (holding) =>
+        isRecord(holding) &&
+        isRecord(holding.order) &&
+        isValidId(holding.order.id) &&
+        typeof holding.order.name === "string" &&
+        isNonNegativeInteger(holding.remaining),
+    )
+  );
+}
+
+/** Rebuild a General Orders board through the rules factory (T190). */
+function toGeneralOrders(board: {
+  readonly holdings: readonly { readonly order: GeneralOrder; readonly remaining: number }[];
+}): GeneralOrders {
+  return {
+    holdings: board.holdings.map((holding) => ({
+      order: {
+        id: holding.order.id,
+        name: holding.order.name,
+        description: holding.order.description,
+        flavour: holding.order.flavour,
+        ...(holding.order.uses === undefined ? {} : { uses: holding.order.uses }),
+      },
+      remaining: holding.remaining,
+    })),
+  };
+}
+
 /** Deep-copy a validated order card, dropping any foreign keys (T184). */
 function copyOrderCard(card: OrderCard): OrderCard {
   return card.kind === "standingOrder"
@@ -715,6 +754,7 @@ export function parseBattleState(value: unknown, label = "battle state"): Battle
     volleys: toSpecCatalogue(value.volleys),
     guardSorties: toSpecCatalogue(value.guardSorties),
     orderCards: value.orderCards.map(copyOrderCard),
+    generalOrders: toGeneralOrders(value.generalOrders),
     pendingActions: value.pendingActions.map(toPendingAction),
     currentActorId: value.currentActorId,
     hasMovedThisTurn: value.hasMovedThisTurn,

@@ -96,9 +96,11 @@ import { guardSortieSpec, type GuardSortieSpec } from "../engine/actions/guardSo
 import type { VolleySpec } from "../engine/actions/volley";
 import { GUARD_SORTIES, isGuardSortieKey, type GuardSortieKey } from "../data/guards";
 import { ORDER_CARD_LIST } from "../data/orderCards";
+import { GENERAL_ORDER_LIST } from "../data/generalOrders";
 import { ARTICLE_LIST } from "../data/articles";
-import { asArticleId } from "../engine/ids";
+import { asArticleId, asGeneralOrderId } from "../engine/ids";
 import type { OrderCard } from "../engine/actions/orders";
+import type { GeneralOrder } from "../engine/rules/generalOrders";
 import type { BattleOrders } from "../engine/actions/orders";
 import type { ArticleDef } from "../data/schema";
 import type { BattleRules } from "../engine/battle";
@@ -718,9 +720,28 @@ export function buildBattleFromContract(
     volleys,
     guardSorties,
     orderCards,
+    // T190 — the company's privileges. The authored privileges are the company's
+    // standing staff work, held as the card hand is (D32).
+    generalOrders: generalOrdersFor(),
     objective: map.objective,
     rules: battleRulesFor(map, options),
   });
+}
+
+/**
+ * The company's **General Orders** privileges (T190), translated into the
+ * engine's {@link GeneralOrder} unions. The authored list is the company's
+ * standing staff work (D32), so every action carries the same privileges with
+ * their full per-battle uses.
+ */
+export function generalOrdersFor(): readonly GeneralOrder[] {
+  return GENERAL_ORDER_LIST.map((order) => ({
+    id: asGeneralOrderId(order.id),
+    name: order.name,
+    description: order.description,
+    flavour: order.flavour,
+    uses: order.uses,
+  }));
 }
 
 /**

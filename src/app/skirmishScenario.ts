@@ -51,7 +51,12 @@ import type { Seed } from "../engine/rng";
 import { createUnit, type Unit, type UnitSide } from "../engine/unit";
 import { DEFAULT_CONTROL_POLICY, autoBattleAllies, isAiControlled } from "./autoBattle";
 import { AGGRESSIVE_FIELD_AI, runAiUntilPlayer } from "./battleRunner";
-import { actionSpecFromAbility, orderCardsFor, volleySpecFromAbility } from "./battleSetup";
+import {
+  actionSpecFromAbility,
+  generalOrdersFor,
+  orderCardsFor,
+  volleySpecFromAbility,
+} from "./battleSetup";
 import { guardSortieSpec } from "../engine/actions/guardSortie";
 import { createBattleOrders } from "../engine/actions/orders";
 import { createArticlesField } from "../engine/rules/noMansLand";
@@ -289,6 +294,7 @@ export function skirmishSetup(): BattleSetup {
     // T188 — the preset scene carries the authored hand, so the order cards are
     // reachable in play (and in the e2e) exactly as they are in a campaign action.
     orderCards: orderCardsFor(),
+    generalOrders: generalOrdersFor(),
     rules: {
       field: createArticlesField(asRegionId(SKIRMISH_REGION_ID)),
       orders: createBattleOrders([]),

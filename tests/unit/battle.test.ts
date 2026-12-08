@@ -24,6 +24,7 @@ import {
   asAbilityId,
   asArticleId,
   asConditionId,
+  asGeneralOrderId,
   asGuardSortieId,
   asPostId,
   asRegionId,
@@ -33,6 +34,7 @@ import {
 import { deserializeBattleState, serializeBattleState } from "../../src/engine/serialize";
 import { createBattleOrders, type OrderCard } from "../../src/engine/actions/orders";
 import { createProvost } from "../../src/engine/provost";
+import type { GeneralOrder } from "../../src/engine/rules/generalOrders";
 import {
   createArticlesField,
   createFieldOrders,
@@ -2076,5 +2078,154 @@ describe("order cards in a live battle (T184)", () => {
       played.rules.orders.articles.map((article) => article.id),
     );
     expect(restored.orderCards).toHaveLength(1);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T190 — a General Order is a free order
+ *
+ * `invokeGeneralOrder` was tested in isolation and the posting is what a battle
+ * is judged against, but nothing could invoke a privilege. The interesting part
+ * is the price: a General Order is the **company's**, not the soldier's, so it
+ * spends a per-battle use and leaves the turn open.
+ * ------------------------------------------------------------------------ */
+
+describe("General Orders in a live battle (T190)", () => {
+  const WARRANT: GeneralOrder = {
+    id: asGeneralOrderId("royal-warrant"),
+    name: "Royal Warrant",
+    description: "Waive one Article.",
+    flavour: "A seal on a piece of paper.",
+    uses: 1,
+  };
+
+  /** A field under `posting` with `privileges` held. */
+  function orderBattle(
+    options: {
+      readonly privileges?: readonly GeneralOrder[];
+      readonly posting?: readonly (typeof ARTICLE_LIST)[number][];
+      readonly lawless?: boolean;
+    } = {},
+  ): BattleState {
+    const field =
+      options.lawless === true
+        ? createNoMansLand(asRegionId("the-highlands"))
+        : createArticlesField(asRegionId("blackwood"));
+    return createBattle(7, {
+      map: createTerrainMap(6, 4, "field"),
+      units: [makeUnit(FAST, coord(1, 1)), makeUnit(SLOW, coord(4, 1), { side: "enemy" })],
+      generalOrders: options.privileges ?? [WARRANT],
+      rules: {
+        field,
+        orders: createFieldOrders(field, options.posting ?? [ARTICLE_LIST[0]!]),
+        unlockedGuardSorties: [],
+      },
+    });
+  }
+
+  it("waives the first Article in force and spends a use", () => {
+    const state = orderBattle();
+    const article = ARTICLE_LIST[0]!;
+
+    const result = step(state, {
+      kind: "generalOrder",
+      unitId: FAST,
+      orderId: WARRANT.id,
+    });
+
+    expect(result.rejection).toBeUndefined();
+    const event = result.events.find((entry) => entry.kind === "generalOrderInvoked");
+    expect(event).toMatchObject({
+      orderId: WARRANT.id,
+      articleId: article.id,
+      remainingUses: 0,
+    });
+    expect(result.state.rules.orders.articles).toEqual([]);
+  });
+
+  it("leaves the soldier's turn open, so it can still act", () => {
+    const incendiary: ActionSpec = {
+      id: asAbilityId("burning-shell"),
+      mpCost: 0,
+      chargeTime: 0,
+      range: 5,
+      power: 10,
+      target: "enemy",
+      effects: [{ kind: "steel", power: 10 }],
+    };
+    const field = createArticlesField(asRegionId("blackwood"));
+    const state = createBattle(7, {
+      map: createTerrainMap(6, 4, "field"),
+      units: [makeUnit(FAST, coord(1, 1)), makeUnit(SLOW, coord(3, 1), { side: "enemy" })],
+      abilities: [incendiary],
+      generalOrders: [WARRANT],
+      rules: {
+        field,
+        orders: createFieldOrders(field, [ARTICLE_LIST[0]!]),
+        unlockedGuardSorties: [],
+      },
+    });
+
+    const waived = step(state, { kind: "generalOrder", unitId: FAST, orderId: WARRANT.id });
+    expect(waived.rejection).toBeUndefined();
+    // The privilege did not end the turn: the same soldier still holds it and
+    // has spent neither slot.
+    expect(waived.state.currentActorId).toBe(FAST);
+    expect(waived.state.hasActedThisTurn).toBe(false);
+    expect(waived.state.hasMovedThisTurn).toBe(false);
+
+    const acted = step(waived.state, {
+      kind: "act",
+      unitId: FAST,
+      abilityId: incendiary.id,
+      target: { kind: "unit", unitId: SLOW },
+    });
+    expect(acted.rejection).toBeUndefined();
+  });
+
+  it("refuses a second invocation once the uses are spent", () => {
+    const waived = step(orderBattle({ posting: [ARTICLE_LIST[0]!, ARTICLE_LIST[1]!] }), {
+      kind: "generalOrder",
+      unitId: FAST,
+      orderId: WARRANT.id,
+    }).state;
+
+    const again = step(waived, { kind: "generalOrder", unitId: FAST, orderId: WARRANT.id });
+    expect(again.rejection?.reason).toBe("general-order-refused");
+    expect(again.rejection?.message).toContain("no waivers left");
+  });
+
+  it("refuses a privilege the company does not hold", () => {
+    const state = orderBattle({ privileges: [] });
+    const result = step(state, {
+      kind: "generalOrder",
+      unitId: FAST,
+      orderId: asGeneralOrderId("colonels-discretion"),
+    });
+    expect(result.rejection?.reason).toBe("unknown-ability");
+  });
+
+  it("refuses to waive when no Article is in force", () => {
+    const state = orderBattle({ posting: [] });
+    const result = step(state, { kind: "generalOrder", unitId: FAST, orderId: WARRANT.id });
+    expect(result.rejection?.reason).toBe("general-order-refused");
+    expect(result.rejection?.message).toContain("no Article");
+  });
+
+  it("refuses every privilege on lawless ground", () => {
+    const state = orderBattle({ lawless: true });
+    const result = step(state, { kind: "generalOrder", unitId: FAST, orderId: WARRANT.id });
+    expect(result.rejection?.reason).toBe("lawless");
+  });
+
+  it("survives a save round-trip with the spent uses and the amended posting", () => {
+    const state = orderBattle({ posting: [ARTICLE_LIST[0]!, ARTICLE_LIST[1]!] });
+    const waived = step(state, { kind: "generalOrder", unitId: FAST, orderId: WARRANT.id }).state;
+
+    const restored = deserializeBattleState(serializeBattleState(waived));
+    expect(restored.generalOrders.holdings[0]?.remaining).toBe(0);
+    expect(restored.rules.orders.articles.map((article) => article.id)).toEqual(
+      waived.rules.orders.articles.map((article) => article.id),
+    );
   });
 });

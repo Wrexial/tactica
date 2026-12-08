@@ -18,7 +18,13 @@ import {
   unitTarget,
 } from "../../src/engine/commands";
 import type { Command } from "../../src/engine/commands";
-import { asAbilityId, asArticleId, asGuardSortieId, asUnitId } from "../../src/engine/ids";
+import {
+  asAbilityId,
+  asArticleId,
+  asGeneralOrderId,
+  asGuardSortieId,
+  asUnitId,
+} from "../../src/engine/ids";
 
 /* --------------------------------------------------------------------------
  * T020 — Command types
@@ -54,6 +60,8 @@ const EXAMPLES: readonly Command[] = [
     unitId: HERO,
     card: { kind: "standingOrder", article: ARTICLE_LIST[0]! },
   },
+  // T190 — a company privilege.
+  { kind: "generalOrder", unitId: HERO, orderId: asGeneralOrderId("royal-warrant") },
 ];
 
 describe("Commands — shapes", () => {

@@ -18,6 +18,7 @@ import {
   asArticleId,
   asConditionId,
   asEquipmentId,
+  asGeneralOrderId,
   asGuardSortieId,
   asPostId,
   asUnitId,
@@ -179,6 +180,16 @@ const EXAMPLES: readonly BattleEvent[] = [
   { kind: "reprimandIssued", tick: 7, unitId: HERO, articleId: NO_INCENDIARY, reprimands: 1 },
   { kind: "courtMartialIssued", tick: 7, unitId: HERO, articleId: NO_INCENDIARY },
   { kind: "commended", tick: 11, unitId: HERO, honour: 1 },
+  // T190 — a General Order waived an Article.
+  {
+    kind: "generalOrderInvoked",
+    tick: 11,
+    unitId: HERO,
+    orderId: asGeneralOrderId("royal-warrant"),
+    articleId: NO_INCENDIARY,
+    activeCount: 0,
+    remainingUses: 0,
+  },
   // T184 — an order card changed the posting.
   {
     kind: "ordersCardPlayed",

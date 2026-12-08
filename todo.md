@@ -2285,6 +2285,51 @@ avoid.
 
 ---
 
+## Phase 31 — General Orders take the field
+
+The last designed system with rules, data and tests but no live order: the
+company privilege that waives an Article of War (T064, FFTA's Advanced Law). The
+order cards (T184/T188) let a soldier *spend a turn* to change the posting; a
+General Order is the company's own privilege, drawn from a small per-battle
+pool rather than a soldier's action, so it is the engine's first genuinely
+**free** order — which is exactly what the T127 act-slot flags were built to
+express.
+
+### T190 — Make a General Order a free order
+- status: done
+- deps: [T184]
+- files: src/engine/commands.ts, src/engine/battle.ts, src/engine/serialize.ts, src/data/generalOrders.ts, src/app/battleSetup.ts, tests/unit/battle.test.ts, tests/unit/commands.test.ts
+- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/commands.test.ts
+- done: A `generalOrder` command waives one active Article through `invokeGeneralOrder`, spending one of the privilege's per-battle uses; it is refused on lawless ground, for an unknown or exhausted privilege and when no Article is in force; it does **not** end the soldier's turn and does **not** spend the act slot, so the same soldier can still act afterwards; the privileges are authored data carried into the battle and the whole thing serialises and replays.
+
+`createGeneralOrders`, `invokeGeneralOrder` and `canInvokeGeneralOrder` are
+tested, and `BattleState.rules.orders` is the posting a battle is judged against
+— but nothing can invoke a privilege, so a company never exercises the one thing
+that makes its Regimental Honours worth earning. Add the command, carry the
+authored privileges into the battle beside the card hand, and make it the first
+command that leaves the turn open without spending the move slot: a privilege is
+the company's, not the soldier's.
+
+### T191 — Offer the General Order in the Orders band
+- status: todo
+- deps: [T190]
+- files: src/app/battleController.ts, src/ui/App.tsx, src/i18n/index.ts, tests/unit/battleController.test.ts, tests/e2e/generalOrder.spec.ts
+- verify: npm run test -- --run tests/unit/battleController.test.ts && npm run test:e2e -- tests/e2e/generalOrder.spec.ts
+- done: The Orders band lists the company's privileges with their remaining uses and the Article each would waive, greys out the unusable ones with the engine's reason, and invoking one dispatches the `generalOrder` command without consuming the soldier's act; the e2e invokes one on the Quick Battle and pins the Article leaving the posting while the soldier can still act.
+
+Same gap T188 closed for the cards: T190 makes the privilege a legal command and
+the Field still could not issue it. Enumerate from the battle's own board so the
+uses counter shown to the player is the one the engine spends.
+
+### T192 — Document the privilege
+- status: todo
+- deps: [T190, T191]
+- files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide explains General Orders beside the order cards (what it waives, that it is free, how many uses a battle allows), the Field Manual's "not yet in battle" note is empty or names only the two decisions, and `docs/BALANCE.md` records the pacing decision as D33.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

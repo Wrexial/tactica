@@ -47,6 +47,7 @@ import {
   type ArticleId,
   type ConditionId,
   type EquipmentId,
+  type GeneralOrderId,
   type GuardSortieId,
   type PostId,
   type UnitId,
@@ -146,6 +147,7 @@ export const EVENT_KINDS = [
   "courtMartialIssued",
   "commended",
   "ordersCardPlayed",
+  "generalOrderInvoked",
   "rewardGranted",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
@@ -554,6 +556,20 @@ export interface OrdersCardPlayedEvent extends EventBase {
   readonly activeCount: number;
 }
 
+/** A **General Order** waived an Article of War (T190). */
+export interface GeneralOrderInvokedEvent extends EventBase {
+  readonly kind: "generalOrderInvoked";
+  readonly unitId: UnitId;
+  /** The privilege that was invoked. */
+  readonly orderId: GeneralOrderId;
+  /** The Article that left the posting. */
+  readonly articleId: ArticleId;
+  /** Articles in force after the waiver. */
+  readonly activeCount: number;
+  /** Waivers left on this privilege after the invocation. */
+  readonly remainingUses: number;
+}
+
 /* --------------------------------------------------------------------------
  * Rewards
  * ------------------------------------------------------------------------ */
@@ -624,6 +640,7 @@ export type BattleEvent =
   | CourtMartialIssuedEvent
   | CommendedEvent
   | OrdersCardPlayedEvent
+  | GeneralOrderInvokedEvent
   | RewardGrantedEvent;
 
 /**
@@ -913,6 +930,15 @@ export function isBattleEvent(value: unknown): value is BattleEvent {
 
     case "commended":
       return isValidId(value.unitId) && isNonNegativeInteger(value.honour) && value.honour > 0;
+
+    case "generalOrderInvoked":
+      return (
+        isValidId(value.unitId) &&
+        isValidId(value.orderId) &&
+        isValidId(value.articleId) &&
+        isNonNegativeInteger(value.activeCount) &&
+        isNonNegativeInteger(value.remainingUses)
+      );
 
     case "ordersCardPlayed":
       return (

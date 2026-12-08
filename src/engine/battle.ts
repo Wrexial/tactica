@@ -106,6 +106,14 @@ import { abilityRangeProfile } from "./actions/ability";
 import { resolveTargeting } from "./targeting";
 import type { Commissions } from "./rules/articles";
 import { judgeResolution } from "./actions/articles";
+import {
+  canInvokeGeneralOrder,
+  createGeneralOrders,
+  invokeGeneralOrder,
+  type GeneralOrder,
+  type GeneralOrderFailReason,
+  type GeneralOrders,
+} from "./rules/generalOrders";
 import { GUARD_SORTIE_COST } from "./rules/honour";
 import { Rng, type Seed } from "./rng";
 import { conditionStatMods, tickConditions } from "./rules/conditions";
@@ -168,6 +176,7 @@ export const BATTLE_REJECTION_REASONS = [
   "guard-sortie-locked",
   "lawless",
   "order-card-refused",
+  "general-order-refused",
 ] as const;
 export type BattleRejectionReason = (typeof BATTLE_REJECTION_REASONS)[number];
 
@@ -365,6 +374,12 @@ export interface BattleSetup {
    */
   readonly orderCards?: readonly OrderCard[];
   /**
+   * The company's **General Orders** privileges (T064/T190). Omitted means the
+   * company holds none, so no privilege can be invoked — the safe default for
+   * every sandbox battle and pre-T190 caller.
+   */
+  readonly generalOrders?: readonly GeneralOrder[];
+  /**
    * Optional win/lose objective (T031). When present, the battle concludes with
    * a single `battleEnded` event as soon as the objective is met or the company
    * is wiped out. Omit it for a sandbox action that only ends when a caller
@@ -418,6 +433,12 @@ export interface BattleState {
    * longer fixed at deployment.
    */
   readonly orderCards: readonly OrderCard[];
+  /**
+   * The company's **General Orders** board (T190): the privileges it holds and
+   * how many waivers each has left this battle. Invoking one rewrites
+   * `rules.orders` without ending the soldier's turn.
+   */
+  readonly generalOrders: GeneralOrders;
   /**
    * Actions that are currently charging and have not yet resolved (T024).
    * Kept in declaration order; each entry links to a `TempoCharge` via its
@@ -707,6 +728,7 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
   const volleys = buildVolleyCatalogue(setup.volleys);
   const guardSorties = buildGuardSortieCatalogue(setup.guardSorties);
   const orderCards = (setup.orderCards ?? []).map(copyOrderCard);
+  const generalOrders = createGeneralOrders(setup.generalOrders ?? []);
   const tempo = createOrdersTempo(
     units.map((unit) => unit.id),
     {
@@ -725,6 +747,7 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
     volleys,
     guardSorties,
     orderCards,
+    generalOrders,
     pendingActions: [],
     currentActorId: null,
     hasMovedThisTurn: false,
@@ -764,7 +787,8 @@ function isSupportedCommandKind(kind: Command["kind"]): boolean {
     kind === "hold" ||
     kind === "volley" ||
     kind === "guardSortie" ||
-    kind === "orderCard"
+    kind === "orderCard" ||
+    kind === "generalOrder"
   );
 }
 
@@ -1023,7 +1047,51 @@ export function validateCommand(state: BattleState, command: unknown): BattleRej
       };
     }
   }
+
+  // T190 — a **General Order** is the company's privilege, not the soldier's
+  // action: it spends a use from the per-battle pool and leaves the turn open, so
+  // there is no act-slot check here. The engine still refuses it on lawless
+  // ground, for an unknown or exhausted privilege, and with nothing to waive.
+  if (command.kind === "generalOrder") {
+    const refusal = canInvokeGeneralOrder(state.generalOrders, state.rules.orders, command.orderId);
+    if (refusal !== null) {
+      return {
+        reason: generalOrderRefusalReason(refusal),
+        message: generalOrderRefusalMessage(refusal),
+      };
+    }
+  }
   return null;
+}
+
+/** Map a privilege refusal onto the engine's closed rejection set (T190). */
+function generalOrderRefusalReason(reason: GeneralOrderFailReason): BattleRejectionReason {
+  switch (reason) {
+    case "lawless":
+      return "lawless";
+    case "unknown-order":
+      return "unknown-ability";
+    case "exhausted":
+    case "no-target":
+    case "not-active":
+      return "general-order-refused";
+  }
+}
+
+/** Human-readable reason a privilege cannot be invoked (T190). */
+function generalOrderRefusalMessage(reason: GeneralOrderFailReason): string {
+  switch (reason) {
+    case "lawless":
+      return "a No-Man's Land has no Provost, so a General Order has nothing to waive";
+    case "unknown-order":
+      return "the company does not hold that General Order";
+    case "exhausted":
+      return "that General Order has no waivers left this battle";
+    case "no-target":
+      return "no Article of War is in force to waive";
+    case "not-active":
+      return "that Article of War is not in force";
+  }
 }
 
 /** Human-readable reason an order card cannot be played (T184). */
@@ -1336,7 +1404,10 @@ function skipDownedActors(state: BattleState, events: BattleEvent[]): BattleStat
  * explicit way to close a move-only turn.
  */
 function commandEndsTurn(kind: Command["kind"]): boolean {
-  return kind !== "move";
+  // A march leaves the turn open so the soldier may still act (T115); a **General
+  // Order** leaves it open because the privilege is the company's, not the
+  // soldier's action (T190) — the engine's first genuinely free order.
+  return kind !== "move" && kind !== "generalOrder";
 }
 
 /**
@@ -1407,6 +1478,26 @@ function resolveCommand(
         return judged.state;
       }
       return { ...executed.state, tempo: { ...executed.state.tempo, rng: rng.getState() } };
+    }
+    case "generalOrder": {
+      // `validateCommand` has already asked `canInvokeGeneralOrder`; the
+      // invocation re-checks, so the posting can only change on a legal waiver.
+      const invoked = invokeGeneralOrder(state.generalOrders, state.rules.orders, command.orderId);
+      if (!invoked.ok || invoked.change === undefined) return state;
+      events.push({
+        kind: "generalOrderInvoked",
+        tick: state.tempo.tick,
+        unitId: actor.id,
+        orderId: invoked.orderId,
+        articleId: invoked.change.articleId,
+        activeCount: invoked.change.activeCount,
+        remainingUses: invoked.change.remainingUses,
+      });
+      return {
+        ...state,
+        rules: { ...state.rules, orders: invoked.orders },
+        generalOrders: invoked.generalOrders,
+      };
     }
     case "orderCard": {
       // `validateCommand` has already asked `canPlayOrderCard`; the play itself
@@ -1541,7 +1632,17 @@ export function applyCommand(state: BattleState, command: Command): BattleStepRe
     // spent march and return, so an `act` / `wait` / `hold` closes the turn and
     // the move stays a real command in the replay log (T115). The act slot is
     // untouched by a march.
-    return { state: { ...applied, hasMovedThisTurn: true }, events };
+    //
+    // T190 — a **General Order** also leaves the turn open, but it spends
+    // neither slot: the privilege belongs to the company, so the soldier still
+    // holds its move and its act afterwards.
+    return {
+      state: {
+        ...applied,
+        hasMovedThisTurn: applied.hasMovedThisTurn || command.kind === "move",
+      },
+      events,
+    };
   }
 
   events.push({ kind: "turnEnded", tick, unitId: actor.id });

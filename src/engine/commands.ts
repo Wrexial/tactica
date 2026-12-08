@@ -36,7 +36,13 @@
 
 import type { OrderCard } from "./actions/orders";
 import { isFacing, type Coord, type Facing } from "./grid";
-import { isValidId, type AbilityId, type GuardSortieId, type UnitId } from "./ids";
+import {
+  isValidId,
+  type AbilityId,
+  type GeneralOrderId,
+  type GuardSortieId,
+  type UnitId,
+} from "./ids";
 
 /* --------------------------------------------------------------------------
  * Targeting
@@ -131,6 +137,7 @@ export const COMMAND_KINDS = [
   "volley",
   "guardSortie",
   "orderCard",
+  "generalOrder",
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
@@ -249,6 +256,22 @@ export interface OrderCardCommand extends CommandBase {
 }
 
 /**
+ * Invoke a **General Order** (FFTA Advanced Law, T064/T190): the free company's
+ * privilege to waive one Article of War for the rest of the battle.
+ *
+ * Unlike every other order this one is **free**: it is the company's privilege
+ * rather than the soldier's action, so it spends a use from a small per-battle
+ * pool and leaves the soldier's turn open — the same soldier may still march or
+ * act afterwards. The Article waived is the first one in force, in posting
+ * order, so the choice is deterministic and a replay resumes identically.
+ */
+export interface GeneralOrderCommand extends CommandBase {
+  readonly kind: "generalOrder";
+  /** The privilege being invoked. */
+  readonly orderId: GeneralOrderId;
+}
+
+/**
  * The complete command union. Narrow on `kind` to get the payload; because the
  * shapes are disjoint, exhaustiveness checking (`switch` + `never`) works and
  * adding a kind is a compile error everywhere it must be handled.
@@ -261,7 +284,8 @@ export type Command =
   | HoldCommand
   | VolleyCommand
   | GuardSortieCommand
-  | OrderCardCommand;
+  | OrderCardCommand
+  | GeneralOrderCommand;
 
 /** Every command names its actor; this reads it without narrowing. */
 export function commandUnitId(command: Command): UnitId {
@@ -356,6 +380,8 @@ export function isCommand(value: unknown): value is Command {
       return isValidId(value.guardSortieId);
     case "orderCard":
       return isOrderCard(value.card);
+    case "generalOrder":
+      return isValidId(value.orderId);
   }
 }
 
@@ -439,6 +465,8 @@ function copyCommand(command: Command): Command {
             ? { kind: "standingOrder", article: { ...command.card.article } }
             : { kind: "counterOrder", articleId: command.card.articleId },
       };
+    case "generalOrder":
+      return { kind: "generalOrder", unitId: command.unitId, orderId: command.orderId };
   }
 }
 
