@@ -429,20 +429,23 @@ The Highlands are lawless ground (FFTA's Jagd). There is no Provost, so:
 - **Order cards and General Orders** — the rules to strike an Article from the
   day's posting mid-battle — have data, rules and tests, but no order in the
   Orders band yet. The Drill Square's sample posting is the closest you can get.
-- **Commissions** (the hero shield that prevents a Court-Martial) are
-  implemented in the rules and honoured by the Provost, but nothing in the
-  campaign awards one yet.
-- **The Provost clearing casualties** off a blocked tile is implemented and
-  tested, but the battle loop does not call it.
-- **Experience and Drill from individual actions** are computed and tested; the
-  campaign still pays the contract's authored reward only.
-- **The elevation range bonus** is supported by the targeting rules but no
-  authored order opts in.
-- **The field AI** leaves Volleys and Guard Sorties to you; it will not open a
-  volley or call a formation on its own.
+- **Experience and Drill from individual actions** are computed and tested, but
+  this is a **decision rather than a gap**: the campaign pays the contract's
+  authored reward, so one action's reward is a single, legible number (D30).
+- **The campaign camp roll** still shows the demo company rather than your own
+  roster, so `awardCommission` is reachable through the campaign controller but
+  not yet from a button. T187 wires the roll to the real roster.
 
-Each of these is a planned integration step, not a hidden rule — the tests and
-the docs say what every module guarantees.
+Two things that were on this list are **not** gaps, and no longer appear:
+
+- **The Provost clearing casualties.** `moveCasualty` exists, but T146 already
+  lets the living walk over the fallen — a body never blocks a tile — so there
+  is nothing to clear in a live battle. The helper stays as a scenario tool.
+- **The elevation range bonus.** Ranged fire now opts in (`elevationBonus`), so
+  shell fire, the rocket ladder, the crossroads bombardment and the two volleys
+  reach one to three tiles further from high ground.
+
+Everything else is wired: the field AI opens Volleys and calls formations.
 
 ---
 

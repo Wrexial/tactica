@@ -2221,7 +2221,7 @@ immovable for a whole action. Add the command, validate it through
 player the order in the band.
 
 ### T185 — Retire the two non-gaps
-- status: todo
+- status: done
 - deps: [T174]
 - files: docs/BALANCE.md, docs/HOW_TO_PLAY.md, src/ui/Guide.tsx, src/i18n/index.ts, src/engine/provost.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts

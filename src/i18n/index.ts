@@ -403,12 +403,15 @@ const en = {
   "guide.honour.title": "Honour, Volleys and Guard Sorties",
   "guide.honour.body":
     "Honour is the company's battle reputation, banked per soldier. You earn one point for a lawful knockout and the amount a commended Article of War names — never both for the same action, and never anything on lawless ground. The Orders band offers your Volleys, which spend Honour and pull every adjacent ally into the firing line: more committed Honour means more damage, and the whole volley uses your act. A Guard Sortie spends the full ten Honour to call a national formation down on every enemy at once; the story decides which formations answer.",
+  "guide.commission.title": "Distinctions and Commissions",
+  "guide.commission.body":
+    "Regimental Honours are the company's distinctions, paid by contract rewards. Spend one to Commission a soldier: the Provost will never strike a commissioned soldier from the field, however grave the Article, so a Reprimand is the worst they can draw. The medal stays with that soldier for the rest of the campaign.",
   "guide.law.title": "The Articles of War",
   "guide.law.body":
     "A Provost Marshal stands on every battlefield except a No-Man's Land, and enforces the day's posting. Fire a forbidden element, weapon or action and you will see the Article broken and a Reprimand issued; a second offence, or a grave Article on its first, is a Court-Martial and that soldier leaves the field — if it is the company commander, the action is lost. On lawless ground there is no Provost and no reprieve: no Honour is earned, and anyone still down when the smoke clears is gone for good.",
   "guide.pending.title": "Not yet in live battles",
   "guide.pending.body":
-    "Order cards and General Orders (the rules to strike an Article mid-battle) are implemented as rules and data but have no live order yet, Commissions (the hero shield) are not awarded by the campaign, and the Provost Marshal does not clear casualties from the field. The AI also leaves Volleys and Guard Sorties to the player. docs/BALANCE.md records the design.",
+    "Order cards and General Orders — the rules to add or strike an Article mid-battle — are implemented and tested but have no live order yet, and the camp roll still lists the demo company rather than your own roster, so a Commission can be awarded by the campaign but not yet from a button. Two former entries are decisions rather than gaps: casualties never block a tile, and one action's reward is the contract's number. Everything else is in play, and the AI opens Volleys and calls formations itself. docs/BALANCE.md records the design.",
   "guide.close": "Return to the field",
 
   /* ---------------------------------------------------------------------- */

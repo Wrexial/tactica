@@ -477,6 +477,46 @@ AI-driven battle without the caller re-supplying the day's Articles; and the
 whole-field valuation of a formation sums a per-foe forecast, so a Guard Sortie
 is scored on the damage it does across the line.
 
+## D30 — Two "gaps" that are decisions
+
+Phase 29 listed two systems as unwired that are not waiting on work, and Phase
+30 retires them rather than leaving them to rot on a to-do list.
+
+**The Provost clearing casualties.** `moveCasualty` moves a body off a tile, but
+T146 already gives out-of-action soldiers no grip on the ground: pathfinding and
+the move validator ignore them, so a corpse can never seal a chokepoint. The
+helper stays as a scenario tool (and a natural hook if the rules ever make the
+fallen block a tile), but no battle calls it and none needs to.
+
+**Experience and Drill from individual actions.** The per-action formulas exist
+and are tested, but the campaign pays the contract's authored reward. That is
+deliberate: a contract is the unit of progression, so one action's payout is a
+single legible number the Mess can show before you take it, rather than a
+running tally the player has to reconstruct. Revisit only if playtests say the
+contract reward is too coarse a lever.
+
+## D31 — A Commission costs one Regimental Honour (T183)
+
+FFTA's hero medal is a story gift; the retheme makes it a company purchase
+instead, because the mapping already makes **Regimental Honours** the clan-title
+analogue (mapping §1) and the campaign has no named heroes to gift one to.
+
+The terms: one Honour per medal, one medal per soldier, blocked when the war
+chest is empty or the soldier already holds one, and the medal is struck with
+the bearer if they leave the roster. The value is `COMMISSION_HONOUR_COST = 1`
+on the company — a distinction buys one soldier's immunity from the Red Card for
+the rest of the campaign, which is a meaningful trade against the contract
+rewards that grant Honours in ones and twos.
+
+## D32 — What Phase 30 leaves open
+
+Order cards and General Orders still have no live order (T184), and the camp
+roll still lists the demo company so the Commission award is controller-only
+until T187 wires the real roster. Everything else the guide used to apologise for
+now runs: the Articles, the Provost, Honour, Volleys, Guard Sorties, speed and
+control conditions, the lawless aftermath, the AI's use of the Honour orders and
+the elevation range bonus.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,

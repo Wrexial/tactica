@@ -25,6 +25,7 @@ test("opens the Field Manual, shows every section and returns to the field", asy
     "company",
     "campaign",
     "honour",
+    "commission",
     "law",
     "pending",
   ]) {
@@ -37,6 +38,7 @@ test("opens the Field Manual, shows every section and returns to the field", asy
   // T180 — the manual now explains the systems Phase 29 wired, and the
   // "not yet" note lists only what is genuinely still module-only.
   await expect(page.getByTestId("guide-section-honour")).toContainText("Honour");
+  await expect(page.getByTestId("guide-section-commission")).toContainText("commissioned");
   await expect(page.getByTestId("guide-section-law")).toContainText("Court-Martial");
   await expect(page.getByTestId("guide-section-pending")).toContainText("Order cards");
 
