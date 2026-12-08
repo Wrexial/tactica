@@ -1,5 +1,7 @@
 import { describe, expect, it } from "vitest";
 
+import { ARTICLE_LIST } from "../../src/data/articles";
+
 import { coord } from "../../src/engine/grid";
 import {
   COMMAND_KINDS,
@@ -16,7 +18,7 @@ import {
   unitTarget,
 } from "../../src/engine/commands";
 import type { Command } from "../../src/engine/commands";
-import { asAbilityId, asGuardSortieId, asUnitId } from "../../src/engine/ids";
+import { asAbilityId, asArticleId, asGuardSortieId, asUnitId } from "../../src/engine/ids";
 
 /* --------------------------------------------------------------------------
  * T020 — Command types
@@ -41,11 +43,26 @@ const EXAMPLES: readonly Command[] = [
   { kind: "hold", unitId: HERO },
   { kind: "volley", unitId: HERO, abilityId: RIFLE, target: tileTarget(coord(4, 2)), honour: 3 },
   { kind: "guardSortie", unitId: HERO, guardSortieId: OLD_GUARD },
+  // T184 — an order card, both flavours.
+  {
+    kind: "orderCard",
+    unitId: HERO,
+    card: { kind: "counterOrder", articleId: asArticleId("no-fire") },
+  },
+  {
+    kind: "orderCard",
+    unitId: HERO,
+    card: { kind: "standingOrder", article: ARTICLE_LIST[0]! },
+  },
 ];
 
 describe("Commands — shapes", () => {
   it("covers every declared command kind", () => {
-    expect(EXAMPLES.map((command) => command.kind).sort()).toEqual([...COMMAND_KINDS].sort());
+    // `orderCard` has two flavours, so the set of kinds is compared rather than
+    // the list: one example per kind is the contract.
+    expect([...new Set(EXAMPLES.map((command) => command.kind))].sort()).toEqual(
+      [...COMMAND_KINDS].sort(),
+    );
   });
 
   it("reads the actor from any command without narrowing", () => {

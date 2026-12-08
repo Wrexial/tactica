@@ -91,7 +91,14 @@ import {
   type ObjectiveTracker,
 } from "./objectives";
 import { findPath } from "./pathfinding";
-import { createBattleOrders, type BattleOrders } from "./actions/orders";
+import {
+  canPlayOrderCard,
+  createBattleOrders,
+  playOrderCard,
+  type BattleOrders,
+  type OrderCard,
+  type OrderFailReason,
+} from "./actions/orders";
 import { createArticlesField, type Battlefield } from "./rules/noMansLand";
 import { executeGuardSortie, type GuardSortieSpec } from "./actions/guardSortie";
 import { executeVolley, type VolleySpec } from "./actions/volley";
@@ -159,6 +166,8 @@ export const BATTLE_REJECTION_REASONS = [
   "condition-blocks-ability",
   "insufficient-honour",
   "guard-sortie-locked",
+  "lawless",
+  "order-card-refused",
 ] as const;
 export type BattleRejectionReason = (typeof BATTLE_REJECTION_REASONS)[number];
 
@@ -350,6 +359,12 @@ export interface BattleSetup {
    */
   readonly guardSorties?: readonly GuardSortieSpec[];
   /**
+   * The **order cards** the company carries into this action (T184). Omitted
+   * means no hand, so every pre-T184 caller and every sandbox battle is
+   * unchanged: no order can change the posting.
+   */
+  readonly orderCards?: readonly OrderCard[];
+  /**
    * Optional win/lose objective (T031). When present, the battle concludes with
    * a single `battleEnded` event as soon as the objective is met or the company
    * is wiped out. Omit it for a sandbox action that only ends when a caller
@@ -397,6 +412,12 @@ export interface BattleState {
    * `rules.unlockedGuardSorties` (T172).
    */
   readonly guardSorties: GuardSortieCatalogue;
+  /**
+   * The **order cards** in the company's hand (T184), in hand order. Playing one
+   * rewrites `rules.orders`, so the posting a battle is judged against is no
+   * longer fixed at deployment.
+   */
+  readonly orderCards: readonly OrderCard[];
   /**
    * Actions that are currently charging and have not yet resolved (T024).
    * Kept in declaration order; each entry links to a `TempoCharge` via its
@@ -685,6 +706,7 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
   const abilities = buildActionCatalogue(setup.abilities);
   const volleys = buildVolleyCatalogue(setup.volleys);
   const guardSorties = buildGuardSortieCatalogue(setup.guardSorties);
+  const orderCards = (setup.orderCards ?? []).map(copyOrderCard);
   const tempo = createOrdersTempo(
     units.map((unit) => unit.id),
     {
@@ -702,6 +724,7 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
     abilities,
     volleys,
     guardSorties,
+    orderCards,
     pendingActions: [],
     currentActorId: null,
     hasMovedThisTurn: false,
@@ -740,7 +763,8 @@ function isSupportedCommandKind(kind: Command["kind"]): boolean {
     kind === "face" ||
     kind === "hold" ||
     kind === "volley" ||
-    kind === "guardSortie"
+    kind === "guardSortie" ||
+    kind === "orderCard"
   );
 }
 
@@ -982,7 +1006,42 @@ export function validateCommand(state: BattleState, command: unknown): BattleRej
       };
     }
   }
+
+  // T184 — an order card changes the posting the battle is judged against, so it
+  // is an order like any other: it spends the act slot and it is refused when
+  // the board would not accept the card (lawless, already active, at capacity,
+  // or naming an Article that is not in force).
+  if (command.kind === "orderCard") {
+    if (state.hasActedThisTurn) {
+      return { reason: "already-acted", message: `${unit.name} has already acted this turn` };
+    }
+    const refusal = canPlayOrderCard(state.rules.orders, command.card);
+    if (refusal !== null) {
+      return {
+        reason: refusal === "lawless" ? "lawless" : "order-card-refused",
+        message: orderCardRefusalMessage(command.card, refusal),
+      };
+    }
+  }
   return null;
+}
+
+/** Human-readable reason an order card cannot be played (T184). */
+function orderCardRefusalMessage(card: OrderCard, reason: OrderFailReason): string {
+  switch (reason) {
+    case "lawless":
+      return "a No-Man's Land has no Provost, so no order card may be played";
+    case "at-capacity":
+      return "the posting is already at its capacity";
+    case "already-active":
+      return "that Article is already in force";
+    case "not-active":
+      return "that Article is not in force";
+    case "malformed":
+      return card.kind === "standingOrder"
+        ? "that standing order is malformed"
+        : "that counter-order is malformed";
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -1028,6 +1087,13 @@ export interface TurnUpkeepResult {
    * faithful trace rather than a copy of {@link TURN_UPKEEP_PHASES}.
    */
   readonly phases: readonly TurnUpkeepPhase[];
+}
+
+/** Deep-copy an order card so a battle never aliases the setup's values. */
+function copyOrderCard(card: OrderCard): OrderCard {
+  return card.kind === "standingOrder"
+    ? { kind: "standingOrder", article: { ...card.article } }
+    : { kind: "counterOrder", articleId: card.articleId };
 }
 
 /** Replace one soldier in a battle state, leaving every other entry shared. */
@@ -1341,6 +1407,25 @@ function resolveCommand(
         return judged.state;
       }
       return { ...executed.state, tempo: { ...executed.state.tempo, rng: rng.getState() } };
+    }
+    case "orderCard": {
+      // `validateCommand` has already asked `canPlayOrderCard`; the play itself
+      // re-checks, so the posting can only ever change on a legal card.
+      const played = playOrderCard(state.rules.orders, command.card);
+      if (!played.ok || played.change === undefined) return state;
+      events.push({
+        kind: "ordersCardPlayed",
+        tick: state.tempo.tick,
+        unitId: actor.id,
+        card: played.change.card,
+        action: played.change.action,
+        articleId: played.change.articleId,
+        activeCount: played.change.activeCount,
+      });
+      return {
+        ...state,
+        rules: { ...state.rules, orders: played.orders },
+      };
     }
     case "guardSortie": {
       const spec = state.guardSorties[command.guardSortieId];

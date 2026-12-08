@@ -39,7 +39,8 @@ import {
   type BattleState,
 } from "./battle";
 import type { ActionCatalogue, ActionSpec, PendingAction } from "./actions/resolve";
-import { parseCommand, serializeCommand, type Command } from "./commands";
+import { isOrderCard, parseCommand, serializeCommand, type Command } from "./commands";
+import type { OrderCard } from "./actions/orders";
 import { BATTLE_OUTCOMES } from "./events";
 import { coordKey, inBounds, isFacing, type Coord, type Grid } from "./grid";
 import { isValidId, type EquipmentId } from "./ids";
@@ -552,6 +553,8 @@ export function isBattleState(value: unknown): value is BattleState {
   if (!isActionCatalogue(value.abilities)) return false;
   if (!isSpecCatalogue(value.volleys)) return false;
   if (!isSpecCatalogue(value.guardSorties)) return false;
+  if (!Array.isArray(value.orderCards)) return false;
+  if (!value.orderCards.every(isOrderCard)) return false;
   if (!Array.isArray(value.pendingActions) || !value.pendingActions.every(isPendingAction)) {
     return false;
   }
@@ -661,6 +664,13 @@ function toActionCatalogue(catalogue: ActionCatalogue): ActionCatalogue {
   return result;
 }
 
+/** Deep-copy a validated order card, dropping any foreign keys (T184). */
+function copyOrderCard(card: OrderCard): OrderCard {
+  return card.kind === "standingOrder"
+    ? { kind: "standingOrder", article: { ...card.article } }
+    : { kind: "counterOrder", articleId: card.articleId };
+}
+
 /**
  * Copy a validated spec catalogue, preserving every authored field (T177). The
  * values are JSON-safe by construction — a `VolleySpec` and a `GuardSortieSpec`
@@ -704,6 +714,7 @@ export function parseBattleState(value: unknown, label = "battle state"): Battle
     abilities: toActionCatalogue(value.abilities),
     volleys: toSpecCatalogue(value.volleys),
     guardSorties: toSpecCatalogue(value.guardSorties),
+    orderCards: value.orderCards.map(copyOrderCard),
     pendingActions: value.pendingActions.map(toPendingAction),
     currentActorId: value.currentActorId,
     hasMovedThisTurn: value.hasMovedThisTurn,

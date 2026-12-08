@@ -145,6 +145,7 @@ export const EVENT_KINDS = [
   "reprimandIssued",
   "courtMartialIssued",
   "commended",
+  "ordersCardPlayed",
   "rewardGranted",
 ] as const;
 export type EventKind = (typeof EVENT_KINDS)[number];
@@ -539,6 +540,20 @@ export interface CommendedEvent extends EventBase {
   readonly honour: number;
 }
 
+/** An **order card** was played against the posting (T184). */
+export interface OrdersCardPlayedEvent extends EventBase {
+  readonly kind: "ordersCardPlayed";
+  readonly unitId: UnitId;
+  /** Which card was played. */
+  readonly card: "standingOrder" | "counterOrder";
+  /** Whether the Article entered or left the posting. */
+  readonly action: "added" | "nullified";
+  /** The Article added or struck. */
+  readonly articleId: ArticleId;
+  /** Articles in force after the play. */
+  readonly activeCount: number;
+}
+
 /* --------------------------------------------------------------------------
  * Rewards
  * ------------------------------------------------------------------------ */
@@ -608,6 +623,7 @@ export type BattleEvent =
   | ReprimandIssuedEvent
   | CourtMartialIssuedEvent
   | CommendedEvent
+  | OrdersCardPlayedEvent
   | RewardGrantedEvent;
 
 /**
@@ -897,6 +913,15 @@ export function isBattleEvent(value: unknown): value is BattleEvent {
 
     case "commended":
       return isValidId(value.unitId) && isNonNegativeInteger(value.honour) && value.honour > 0;
+
+    case "ordersCardPlayed":
+      return (
+        isValidId(value.unitId) &&
+        (value.card === "standingOrder" || value.card === "counterOrder") &&
+        (value.action === "added" || value.action === "nullified") &&
+        isValidId(value.articleId) &&
+        isNonNegativeInteger(value.activeCount)
+      );
 
     case "rewardGranted":
       return (

@@ -179,6 +179,16 @@ const EXAMPLES: readonly BattleEvent[] = [
   { kind: "reprimandIssued", tick: 7, unitId: HERO, articleId: NO_INCENDIARY, reprimands: 1 },
   { kind: "courtMartialIssued", tick: 7, unitId: HERO, articleId: NO_INCENDIARY },
   { kind: "commended", tick: 11, unitId: HERO, honour: 1 },
+  // T184 — an order card changed the posting.
+  {
+    kind: "ordersCardPlayed",
+    tick: 11,
+    unitId: HERO,
+    card: "counterOrder",
+    action: "nullified",
+    articleId: NO_INCENDIARY,
+    activeCount: 1,
+  },
 
   { kind: "rewardGranted", tick: 41, crowns: 250, equipmentIds: [MUSKET] },
 ];

@@ -2207,11 +2207,11 @@ decision. Store the awarded ids on the `Company` (a JSON-safe list like the
 roster), carry them into the deployment, and give the camp a way to award one.
 
 ### T184 — Make the Order Cards a live order
-- status: todo
+- status: done
 - deps: [T172, T174]
-- files: src/engine/commands.ts, src/engine/battle.ts, src/engine/serialize.ts, src/data/orderCards.ts, src/app/battleSetup.ts, src/app/battleController.ts, src/ui/App.tsx, src/i18n/index.ts, tests/unit/battle.test.ts, tests/unit/battleController.test.ts
-- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/battleController.test.ts
-- done: A `playOrderCard` command is a real order: the hero spends their turn to add a Standing Order or nullify an active Article, the posting (and the Provost's judgement of it) changes from that point on, a No-Man's Land refuses every card, the cards come from authored data and are carried into the battle, and the Orders band offers the affordable ones.
+- files: src/engine/commands.ts, src/engine/battle.ts, src/engine/serialize.ts, src/data/orderCards.ts, src/app/battleSetup.ts, tests/unit/battle.test.ts, tests/unit/commands.test.ts
+- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/commands.test.ts
+- done: An `orderCard` command is a real order: the soldier spends their turn to add a Standing Order or nullify an active Article, the posting (and so the Provost's judgement of it) changes from that point on, a No-Man's Land refuses every card, the company's cards come from a new authored pool carried into the battle, and the command serialises and replays like every other.
 
 `playOrderCard`, `applyStandingOrder`, `applyCounterOrder` and the General Orders
 privilege are all tested, and `BattleState.rules.orders` is the board a live
@@ -2233,6 +2233,19 @@ soldiers holding ground, so nothing is blocked. Per-action XP is a deliberate
 scope choice: the campaign pays the contract's authored reward. Saying so is
 more useful than leaving them on a to-do list for ever.
 
+### T188 — Offer the order cards in the Orders band
+- status: todo
+- deps: [T184]
+- files: src/app/battleController.ts, src/ui/App.tsx, src/i18n/index.ts, tests/unit/battleController.test.ts, tests/e2e/orderCards.spec.ts
+- verify: npm run test -- --run tests/unit/battleController.test.ts && npm run test:e2e -- tests/e2e/orderCards.spec.ts
+- done: The Orders band lists the company's order cards with what each would add or nullify, greys out the ones the engine would refuse (already active, at capacity, not active, lawless), and confirming one dispatches the `orderCard` command; the e2e plays a Counter-Order and pins the Article leaving the posting.
+
+T184 makes the card a legal command; the Field still has no way to issue
+one, which is the same gap T178 closed for the Honour orders. Enumerate from the
+battle's own card pool, reuse `canPlayOrderCard` for the disabled state so the
+menu and the engine agree, and give each card a target (the Article it adds or
+strikes) rather than a second aiming step.
+
 ### T187 — Show the campaign company in the camp
 - status: todo
 - deps: [T183]
@@ -2251,10 +2264,10 @@ app shell, and wire `onCommission` to `commissionSoldier`.
 
 ### T186 — Update the guide and the balance record
 - status: todo
-- deps: [T181, T182, T183, T184, T185]
+- deps: [T181, T182, T183, T185]
 - files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/ui/Guide.tsx, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts
-- done: The Field Manual and the player guide explain Commissions, order cards and the AI's use of the Honour orders, the not-yet-wired list is empty or names only what a decision keeps out, and `docs/BALANCE.md` carries the decisions this phase made (D30–D32) with the measured Quick Battle delta.
+- done: The Field Manual and the player guide explain Commissions, the AI's use of the Honour orders and the retuned Quick Battle, and the not-yet-wired list names only what a decision keeps out or what a named follow-up task owns (T184 for order cards, T187 for the camp roll); `docs/BALANCE.md` carries the decisions this phase made (D30–D32) with the measured Quick Battle delta.
 
 ---
 

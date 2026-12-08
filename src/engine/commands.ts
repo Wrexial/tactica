@@ -34,6 +34,7 @@
  * can carry a complete move-and-act turn.
  */
 
+import type { OrderCard } from "./actions/orders";
 import { isFacing, type Coord, type Facing } from "./grid";
 import { isValidId, type AbilityId, type GuardSortieId, type UnitId } from "./ids";
 
@@ -129,6 +130,7 @@ export const COMMAND_KINDS = [
   "hold",
   "volley",
   "guardSortie",
+  "orderCard",
 ] as const;
 export type CommandKind = (typeof COMMAND_KINDS)[number];
 
@@ -232,6 +234,21 @@ export interface GuardSortieCommand extends CommandBase {
 }
 
 /**
+ * Play an **order card** (FFTA Law / Anti-Law card, T063/T184): post one more
+ * Article for the rest of the battle (a **Standing Order**) or strike an active
+ * one from the posting (a **Counter-Order**).
+ *
+ * The card is carried **by value** — the Article to add, or the id of the
+ * Article to strike — so a replayed command needs no content lookup, and a
+ * pre-battle posting can never change what a recorded card meant.
+ */
+export interface OrderCardCommand extends CommandBase {
+  readonly kind: "orderCard";
+  /** Which card the soldier is playing. */
+  readonly card: OrderCard;
+}
+
+/**
  * The complete command union. Narrow on `kind` to get the payload; because the
  * shapes are disjoint, exhaustiveness checking (`switch` + `never`) works and
  * adding a kind is a compile error everywhere it must be handled.
@@ -243,7 +260,8 @@ export type Command =
   | FaceCommand
   | HoldCommand
   | VolleyCommand
-  | GuardSortieCommand;
+  | GuardSortieCommand
+  | OrderCardCommand;
 
 /** Every command names its actor; this reads it without narrowing. */
 export function commandUnitId(command: Command): UnitId {
@@ -336,6 +354,24 @@ export function isCommand(value: unknown): value is Command {
       );
     case "guardSortie":
       return isValidId(value.guardSortieId);
+    case "orderCard":
+      return isOrderCard(value.card);
+  }
+}
+
+/**
+ * Whether `value` is a well-formed {@link OrderCard} (shape only). A Standing
+ * Order must carry an Article with an id; a Counter-Order must name one.
+ */
+export function isOrderCard(value: unknown): value is OrderCard {
+  if (!isRecord(value)) return false;
+  switch (value.kind) {
+    case "standingOrder":
+      return isRecord(value.article) && isValidId(value.article.id);
+    case "counterOrder":
+      return isValidId(value.articleId);
+    default:
+      return false;
   }
 }
 
@@ -394,6 +430,15 @@ function copyCommand(command: Command): Command {
       };
     case "guardSortie":
       return { kind: "guardSortie", unitId: command.unitId, guardSortieId: command.guardSortieId };
+    case "orderCard":
+      return {
+        kind: "orderCard",
+        unitId: command.unitId,
+        card:
+          command.card.kind === "standingOrder"
+            ? { kind: "standingOrder", article: { ...command.card.article } }
+            : { kind: "counterOrder", articleId: command.card.articleId },
+      };
   }
 }
 

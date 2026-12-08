@@ -1247,6 +1247,15 @@ function copyCommand(command: Command): Command {
         unitId: command.unitId,
         guardSortieId: command.guardSortieId,
       };
+    case "orderCard":
+      return {
+        kind: "orderCard",
+        unitId: command.unitId,
+        card:
+          command.card.kind === "standingOrder"
+            ? { kind: "standingOrder", article: { ...command.card.article } }
+            : { kind: "counterOrder", articleId: command.card.articleId },
+      };
   }
 }
 

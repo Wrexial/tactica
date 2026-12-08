@@ -22,6 +22,7 @@ import { buildActionCatalogue, type ActionSpec } from "../../src/engine/actions/
 import type { Command } from "../../src/engine/commands";
 import {
   asAbilityId,
+  asArticleId,
   asConditionId,
   asGuardSortieId,
   asPostId,
@@ -30,7 +31,8 @@ import {
   type UnitId,
 } from "../../src/engine/ids";
 import { deserializeBattleState, serializeBattleState } from "../../src/engine/serialize";
-import { createBattleOrders } from "../../src/engine/actions/orders";
+import { createBattleOrders, type OrderCard } from "../../src/engine/actions/orders";
+import { createProvost } from "../../src/engine/provost";
 import {
   createArticlesField,
   createFieldOrders,
@@ -1916,5 +1918,163 @@ describe("conditions in the turn loop (T176)", () => {
     const speedBefore = battleSpeedOf(before)(FAST);
     const speedAfter = battleSpeedOf(after)(FAST);
     expect(speedAfter).toBeGreaterThan(speedBefore);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T184 — an order card is a live order
+ *
+ * `playOrderCard` was tested in isolation, and `BattleState.rules.orders` is the
+ * posting a battle is judged against (T174) — but no command could change it, so
+ * a posting was immovable for a whole action. This block drives the command.
+ * ------------------------------------------------------------------------ */
+
+describe("order cards in a live battle (T184)", () => {
+  /** A law-abiding field with `posting` in force and `hand` carried. */
+  function cardBattle(options: {
+    readonly hand: readonly OrderCard[];
+    readonly posting?: readonly (typeof ARTICLE_LIST)[number][];
+    readonly lawless?: boolean;
+  }): BattleState {
+    const field =
+      options.lawless === true
+        ? createNoMansLand(asRegionId("the-highlands"))
+        : createArticlesField(asRegionId("blackwood"));
+    return createBattle(7, {
+      map: createTerrainMap(6, 4, "field"),
+      units: [makeUnit(FAST, coord(1, 1)), makeUnit(SLOW, coord(4, 1), { side: "enemy" })],
+      orderCards: options.hand,
+      rules: {
+        field,
+        orders: createFieldOrders(field, options.posting ?? [ARTICLE_LIST[0]!]),
+        unlockedGuardSorties: [],
+      },
+    });
+  }
+
+  it("posts a Standing Order and records it in the battle log", () => {
+    const card: OrderCard = { kind: "standingOrder", article: ARTICLE_LIST[1]! };
+    const state = cardBattle({ hand: [card] });
+    const before = state.rules.orders.articles.length;
+
+    const result = step(state, { kind: "orderCard", unitId: FAST, card });
+
+    expect(result.rejection).toBeUndefined();
+    const event = result.events.find((entry) => entry.kind === "ordersCardPlayed");
+    expect(event).toMatchObject({ card: "standingOrder", action: "added" });
+    expect(result.state.rules.orders.articles).toHaveLength(before + 1);
+    expect(result.state.rules.orders.articles.some((a) => a.id === ARTICLE_LIST[1]!.id)).toBe(true);
+  });
+
+  it("nullifies an active Article with a Counter-Order", () => {
+    const article = ARTICLE_LIST[0]!;
+    const card: OrderCard = { kind: "counterOrder", articleId: asArticleId(article.id) };
+    const state = cardBattle({ hand: [card], posting: [article] });
+
+    const result = step(state, { kind: "orderCard", unitId: FAST, card });
+
+    expect(result.rejection).toBeUndefined();
+    expect(result.state.rules.orders.articles.some((entry) => entry.id === article.id)).toBe(false);
+    expect(result.events.map((event) => event.kind)).toContain("ordersCardPlayed");
+  });
+
+  it("refuses a Standing Order for an Article already in force", () => {
+    const card: OrderCard = { kind: "standingOrder", article: ARTICLE_LIST[0]! };
+    const state = cardBattle({ hand: [card], posting: [ARTICLE_LIST[0]!] });
+
+    const result = step(state, { kind: "orderCard", unitId: FAST, card });
+    expect(result.rejection?.reason).toBe("order-card-refused");
+    expect(result.state).toBe(state);
+  });
+
+  it("refuses a Counter-Order for an Article not in force", () => {
+    const card: OrderCard = { kind: "counterOrder", articleId: asArticleId(ARTICLE_LIST[2]!.id) };
+    const state = cardBattle({ hand: [card] });
+
+    const result = step(state, { kind: "orderCard", unitId: FAST, card });
+    expect(result.rejection?.reason).toBe("order-card-refused");
+    expect(result.state).toBe(state);
+  });
+
+  it("refuses every card on a lawless No-Man's Land", () => {
+    const card: OrderCard = { kind: "standingOrder", article: ARTICLE_LIST[1]! };
+    const state = cardBattle({ hand: [card], lawless: true });
+
+    const result = step(state, { kind: "orderCard", unitId: FAST, card });
+    expect(result.rejection?.reason).toBe("lawless");
+    expect(result.state.rules.orders.articles).toEqual([]);
+  });
+
+  it("changes what the Provost judges from that point on", () => {
+    // Post a standing order against fire, then fire: the Article the company
+    // itself imposed now bites.
+    const incendiary: ActionSpec = {
+      id: asAbilityId("burning-shell"),
+      mpCost: 0,
+      chargeTime: 0,
+      range: 4,
+      power: 20,
+      target: "enemy",
+      effects: [{ kind: "steel", power: 20, element: "fire" }],
+    };
+    const noFire: OrderCard = {
+      kind: "standingOrder",
+      article: ARTICLE_LIST.find((article) => article.id === "no-fire")!,
+    };
+    const field = createArticlesField(asRegionId("blackwood"));
+    const state = createBattle(7, {
+      map: createTerrainMap(6, 4, "field"),
+      units: [
+        makeUnit(FAST, coord(1, 1), { stats: { ...BASE_STATS, spd: 40 } }),
+        makeUnit(SLOW, coord(3, 1), { side: "enemy", stats: { ...BASE_STATS, spd: 1 } }),
+        createProvost({ id: asUnitId("provost"), power: "france", at: coord(5, 3) }),
+      ],
+      abilities: [incendiary],
+      orderCards: [noFire],
+      rules: {
+        field,
+        orders: createFieldOrders(field, []),
+        unlockedGuardSorties: [],
+      },
+    });
+
+    const posted = step(state, { kind: "orderCard", unitId: FAST, card: noFire });
+    expect(posted.rejection).toBeUndefined();
+    expect(posted.state.rules.orders.articles.map((article) => article.id)).toEqual(["no-fire"]);
+
+    // Wait for the same soldier's next turn, then break the company's own order.
+    let working = posted.state;
+    let acted = false;
+    for (let turn = 0; turn < 8 && !acted; turn++) {
+      const current = working.currentActorId;
+      if (current === null) break;
+      if (current === FAST) {
+        const result = step(working, {
+          kind: "act",
+          unitId: FAST,
+          abilityId: incendiary.id,
+          target: { kind: "unit", unitId: SLOW },
+        });
+        expect(result.rejection).toBeUndefined();
+        expect(result.events.map((event) => event.kind)).toContain("articleBroken");
+        working = result.state;
+        acted = true;
+      } else {
+        working = step(working, { kind: "wait", unitId: current }).state;
+      }
+    }
+    expect(acted).toBe(true);
+  });
+
+  it("survives a save round-trip with the hand and the changed posting", () => {
+    const card: OrderCard = { kind: "standingOrder", article: ARTICLE_LIST[1]! };
+    const state = cardBattle({ hand: [card] });
+    const played = step(state, { kind: "orderCard", unitId: FAST, card }).state;
+
+    const restored = deserializeBattleState(serializeBattleState(played));
+    expect(restored.rules.orders.articles.map((article) => article.id)).toEqual(
+      played.rules.orders.articles.map((article) => article.id),
+    );
+    expect(restored.orderCards).toHaveLength(1);
   });
 });

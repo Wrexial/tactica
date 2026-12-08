@@ -95,6 +95,10 @@ import { createProvost, PROVOST_POST_ID } from "../engine/provost";
 import { guardSortieSpec, type GuardSortieSpec } from "../engine/actions/guardSortie";
 import type { VolleySpec } from "../engine/actions/volley";
 import { GUARD_SORTIES, isGuardSortieKey, type GuardSortieKey } from "../data/guards";
+import { ORDER_CARD_LIST } from "../data/orderCards";
+import { ARTICLE_LIST } from "../data/articles";
+import { asArticleId } from "../engine/ids";
+import type { OrderCard } from "../engine/actions/orders";
 import type { BattleOrders } from "../engine/actions/orders";
 import type { ArticleDef } from "../data/schema";
 import type { BattleRules } from "../engine/battle";
@@ -699,6 +703,7 @@ export function buildBattleFromContract(
   // Guard Sortie. Both come from authored data; nothing here is a hard-coded
   // list.
   const volleys = companyVolleys(companyDeployment.members);
+  const orderCards = orderCardsFor();
   const guardSorties = unlockedGuardSortieSpecs(options.unlockedGuardSorties ?? []);
 
   // The arbiter stands on the field, not on either side (T066/T173), so it is
@@ -712,9 +717,38 @@ export function buildBattleFromContract(
     abilities: actions,
     volleys,
     guardSorties,
+    orderCards,
     objective: map.objective,
     rules: battleRulesFor(map, options),
   });
+}
+
+/**
+ * The **order cards** the hand is dealt from (T184): the authored pool in
+ * `src/data/orderCards.ts`, translated into the engine's {@link OrderCard}
+ * unions.
+ *
+ * The whole pool is carried rather than a per-company selection: a company's
+ * cards are its staff work, not its kit, and `canPlayOrderCard` already refuses
+ * a card the posting cannot use (`already-active`, `not-active`, `at-capacity`,
+ * `lawless`) — so the Field can grey out the dead ones without the engine
+ * needing a "which cards does this company own" record.
+ */
+export function orderCardsFor(): readonly OrderCard[] {
+  return ORDER_CARD_LIST.map((card): OrderCard =>
+    card.kind === "standingOrder"
+      ? { kind: "standingOrder", article: requireArticle(card.articleId) }
+      : { kind: "counterOrder", articleId: asArticleId(card.articleId) },
+  );
+}
+
+/** The authored Article a card names, or a loud failure. */
+function requireArticle(id: string): ArticleDef {
+  const article = ARTICLE_LIST.find((candidate) => candidate.id === id);
+  if (article === undefined) {
+    throw new BattleDeploymentError(`an order card names unknown Article "${id}"`);
+  }
+  return article;
 }
 
 /**
