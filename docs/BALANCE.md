@@ -397,6 +397,58 @@ The company is the favourite across the board, which is acceptable for the
 protagonist's campaign and much healthier than the 3–21 "before". Reproduce the
 table with the sweep command above.
 
+## D26 — Condition-driven Orders Tempo (T176)
+
+Conditions already authored `statMods.spd`: **Double-Quick** is `+20` and
+**Bogged** is `-20`. Orders Tempo therefore reads one number,
+`effectiveSpeed(unit) = floor(spd × (100 + mods.spd) / 100)`, clamped at zero,
+rather than the reference's ×2 / ÷2 shortcut. The authored percentage is data
+(`src/data/conditions.ts`), so a rebalance is a content edit; `tempoSpeed`'s
+×2 / ÷2 helper stays as the reference-shaped alternative for a future condition
+that wants it, and the two never combine.
+
+The same task made the control conditions bite: `blocksMove` (Pinned) refuses a
+march, `blocksAbilities` (Lamed) refuses action abilities, `blocksAct` (Stunned)
+refuses every order. Each is a new entry in the closed `BattleRejectionReason`
+set, so the Field can say why an order was refused instead of silently
+ignoring it.
+
+## D27 — Where a soldier's Reprimands live (T174)
+
+Escalation needs a per-soldier record that survives a save, so it lives in
+`BattleState.rules.reprimands` as `{ unitId, reprimands }` pairs — not derived
+from the event log, which a mid-battle save would lose. The list is kept in
+deployment order with zero-count entries dropped, so the value stays canonical
+for `hashBattleState`.
+
+One resolved action is judged **once**, and only after it lands: a charged
+action whose caster falls or whose target walks off is never punished for
+something that did not happen.
+
+## D28 — Honour pacing in the live loop (T175)
+
+The live loop uses the D22 economy unchanged: one Honour per lawful knockout,
+a commended Article's authored `honour` (1–3), one award per action (the larger
+of the two), cap ten, nothing earned on lawless ground. Two consequences worth
+recording:
+
+- a soldier needs **ten lawful knockouts or commendations** in one action to
+  call a Guard Sortie without outside help;
+- the **Quick Battle** therefore opens with three Honour per company soldier.
+  It is a sandbox scene with no earlier turns to earn Honour in, and three is
+  enough to open a Volley while staying short of the ten a formation costs —
+  which is the contrast the scene exists to show. The campaign earns it.
+
+## D29 — What is still rules-only after Phase 29
+
+The phase wired the Articles, the Provost, Honour from play, Volleys, Guard
+Sorties, the speed/control conditions and the lawless aftermath. Six designed
+systems remain module-only, and `docs/HOW_TO_PLAY.md` §12 lists them:
+Order cards / General Orders (no live order), Commissions (nothing awards one),
+the Provost's casualty clearing (never called), per-action XP/Drill (the
+campaign still pays contract rewards), the elevation range bonus (no authored
+order opts in), and the field AI's use of Volleys and Guard Sorties.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,

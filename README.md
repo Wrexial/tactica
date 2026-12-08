@@ -165,7 +165,7 @@ request. A push to `main` additionally deploys `dist/` to GitHub Pages;
 | [`agents.md`](agents.md) | Working agreement, architecture, locked theme constraints |
 | [`todo.md`](todo.md) | Task board (169 tasks) — parsed by the runner |
 | [`docs/NAPOLEONIC_MAPPING.md`](docs/NAPOLEONIC_MAPPING.md) | Full FFTA → Napoleonic mapping (decisions D0–D15 locked) |
-| [`docs/BALANCE.md`](docs/BALANCE.md) | Authored balance decisions D16–D25, reference status, retune notes and the measured baseline |
+| [`docs/BALANCE.md`](docs/BALANCE.md) | Authored balance decisions D16–D29, reference status, retune notes and the measured baseline |
 | [`site/index.html`](site/index.html) | Single-file visual reference of the mapping |
 | [`docs/wiki/INDEX.md`](docs/wiki/INDEX.md) | Scraped FFTA reference mirror |
 | [`tools/README.md`](tools/README.md) | Task-board format + runner usage |

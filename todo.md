@@ -2137,7 +2137,7 @@ instead of the caller guessing. Keep the recovery path for ordinary ground and
 pin both halves.
 
 ### T180 — Tell the truth in the guide
-- status: todo
+- status: done
 - deps: [T174, T175, T176, T177, T178, T179]
 - files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/ui/Guide.tsx, src/i18n/index.ts, README.md, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts
@@ -2154,7 +2154,7 @@ actually meet, recording each new rule where the numbers live.
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**
-(D16–D25); the numbers live in named constants and authored data, never in
+(D16–D29); the numbers live in named constants and authored data, never in
 logic.
 
 - [x] Physical/magical damage formulas — step-wise reading kept, garbled secondary line rejected, healing authored (**D16/D17**, T033/T034/T036).

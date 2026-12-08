@@ -1,9 +1,9 @@
 # How to play *Lines of Glory*
 
 A practical guide to the build in this repository. It describes **what the live
-game actually does**, and at the end notes which designed systems are still
-module-only (they exist in the engine and tests but are not yet wired into the
-combat loop). For the design rationale, see [`docs/BALANCE.md`](BALANCE.md) and
+game actually does**, and §12 closes with the short list of designed systems
+that are still module-only. For the design rationale, see
+[`docs/BALANCE.md`](BALANCE.md) and
 [`docs/NAPOLEONIC_MAPPING.md`](NAPOLEONIC_MAPPING.md).
 
 ---
@@ -355,37 +355,94 @@ want to keep playing.
 
 ---
 
-## 12. Designed systems not yet wired into live battles
+## 12. Honour, the Articles and the Provost Marshal
 
-The repository implements these systems as data, pure rules and tests, and the
-design is documented — but the live combat loop currently accepts only
-`wait`, `move`, `act`, `face` and `hold`, so you will not see them in play yet:
+Four systems that used to be rules-only now run in every battle you fight.
 
-- **The Articles of War and the Provost Marshal.** The daily posting, the
-  forbidding/commended Articles, Reprimands, Court-Martials and the lawless
-  No-Man's Land are authored (`src/data/articles`, `src/engine/rules/articles`,
-  `src/engine/provost.ts`) and the AI is article-aware, but no Provost is
-  deployed and no law is enforced in a live battle. The Drill Square shows a
-  sample posting.
-- **Honour from play.** Legal knockouts and commended acts award Honour in the
-  rules module, but in the live campaign Honour comes only from contract
-  rewards.
-- **Volleys and Guard Sorties.** The Combo-style volley and the five national
-  Guard Sorties have executors and authored data, but the battle command layer
-  rejects `volley`/`guardSortie` as unsupported today.
-- **Speed conditions.** Haste/Slow helpers exist in the Orders Tempo module,
-  but live battles read a soldier's base Speed, so no condition speeds a
-  soldier up or slows them down yet.
-- **Experience and Drill from actions/knockouts.** The action and knockout XP
-  formulas are implemented and tested, but the campaign pays only the
-  contract's authored reward.
-- **Elevation range bonus.** The targeting rule supports extra downhill reach
-  for orders that opt in; no authored order sets it yet.
-- **No-Man's Land permanent losses.** The aftermath rule exists, but the
-  campaign currently patches casualties up after ordinary actions.
+### Honour
 
-If a system is missing from the live loop, that is a planned integration step,
-not a hidden rule — the tests and docs tell you what each module guarantees.
+Honour is banked **per soldier** and shown as pips on the soldier's card.
+
+- **One point for a lawful knockout.** A knockout that broke a standing order
+  earns nothing — the Court-Martial is the payment.
+- **A commended act pays what its Article names** (one to three points).
+- One action earns at most one award: if it both kills and is commended you get
+  the larger of the two, never the sum.
+- The pool caps at **ten**, and on lawless ground nothing is earned at all.
+- Honour is spent on **Volleys** and **Guard Sorties** (below). It does not
+  carry between actions.
+
+### Volleys
+
+The company's massed fire — FFTA's Combo, rethemed. It appears in the Orders
+band under **Volleys** when a soldier carries one in their C-Ability slot.
+
+- It **uses the soldier's act**, like any other order.
+- You commit at least **one Honour**, up to the soldier's pool, with the
+  stepper in the Honour panel. Damage scales with the commitment:
+  `(10 + 4×honour + 2×adjacent allies)/10`, with allies capped at four.
+- **Every adjacent ally fires too**, each with the same scaled shot. The volley
+  stops the moment the named target goes down.
+- The whole exchange draws on the battle's seeded randomness, so a replay
+  produces the same volley every time.
+
+### Guard Sorties
+
+The five national formations — FFTA's Totema. A formation is offered in the
+Orders band once the story has unlocked it (the Old Guard first, in the Quick
+Battle too).
+
+- It costs the **full ten Honour**, which empties the pool.
+- It strikes **every enemy** on the field: no range, no line of sight, no
+  evasion roll.
+- It uses the soldier's act and ends the turn.
+
+### The Articles of War and the Provost Marshal
+
+A neutral **Provost Marshal** stands on every battlefield except a No-Man's
+Land — look for the grey uniform.
+
+- The day's posting is shown in the campaign screens. Every resolved action is
+  checked against it: firing a forbidden element, using a forbidden weapon,
+  inflicting a forbidden condition, or performing the forbidden action.
+- The **first forbidden act** draws a **Reprimand** (a yellow card). The card
+  and the Article appear in the battle log.
+- A **second offence on the same day**, or any Article marked as a
+  court-martial offence, draws a **Court-Martial** (a red card): the soldier
+  leaves the field. If that soldier is the **company commander**, the action is
+  lost at once.
+- A charged action is judged **when it lands**, not when it was declared — a
+  wind-up that whiffs is never punished.
+
+### No-Man's Land
+
+The Highlands are lawless ground (FFTA's Jagd). There is no Provost, so:
+
+- no Article is enforced and no card is issued;
+- **no Honour is earned** by anyone;
+- anyone still out of action when the action ends is struck from the roster
+  **permanently** — there is no recovery between actions;
+- if the company commander falls there, the campaign run is over.
+
+### What is still rules-only
+
+- **Order cards and General Orders** — the rules to strike an Article from the
+  day's posting mid-battle — have data, rules and tests, but no order in the
+  Orders band yet. The Drill Square's sample posting is the closest you can get.
+- **Commissions** (the hero shield that prevents a Court-Martial) are
+  implemented in the rules and honoured by the Provost, but nothing in the
+  campaign awards one yet.
+- **The Provost clearing casualties** off a blocked tile is implemented and
+  tested, but the battle loop does not call it.
+- **Experience and Drill from individual actions** are computed and tested; the
+  campaign still pays the contract's authored reward only.
+- **The elevation range bonus** is supported by the targeting rules but no
+  authored order opts in.
+- **The field AI** leaves Volleys and Guard Sorties to you; it will not open a
+  volley or call a formation on its own.
+
+Each of these is a planned integration step, not a hidden rule — the tests and
+the docs say what every module guarantees.
 
 ---
 

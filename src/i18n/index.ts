@@ -393,9 +393,15 @@ const en = {
   "guide.campaign.title": "The campaign",
   "guide.campaign.body":
     "Take a contract at the Officers' Mess — it lists the fee, the requirements, the reward and a recommended level. The Field deploys your roster on the contract's map. Win to be paid Crowns, Drill, Experience, Honour and kit; one day passes after every action. Chapters 1–9 open new contracts; win the finale to conclude the story, and the contract sandbox stays open.",
+  "guide.honour.title": "Honour, Volleys and Guard Sorties",
+  "guide.honour.body":
+    "Honour is the company's battle reputation, banked per soldier. You earn one point for a lawful knockout and the amount a commended Article of War names — never both for the same action, and never anything on lawless ground. The Orders band offers your Volleys, which spend Honour and pull every adjacent ally into the firing line: more committed Honour means more damage, and the whole volley uses your act. A Guard Sortie spends the full ten Honour to call a national formation down on every enemy at once; the story decides which formations answer.",
+  "guide.law.title": "The Articles of War",
+  "guide.law.body":
+    "A Provost Marshal stands on every battlefield except a No-Man's Land, and enforces the day's posting. Fire a forbidden element, weapon or action and you will see the Article broken and a Reprimand issued; a second offence, or a grave Article on its first, is a Court-Martial and that soldier leaves the field — if it is the company commander, the action is lost. On lawless ground there is no Provost and no reprieve: no Honour is earned, and anyone still down when the smoke clears is gone for good.",
   "guide.pending.title": "Not yet in live battles",
   "guide.pending.body":
-    "The Articles of War and the Provost Marshal, Honour earned from knockouts and commended acts, Volleys and Guard Sorties, speed conditions and No-Man's Land losses are implemented as rules and data, but the live battle loop does not route them yet. docs/BALANCE.md records the design.",
+    "Order cards and General Orders (the rules to strike an Article mid-battle) are implemented as rules and data but have no live order yet, Commissions (the hero shield) are not awarded by the campaign, and the Provost Marshal does not clear casualties from the field. The AI also leaves Volleys and Guard Sorties to the player. docs/BALANCE.md records the design.",
   "guide.close": "Return to the field",
 
   /* ---------------------------------------------------------------------- */
