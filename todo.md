@@ -2611,7 +2611,7 @@ it **on their own first action**, with their own company, and then be left in th
 campaign rather than in a sandbox.
 
 ### T211 — Record the curve
-- status: todo
+- status: done
 - deps: [T208, T209, T210]
 - files: docs/BALANCE.md, docs/HOW_TO_PLAY.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts

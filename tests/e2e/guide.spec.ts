@@ -26,6 +26,7 @@ test("opens the Field Manual, shows every section and returns to the field", asy
     "fighting",
     "company",
     "campaign",
+    "curve",
     "theatre",
     "saves",
     "honour",
@@ -44,6 +45,7 @@ test("opens the Field Manual, shows every section and returns to the field", asy
   await expect(page.getByTestId("guide-section-honour")).toContainText("Honour");
   await expect(page.getByTestId("guide-section-commission")).toContainText("commissioned");
   await expect(page.getByTestId("guide-section-law")).toContainText("Court-Martial");
+  await expect(page.getByTestId("guide-section-curve")).toContainText("starts small");
   await expect(page.getByTestId("guide-section-theatre")).toContainText(
     "fought where it is posted",
   );

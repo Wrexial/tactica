@@ -663,6 +663,53 @@ Blackwood, the Crossroads, the Highlands) rather than one bridge: `travelPlan`
 throws for a region that is not on the map, so a one-marker opening would have
 made the new rule unsatisfiable.
 
+## D38 — The level curve (T208)
+
+The campaign used to open with a **level-30** company. That number was honest when
+it was written (T152: a level-4 company was outrun by the regulars' Speed and lost
+every seed), but it meant the campaign had no curve at all — the level, the
+recruiting office and the barracks were things a player read rather than earned.
+
+The company is now **raised at level 2** with three soldiers and a musket nobody
+has mastered, and the authored rewards carry it forward. The measured curve, by
+the chapter that posts each contract (FFTA's 100 Experience per level):
+
+| Chapter | Postings | XP | Cumulative XP | Company level |
+| ------- | -------- | -- | ------------- | ------------- |
+| 1 | 4 | 120 | 120 | 3 |
+| 2 | 7 | 196 | 316 | 5 |
+| 3 | 6 | 230 | 546 | 7 |
+| 4 | 5 | 205 | 751 | 9 |
+| 5 | 4 | 215 | 966 | 11 |
+| 6 | 2 | 90 | 1056 | 12 |
+| 7 | 1 | 60 | 1116 | 13 |
+| 8 | 1 | 80 | 1196 | 13 |
+| 9 | 1 | 100 | 1296 | **14** |
+
+`CAMPAIGN_TARGET_LEVEL` records the arrival (14) so a rebalance has one place to
+change it. The shape is the point: early chapters pay for **breadth** (many
+postings, small rewards) and the late ones for **depth** (one contract, a big
+payout), so the company levels roughly twice a chapter at first and once a beat
+afterwards. FFTA's cap of 50 is not reachable without multiplying every reward by
+four, which would make one contract a two-level jump — recorded here as a
+deliberate ceiling rather than an oversight.
+
+Two consequences followed from starting weak: the opening roster dropped from five
+soldiers to **three** (the other two became authored reserves for the recruiting
+office), and the demonstration campaign's own hardware was retuned down to what a
+raised detachment would carry — Charleville muskets and a Land Pattern, not Baker
+rifles.
+
+## D39 — Chapter-gated postings (T209)
+
+Every contract carries a `chapter` now, so the board grows with the story instead
+of posting the whole war on day one:
+
+- a **story** contract's chapter is the spine's — the beat that opens it;
+- a **side** posting's chapter is an **availability gate**, which is why the spine
+  does not list it. The content checks distinguish the two, and each explains
+  itself in the Mess (*"Not yet posted: the story opens this at chapter N"*).
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,

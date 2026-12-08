@@ -167,15 +167,15 @@ export const DEMO_COMPANY_LEVEL = 2;
 /**
  * Level the company should reach by the last chapter (T208).
  *
- * The **measured** arrival, not an aspiration: chapters 1–9 field 26 postings
- * paying 1,630 Experience between them, which is fifteen levels from the opening
- * two (0.5 a level at 50 levels over 100 XP each). Raising this to FFTA's cap of
- * 50 would need every reward multiplied by three, which would make one contract
- * a jump of two levels — a curve with no shape. `docs/BALANCE.md` D38 records the
- * table; the constant exists so a rebalance has one place to change and a test
- * can pin the arrival.
+ * The **measured** arrival, not an aspiration: chapters 1–9 field 31 postings
+ * paying 1,296 Experience between them, which is twelve levels from the opening
+ * two at FFTA's 100 XP per level. Reaching FFTA's cap of 50 would need every
+ * reward multiplied by four, turning a contract into a jump of two levels — a
+ * curve with no shape, and a company that outruns its own garrison. `D38` in
+ * `docs/BALANCE.md` records the table; this constant exists so a rebalance has one
+ * place to change and the test can pin the arrival.
  */
-export const CAMPAIGN_TARGET_LEVEL = 17;
+export const CAMPAIGN_TARGET_LEVEL = 14;
 
 /** One authored soldier of the demonstration company. */
 interface DemoRecruit {

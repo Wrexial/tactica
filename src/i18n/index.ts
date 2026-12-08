@@ -396,6 +396,9 @@ const en = {
   "guide.blurb":
     "The essentials of a detachment action and the campaign. The full guide, with numbers and tips, is docs/HOW_TO_PLAY.md in the repository.",
   "guide.shape.title": "The shape of the game",
+  "guide.curve.title": "Growing the company",
+  "guide.curve.body":
+    "The war starts small: three soldiers raised at level 2 with plain muskets on day 12, and everything else is earned. The board grows with the story — each beat opens more postings, and a card you cannot take says what would open it. The company levels from the contracts it fights, at FFTA's 100 Experience per level, reaching about level 14 by the last chapter. Two more soldiers wait at the recruiting office, and mastery is earned from kit, so the branch posts open only once a parent post's kit has trained its abilities.",
   "guide.theatre.title": "Where the war is",
   "guide.theatre.body":
     "A contract is fought where it is posted. The Mess header names the region the company is standing in; a contract posted elsewhere shows its region and a March button, and pressing it travels the company there — which costs days — so the card becomes postable. The Campaign Map is the same theatre, so marching from either place moves the same company, and the Quartermaster opens only where you actually are.",

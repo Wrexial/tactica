@@ -51,6 +51,23 @@ contract's battle map.
 - **Field Manual** is the quick reference; **Settings** holds volume, text
   speed, damage numbers, colour-blind palette and keybinds.
 
+### Growing the company
+
+The campaign starts **small**: three soldiers, raised at level 2, carrying plain
+muskets, on day 12. Everything else is earned.
+
+- **The board grows with the story.** Only the first chapter's postings are up on
+  day one; each beat opens more. A card you cannot take yet says what would open
+  it — a chapter, a region, a post on the roster, or the war chest.
+- **The company levels from play.** Contracts pay Experience; FFTA's rate is 100
+  per level, and the authored rewards carry a fresh company from 2 to about 14 by
+  the last chapter. Early chapters pay for breadth, the late ones for depth.
+- **Recruit, don't assume.** Two more soldiers are waiting at the recruiting
+  office (the Barracks screen): you pay a fee and they join at your current level.
+- **Mastery is earned from kit.** Nothing starts mastered, so the branch posts
+  (Grenadier, Marksman, …) open only once the parent post's kit has trained enough
+  of its abilities.
+
 ### Where the war is
 
 **A contract is fought where it is posted.** The Mess header names the region the
