@@ -2373,7 +2373,7 @@ two suite screens; and give the e2e a `openCamp(page, screen)` helper so every
 spec goes the way a player would.
 
 ### T195 — Document the single-game shape
-- status: todo
+- status: done
 - deps: [T193, T194]
 - files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts

@@ -393,6 +393,9 @@ const en = {
   "guide.title": "How to play",
   "guide.blurb":
     "The essentials of a detachment action and the campaign. The full guide, with numbers and tips, is docs/HOW_TO_PLAY.md in the repository.",
+  "guide.shape.title": "The shape of the game",
+  "guide.shape.body":
+    "Two places: the Field is the war, and the Camp is the company. With no action in progress the Field shows your briefing — the company's standing and the one next step. The camp holds the roll and Commissions, the barracks and posts, kit, the Drill ledger, the Quartermaster, the Campaign Map, the Officers' Mess where contracts are posted, Saves, and the sandbox Scenarios. The loop is: take a contract at the Mess, fight it on the Field, read the report, and the day advances with the Articles rotated.",
   "guide.field.title": "The field",
   "guide.field.body":
     "You command the free company; the enemy is played by the AI. Each action has one objective: destroy every enemy, rout N of them, survive N turns, capture a tile, or defend a tile for N turns. Lose every company soldier — or the tile you are defending — and the action is lost.",

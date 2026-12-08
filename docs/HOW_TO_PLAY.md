@@ -1,10 +1,23 @@
 # How to play *Lines of Glory*
 
 A practical guide to the build in this repository. It describes **what the live
-game actually does**, and §12 closes with the short list of designed systems
-that are still module-only. For the design rationale, see
-[`docs/BALANCE.md`](BALANCE.md) and
+game actually does**: one free company, one camp, one war. For the design
+rationale, see [`docs/BALANCE.md`](BALANCE.md) and
 [`docs/NAPOLEONIC_MAPPING.md`](NAPOLEONIC_MAPPING.md).
+
+## 0. The shape of the game
+
+There are **two places**, and a small third for reference:
+
+| Place | What you do there |
+| ----- | ----------------- |
+| **Field** | The war. Deployed soldiers, Orders Tempo, the Articles, the Provost. With no action in progress it shows your **briefing**: the company's standing and the next step. |
+| **Camp** | The company. Roll and Commissions, barracks and posts, kit, the Drill ledger, the Quartermaster, the Campaign Map, the **Officers' Mess** (contracts), Saves, and the sandbox **Scenarios**. |
+| **Field Manual** | The in-game quick reference (this document, condensed). **Settings** sits beside it. |
+
+The **loop** is: take a contract at the Mess → fight it on the Field → read the
+after-action report → the day advances, the Articles rotate, and the company
+grows. Everything else in the camp serves that loop.
 
 ---
 
@@ -15,24 +28,19 @@ npm install
 npm run dev     # open the printed local URL
 ```
 
-The game opens on a sandbox **Field action** — *The River Ford* — with two
-small detachments already deployed. You command the company (blue), the enemy is
-driven by the AI.
+The game opens on the **Field**, showing the campaign's briefing: *The Greycoats*
+on day 12, 900 Crowns in the war chest, five soldiers, and today's posting. Press
+**To the Officers' Mess**, take a contract, and the Field deploys you onto that
+contract's battle map.
 
-Three ways in, from the top navigation bar:
+- **Field** takes you back to the war at any time.
+- **Camp** is one screen with a sidebar: company, barracks, kit, Drill, depot,
+  map, Mess, saves, scenarios.
+- **Field Manual** is the quick reference; **Settings** holds volume, text
+  speed, damage numbers, colour-blind palette and keybinds.
 
-| Where | What it is |
-| ----- | ---------- |
-| **Field** | The sandbox action you open on. Learn the controls; press **Resolve** in the Field panel to hand the rest to the AI and see it finish, then **Fight again**. |
-| **Quick Battle** | A preset 4-v-4 action, *The Farmhouse*: a capture objective on a raised terrace. Ideal for testing combat and the AI. |
-| **Drill Square** | A guided exercise that teaches the turn, Orders Tempo, the Articles of War and Drill in one pass. |
-
-To play the **campaign**, open the **Officers' Mess**, take a contract, and the
-Field deploys you onto that contract's battle map. You start with the
-deterministic demo company, *The Greycoats* (day 12).
-
-The campaign saves itself after every change; the **Saves** screen adds slots
-and JSON export/import.
+The campaign saves itself after every change; the camp's **Saves** screen adds
+manual slots and JSON export/import.
 
 ---
 
@@ -301,15 +309,20 @@ want to keep playing.
 
 ---
 
-## 9. Quick Battle, sandbox and the tutorial
+## 9. Scenarios — the sandbox scenes
 
-- **Field (sandbox).** An annihilation action with a **Resolve** button and a
-  restart. Good for experimenting with orders and the AI.
-- **Quick Battle.** A preset 4-v-4 capture action on the farmhouse board. Also
-  has **Resolve** and a restart.
+These are **development tools**, not part of the game: they live in the camp
+under **Scenarios** so the player's navigation stays about the campaign.
+
+- **Sandbox Field.** *The River Ford*, an annihilation action with a **Resolve**
+  button and a restart. Good for experimenting with orders and the AI.
+- **Quick Battle.** A preset 4-v-4 action, *The Farmhouse*: a capture objective on
+  a raised terrace, with a standing order in force. Also has **Resolve** and a
+  restart. Ideal for trying Volleys, order cards, General Orders and the Provost.
 - **Drill Square.** A guided lesson: select and march, give an order, read the
   Orders Tempo, acknowledge the standing orders, and watch Drill train a
   kit-bound ability.
+- **Lobby.** The lockstep skirmish harness (deterministic netcode groundwork).
 
 ---
 

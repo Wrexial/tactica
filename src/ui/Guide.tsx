@@ -22,6 +22,7 @@ interface GuideSection {
 
 /** The sections, in reading order. */
 const SECTIONS: readonly GuideSection[] = [
+  { id: "shape", title: "guide.shape.title", body: "guide.shape.body" },
   { id: "field", title: "guide.field.title", body: "guide.field.body" },
   { id: "controls", title: "guide.controls.title", body: "guide.controls.body" },
   { id: "turn", title: "guide.turn.title", body: "guide.turn.body" },

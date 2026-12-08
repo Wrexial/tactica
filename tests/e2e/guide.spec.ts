@@ -18,6 +18,7 @@ test("opens the Field Manual, shows every section and returns to the field", asy
   await expect(page.getByTestId("guide-screen")).toBeVisible();
 
   for (const id of [
+    "shape",
     "field",
     "controls",
     "turn",

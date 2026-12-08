@@ -559,6 +559,35 @@ turn) remain rules-and-tests only — the order cards are the live way to change
 posting — and the campaign's own mid-battle reward bookkeeping (per-action XP)
 stays a decision (D30).
 
+## D34 — One game: the campaign is the product (T193/T194)
+
+The build had grown a **collection of systems in tabs** — a demo Field, a Quick
+Battle, a campaign, and four camp screens duplicated both in the top navigation
+and inside the camp suite. That is a development harness; a player meeting it
+cannot tell what the game is.
+
+The consolidation:
+
+- **The campaign is the game.** The build boots into it, and with no contract
+  taken the Field shows a **briefing** (company, day, war chest, the day's
+  posting, the Mess as the next step) rather than a commandable board with
+  nothing behind it. The bottom dock steps aside so no order can be issued into
+  an empty campaign.
+- **Four places, not ten.** Field · Camp · Field Manual · Settings. Every camp
+  screen lives in the camp's sidebar, which gains **Saves** and **Scenarios**.
+- **Nothing was deleted.** The sandbox scenes are honest development tools, so
+  they moved behind the camp's Scenarios screen (Quick Battle, Sandbox Field,
+  Drill Square, Lobby) and the guide describes them as such. The campaign's demo
+  company stayed and became a genuine roster: its sergeant now carries an
+  attached post and trained kit, so the barracks, the Drill ledger and the Field
+  describe the same soldier.
+
+One knock-on worth recording: the e2e suite had been reaching camp screens
+through the top tabs, so the consolidation rewrote the navigation half of it
+(`openCamp`, `openScenario`, `openSandbox` helpers) and every battlefield spec
+now opens the sandbox explicitly. That is the right shape — a spec should travel
+the way a player does.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
