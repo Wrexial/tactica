@@ -449,6 +449,34 @@ the Provost's casualty clearing (never called), per-action XP/Drill (the
 campaign still pays contract rewards), the elevation range bonus (no authored
 order opts in), and the field AI's use of Volleys and Guard Sorties.
 
+## T181 — the AI spends the Honour (measured)
+
+The field AI now enumerates a Volley (committing its whole pool) and a Guard
+Sortie (when the story has unlocked one and the pool holds ten). Measured on the
+T152 Quick Battle sweep, 8 seeds, before the scene was retuned:
+
+| Opening Honour        | Company / enemy wins |
+| --------------------- | -------------------- |
+| 3 each                | 0 / 8                |
+| 1 each                | 2 / 6                |
+| 3 company, 0 enemy    | 8 / 0                |
+| **2 company, 1 enemy** | **5 / 3** and 4 / 4 |
+
+Three Honour was a one-shot kill on both sides — `(10 + 4×3 + 2)/10` is ×2.4
+power on every shot of the firing line — so whichever line fired first won every
+seed. One each handed the defence the edge; three-versus-none made the company's
+first volley a free kill. Two against one restores the T152 contest: the
+protagonist is marginally favoured and the volley is a decision, not a decider.
+The Quick Battle scene's `SKIRMISH_STARTING_HONOUR` / `SKIRMISH_ENEMY_HONOUR`
+carry the values; the AI's assumed linker count
+(`DEFAULT_LINKERS_FOR_SCORING = 1`) is the other authored number.
+
+Two side effects worth recording: the AI now reads the battle's **own** posting
+(`state.rules.orders`) and Commissions by default, so it avoids breaches in an
+AI-driven battle without the caller re-supplying the day's Articles; and the
+whole-field valuation of a formation sums a per-foe forecast, so a Guard Sortie
+is scored on the damage it does across the line.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,

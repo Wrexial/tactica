@@ -136,7 +136,7 @@ const ENEMY_ROSTER: readonly PresetFighter[] = [
     power: "france",
     postId: "fusilier",
     stats: { hp: 58, mp: 16, atk: 12, def: 8, mag: 3, res: 4, spd: 30, move: 4, jump: 2 },
-    abilities: ["bayonet-charge", "volley-fire"],
+    abilities: ["bayonet-charge", "volley-fire", "massed-volley"],
   },
   {
     id: "skirmish-veteran",
@@ -183,11 +183,20 @@ function requireAbility(id: string): AbilityDef {
 /**
  * Honour a quick-battle soldier opens with. A campaign soldier earns Honour
  * from play (T175); the preset action has no earlier turns to earn it in, so the
- * quick battle hands the company three points each — enough to open a Volley and
- * well short of the ten a Guard Sortie costs, which is exactly the contrast the
- * scenario is there to show. Re-authored balance for a sandbox scene.
+ * quick battle hands every soldier **one** point — enough to open a single Volley
+ * at the minimum commitment (×1.6 power, D23) and far short of the ten a Guard
+ * Sortie costs, which is exactly the contrast the scene is there to show.
+ *
+ * Three points was the first attempt and it broke the T152 contest: the field AI
+ * now commits its whole pool (T181), and `(10 + 4×3 + 2)/10` made the opening
+ * Volley a one-shot kill, so whichever line fired first won every seed 8–0. Two
+ * against one leaves the volley a real decision rather than a decider: the
+ * measured splits are 5–3 and 4–4, recorded in `docs/BALANCE.md`.
  */
-export const SKIRMISH_STARTING_HONOUR = 3;
+export const SKIRMISH_STARTING_HONOUR = 2;
+
+/** The scratch force's opening Honour (T181); see {@link SKIRMISH_STARTING_HONOUR}. */
+export const SKIRMISH_ENEMY_HONOUR = 1;
 
 /** Build one soldier through the authored engine factory. */
 function buildFighter(fighter: PresetFighter, at: Coord, side: UnitSide, facing: Facing): Unit {
@@ -203,7 +212,11 @@ function buildFighter(fighter: PresetFighter, at: Coord, side: UnitSide, facing:
     stats: fighter.stats,
     hp: fighter.stats.hp,
     mp: fighter.stats.mp,
-    judgePoints: side === "company" ? SKIRMISH_STARTING_HONOUR : 0,
+    // T181 — **both** sides open with Honour, the company with one more. The
+    // field AI now opens Volleys, so a scene that armed only the company handed
+    // it a free kill per turn (8–0 in the T152 sweep); the preset matchup is
+    // meant to stay a contest, and a modest edge is the protagonist's.
+    judgePoints: side === "company" ? SKIRMISH_STARTING_HONOUR : SKIRMISH_ENEMY_HONOUR,
     abilities: fighter.abilities.map((abilityId) => ({
       abilityId: asAbilityId(abilityId),
       drill: 0,

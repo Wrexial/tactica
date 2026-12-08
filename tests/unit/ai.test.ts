@@ -67,8 +67,21 @@ import type { StatBlock } from "../../src/data/schema";
 import { createBattleOrders } from "../../src/engine/actions/orders";
 import type { ActionSpec } from "../../src/engine/actions/resolve";
 import { createBattle, step, type BattleState } from "../../src/engine/battle";
+import type { GuardSortieSpec } from "../../src/engine/actions/guardSortie";
+import type { VolleySpec } from "../../src/engine/actions/volley";
+import { GUARD_SORTIE_COST } from "../../src/engine/rules/honour";
+import { createArticlesField } from "../../src/engine/rules/noMansLand";
+import { honourOrderCandidates } from "../../src/ai/utility";
 import { coord, type Coord } from "../../src/engine/grid";
-import { asAbilityId, asConditionId, asPostId, asUnitId, type UnitId } from "../../src/engine/ids";
+import {
+  asAbilityId,
+  asConditionId,
+  asGuardSortieId,
+  asPostId,
+  asRegionId,
+  asUnitId,
+  type UnitId,
+} from "../../src/engine/ids";
 import { commission } from "../../src/engine/rules/articles";
 import { createTerrainMap } from "../../src/engine/terrain";
 import { createUnit, type Unit, type UnitInit } from "../../src/engine/unit";
@@ -1760,5 +1773,159 @@ describe("naive Ai", () => {
 
     const down = makeBattle([makeUnit(ACTOR_ID, coord(0, 0), "company", ACTOR_STATS, { hp: 0 })]);
     expect(() => chooseNaiveTurn(down, ACTOR_ID)).toThrow(NaiveAiError);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T181 — the AI spends its Honour
+ *
+ * The AI enumerated only `state.abilities`, so an AI-held soldier banked Honour
+ * from its lawful knockouts (T175) that it could never spend, and the headless
+ * sweeps never saw a Volley. These tests pin both Honour orders in the plan and
+ * the sameness of the command shape the engine accepts.
+ * ------------------------------------------------------------------------ */
+
+describe("the AI's Honour orders (T181)", () => {
+  const MASSED_VOLLEY: VolleySpec = {
+    id: asAbilityId("massed-volley"),
+    mpCost: 0,
+    chargeTime: 0,
+    range: 4,
+    power: 60,
+    target: "enemy",
+    effects: [{ kind: "steel", power: 60 }],
+  };
+  const OLD_GUARD: GuardSortieSpec = {
+    id: asAbilityId("old-guard"),
+    guardSortieId: asGuardSortieId("old-guard"),
+    mpCost: 0,
+    chargeTime: 0,
+    range: 1,
+    power: 0,
+    target: "enemy",
+    aoeShape: "field",
+    aoeSize: 0,
+    hitRate: 100,
+    effects: [{ kind: "steel", power: 40 }],
+  };
+
+  /** A battle with one Honour order available to the actor. */
+  function honourBattle(options: {
+    readonly honour: number;
+    readonly volleys?: readonly VolleySpec[];
+    readonly formations?: readonly GuardSortieSpec[];
+    readonly unlocked?: readonly string[];
+    readonly orders?: ReturnType<typeof createBattleOrders>;
+  }): BattleState {
+    const field = createArticlesField(asRegionId("blackwood"));
+    return createBattle(1815, {
+      map: MAP,
+      units: [
+        makeUnit(ACTOR_ID, coord(0, 0), "company", ACTOR_STATS, { judgePoints: options.honour }),
+        makeUnit(WEAK_ID, coord(3, 0), "enemy", { ...ENEMY_STATS, hp: 12, spd: 0 }),
+      ],
+      abilities: [MUSKET, BAYONET],
+      volleys: options.volleys ?? [],
+      guardSorties: options.formations ?? [],
+      rules: {
+        field,
+        orders: options.orders ?? createBattleOrders([]),
+        unlockedGuardSorties: (options.unlocked ?? []).map((id) => asGuardSortieId(id)),
+      },
+    });
+  }
+
+  it("opens a Volley rather than a plain shot when it holds Honour", () => {
+    const battle = honourBattle({ honour: 3, volleys: [MASSED_VOLLEY] });
+    const plan = chooseTurn(battle, ACTOR_ID);
+
+    expect(plan.commands.map((command) => command.kind)).toContain("volley");
+    const volley = plan.commands.find((command) => command.kind === "volley");
+    if (volley?.kind !== "volley") throw new Error("expected a volley command");
+    // D23 — more Honour is strictly more damage, so the AI commits the pool.
+    expect(volley.honour).toBe(3);
+    // The engine accepts exactly what the plan issues.
+    expect(step(battle, volley).rejection).toBeUndefined();
+  });
+
+  it("offers a formation when the pool is full and the story allows it", () => {
+    const battle = honourBattle({
+      honour: GUARD_SORTIE_COST,
+      formations: [OLD_GUARD],
+      unlocked: ["old-guard"],
+    });
+    // The formation is in the candidate set; a formation is whole-field, so it
+    // is scored against the entire hostile line rather than a chosen target.
+    const offered = honourOrderCandidates(battle, battle.units[0]!, battle.units[0]!.at);
+    expect(offered.map((entry) => entry.order.kind)).toEqual(["guardSortie"]);
+  });
+
+  it("calls a formation when it is the only order the soldier has", () => {
+    const formationsOnly = createBattle(1815, {
+      map: MAP,
+      units: [
+        makeUnit(ACTOR_ID, coord(0, 0), "company", ACTOR_STATS, {
+          judgePoints: GUARD_SORTIE_COST,
+        }),
+        makeUnit(WEAK_ID, coord(3, 0), "enemy", { ...ENEMY_STATS, hp: 12, spd: 0 }),
+      ],
+      guardSorties: [OLD_GUARD],
+      rules: {
+        field: createArticlesField(asRegionId("blackwood")),
+        orders: createBattleOrders([]),
+        unlockedGuardSorties: [asGuardSortieId("old-guard")],
+      },
+    });
+    const plan = chooseTurn(formationsOnly, ACTOR_ID);
+    expect(plan.commands.map((command) => command.kind)).toContain("guardSortie");
+    expect(step(formationsOnly, plan.commands[0]!).rejection).toBeUndefined();
+  });
+
+  it("never calls a formation the story has not unlocked", () => {
+    const battle = honourBattle({
+      honour: GUARD_SORTIE_COST,
+      formations: [OLD_GUARD],
+      unlocked: [],
+    });
+    const plan = chooseTurn(battle, ACTOR_ID);
+    expect(plan.commands.map((command) => command.kind)).not.toContain("guardSortie");
+  });
+
+  it("ignores the Honour orders with an empty pool", () => {
+    const battle = honourBattle({ honour: 0, volleys: [MASSED_VOLLEY] });
+    const plan = chooseTurn(battle, ACTOR_ID);
+    expect(plan.commands.map((command) => command.kind)).not.toContain("volley");
+  });
+
+  it("refuses a Volley that would break a forbidding Article", () => {
+    const posting = createBattleOrders([ARTICLES["no-fire"] as never]);
+    // The volley strikes with Steel and carries no element, so it breaches
+    // nothing — but the same test with a fire-element volley must be filtered.
+    const flaming: VolleySpec = {
+      ...MASSED_VOLLEY,
+      effects: [{ kind: "steel", power: 60, element: "fire" }],
+    };
+    const battle = honourBattle({ honour: 3, volleys: [flaming], orders: posting });
+    const plan = chooseTurn(battle, ACTOR_ID);
+    expect(plan.commands.map((command) => command.kind)).not.toContain("volley");
+  });
+
+  it("lets a commissioned soldier break the Article with a Volley", () => {
+    const flaming: VolleySpec = {
+      ...MASSED_VOLLEY,
+      effects: [{ kind: "steel", power: 60, element: "fire" }],
+    };
+    const battle = honourBattle({
+      honour: 3,
+      volleys: [flaming],
+      orders: createBattleOrders([ARTICLES["no-fire"] as never]),
+    });
+    const plan = chooseTurn(battle, ACTOR_ID, { commissions: [commission(ACTOR_ID)] });
+    expect(plan.commands.map((command) => command.kind)).toContain("volley");
+  });
+
+  it("keeps the same plan for the same battle (deterministic)", () => {
+    const battle = honourBattle({ honour: 3, volleys: [MASSED_VOLLEY] });
+    expect(chooseTurn(battle, ACTOR_ID)).toEqual(chooseTurn(battle, ACTOR_ID));
   });
 });

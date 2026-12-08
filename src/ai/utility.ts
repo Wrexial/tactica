@@ -94,11 +94,25 @@
 import type { ElementKey, WeaponType } from "../data/schema";
 import type { EnemyAiProfileDef } from "../data/enemies/profiles";
 import type { BattleOrders } from "../engine/actions/orders";
+import type { GuardSortieSpec } from "../engine/actions/guardSortie";
+import {
+  scaleVolleyPower,
+  scaleVolleySpec,
+  volleyLinkRange,
+  type VolleySpec,
+} from "../engine/actions/volley";
+import { GUARD_SORTIE_COST } from "../engine/rules/honour";
 import { canAfford, type ActionSpec } from "../engine/actions/resolve";
 import { findUnit, step, type BattleState } from "../engine/battle";
 import type { Command, Target } from "../engine/commands";
 import { coordEquals, manhattanDistance, type Coord } from "../engine/grid";
-import { asArticleId, type AbilityId, type ArticleId, type UnitId } from "../engine/ids";
+import {
+  asArticleId,
+  type AbilityId,
+  type ArticleId,
+  type GuardSortieId,
+  type UnitId,
+} from "../engine/ids";
 import { findPath, reachableWithin } from "../engine/pathfinding";
 import { blocksSightAt, heightAt } from "../engine/terrain";
 import {
@@ -723,11 +737,27 @@ export interface UtilityCandidate {
   readonly abilityId: AbilityId | null;
   /** The order's target, when {@link abilityId} is set. */
   readonly target: Target | null;
+  /**
+   * The **Honour order** this candidate issues, when it is one (T181): a Volley
+   * with its commitment, or a Guard Sortie. `null` for every ordinary action,
+   * march and hold, which is why the rest of the scorer needs no special case.
+   */
+  readonly honourOrder: HonourOrder | null;
   /** What the candidate intends to do. */
   readonly intent: UtilityIntent;
   /** The full scoring breakdown. */
   readonly score: CandidateScore;
 }
+
+/** The Honour order a candidate would issue (T181). */
+export type HonourOrder =
+  | {
+      readonly kind: "volley";
+      readonly abilityId: AbilityId;
+      /** Honour committed; the whole pool, per D23's "more Honour, more damage". */
+      readonly honour: number;
+    }
+  | { readonly kind: "guardSortie"; readonly guardSortieId: GuardSortieId };
 
 /** Inputs to {@link scoreCandidate}, gathered so the function stays pure. */
 interface ScoreInputs {
@@ -969,6 +999,140 @@ function selectCandidate(
  * ------------------------------------------------------------------------ */
 
 /** Build the real, replayable command log for a winning candidate. */
+/**
+ * The **Honour orders** an AI soldier may consider at `destination` (T181).
+ *
+ * Honour is earned from play (T175) and spent on Volleys and Guard Sorties
+ * (T177), so an AI that never enumerates them banks a pool it can never use. The
+ * two orders are enumerated here with the same rules the player's controller
+ * applies:
+ *
+ * - a **Volley** needs the battle's catalogue entry, at least one Honour, and
+ *   the whole pool is committed — D23 makes every point worth +40% power on
+ *   every shot, so committing all of it is the dominant play;
+ * - a **Guard Sortie** needs its spec, the story unlock (T172) and the fixed ten
+ *   Honour.
+ *
+ * A soldier that took a march this turn has spent the free move but still owns
+ * its act, so both remain available; a soldier that was placed by a previewed
+ * march is judged against the placement, exactly as its actions are.
+ */
+export function honourOrderCandidates(
+  state: BattleState,
+  actor: Unit,
+  destination: Coord,
+): readonly { readonly order: HonourOrder; readonly spec: UtilityAbilitySpec }[] {
+  if (actor.judgePoints < 1) return [];
+  const placed = withUnitAt(state, actor, destination);
+  const placedActor = requireUnit(placed, actor.id, "soldier");
+  const results: { order: HonourOrder; spec: UtilityAbilitySpec }[] = [];
+
+  for (const spec of Object.values(state.volleys)) {
+    if (placedActor.judgePoints < 1) break;
+    const honour = placedActor.judgePoints;
+    const linkers = volleyLinkRange(spec) > 0 ? DEFAULT_LINKERS_FOR_SCORING : 0;
+    results.push({
+      order: { kind: "volley", abilityId: spec.id, honour },
+      spec: honourOrderSpec(spec, honour, linkers),
+    });
+  }
+
+  const unlocked = state.rules.unlockedGuardSorties;
+  const honour = placedActor.judgePoints;
+  for (const spec of Object.values(state.guardSorties)) {
+    if (honour < GUARD_SORTIE_COST) break;
+    if (!unlocked.some((id) => id === spec.guardSortieId)) continue;
+    results.push({
+      order: { kind: "guardSortie", guardSortieId: spec.guardSortieId },
+      spec: honourOrderSpec(spec, honour, 0),
+    });
+  }
+
+  return results;
+}
+
+/**
+ * Present a Volley or Guard Sortie spec to the forecast, which reads an
+ * {@link ActionSpec}. A Volley's chain damage is *not* modelled here — the
+ * forecast scores one participant's shot — so the AI treats a volley as the
+ * heavier single shot it is, and the commitment bonus arrives through the
+ * scaled power below rather than through a special case in the scorer.
+ */
+function honourOrderSpec(
+  spec: VolleySpec | GuardSortieSpec,
+  honour: number,
+  linkers: number,
+): UtilityAbilitySpec {
+  if (isVolleySpec(spec)) {
+    // The forecast reads `power`, so the D23 multiplier is folded into it here
+    // and the scorer needs no special case: a committed volley is simply a
+    // heavier shot. Chaining allies are counted, not fired.
+    const scaled = scaleVolleyPower(spec.power, honour, linkers);
+    return { ...spec, power: scaled, effects: scaleVolleySpec(spec, honour, linkers).effects };
+  }
+  return { ...spec, effects: [...spec.effects] };
+}
+
+/**
+ * Forecast a **whole-field** formation (T181): the per-foe forecasts merged into
+ * one, so a Guard Sortie is valued by the damage it does across the entire
+ * hostile line rather than to a single target. The forecast's own shape already
+ * carries a target list, so this sums the hostile entries and keeps the primary
+ * (first) target's odds for the display fields.
+ */
+function wholeFieldForecast(
+  state: BattleState,
+  actor: Unit,
+  spec: UtilityAbilitySpec,
+  options: UtilityOptions,
+): ReturnType<typeof forecastAbility> {
+  let merged: ReturnType<typeof forecastAbility> | null = null;
+  for (const foe of state.units) {
+    if (isOutOfAction(foe) || !isEnemyTarget(actor, foe)) continue;
+    const one = forecastAbility(
+      state,
+      actor,
+      spec,
+      { kind: "unit", unitId: foe.id },
+      options.forecast,
+    );
+    if (!one.ok || one.targets.length === 0) continue;
+    if (merged === null) {
+      merged = { ...one, targets: [...one.targets] };
+      continue;
+    }
+    merged = {
+      ...merged,
+      targets: [...merged.targets, ...one.targets],
+      expectedDamage: merged.expectedDamage + one.expectedDamage,
+      damage: merged.damage + one.damage,
+      reactions: [...merged.reactions, ...one.reactions],
+    };
+  }
+  // An empty field is not a target: the caller skips a formation with nothing
+  // to strike, so this only runs with at least one foe.
+  if (merged === null) {
+    throw new AiError(`${spec.id} has no enemy to strike, which the caller must prevent`);
+  }
+  return merged;
+}
+
+/**
+ * How many chaining allies the AI **assumes** when it values a Volley (T181).
+ *
+ * The forecaster resolves one participant's shot, so a volley's firing line is
+ * worth a flat bonus rather than a per-ally simulation: one assumed linker is
+ * the conservative reading of "adjacent allies chain in" (a volley with no
+ * neighbour is still the initiator's shot). Authored balance data, recorded in
+ * `docs/BALANCE.md`.
+ */
+export const DEFAULT_LINKERS_FOR_SCORING = 1;
+
+/** Whether a catalogue entry is a Volley (it carries the chain range field). */
+function isVolleySpec(spec: VolleySpec | GuardSortieSpec): spec is VolleySpec {
+  return "linkRange" in spec || !("guardSortieId" in spec);
+}
+
 function commandsFor(state: BattleState, actor: Unit, candidate: UtilityCandidate): Command[] {
   const commands: Command[] = [];
 
@@ -986,7 +1150,25 @@ function commandsFor(state: BattleState, actor: Unit, candidate: UtilityCandidat
     });
   }
 
-  if (candidate.abilityId !== null && candidate.target !== null) {
+  if (candidate.honourOrder !== null) {
+    // A Honour order closes the turn exactly as an action does (T177); it costs
+    // no Élan but its Honour was priced by the scorer.
+    if (candidate.honourOrder.kind === "volley") {
+      commands.push({
+        kind: "volley",
+        unitId: actor.id,
+        abilityId: candidate.honourOrder.abilityId,
+        target: candidate.target ?? { kind: "self" },
+        honour: candidate.honourOrder.honour,
+      });
+    } else {
+      commands.push({
+        kind: "guardSortie",
+        unitId: actor.id,
+        guardSortieId: candidate.honourOrder.guardSortieId,
+      });
+    }
+  } else if (candidate.abilityId !== null && candidate.target !== null) {
     commands.push({
       kind: "act",
       unitId: actor.id,
@@ -1132,9 +1314,15 @@ export function chooseTurn(
   const actor = requireUnit(state, unitId, "soldier");
   const weights = resolveWeights(options);
   const specs = abilitySpecs(state, options);
+  // T181 — the posting the battle actually judges against (T172) is the default,
+  // so an AI-driven battle avoids breaches without every caller re-supplying the
+  // day's Articles. An explicit `options.orders` still wins (a forecast pinned
+  // to a different day). The same goes for the Commissions on the field.
+  const orders = options.orders ?? state.rules.orders;
+  const commissions = options.commissions ?? state.rules.commissions;
   // A commissioned soldier answers to no standing order: it may bank
   // Reprimands freely, so the breach filter is bypassed for it (T059/T096).
-  const commissioned = isCommissioned(options.commissions, actor.id);
+  const commissioned = isCommissioned(commissions, actor.id);
 
   const destinations = boundDestinations(destinationsFor(state, actor), options.maxDestinations);
   const origin: Coord = { x: actor.at.x, y: actor.at.y };
@@ -1157,7 +1345,7 @@ export function chooseTurn(
       // Judge the order (and the march to reach it) before aiming it, so an
       // unlawful action is never even targeted at a foe.
       const breaches = articleBreaches(
-        options.orders,
+        orders,
         articleSubjectForCandidate(placedActor, spec, moved),
       );
       if (!commissioned && breaches.length > 0) continue;
@@ -1174,6 +1362,7 @@ export function chooseTurn(
           moveCost: destination.cost,
           abilityId: spec.id,
           target,
+          honourOrder: null,
           intent: "act",
           score: scoreCandidate({
             state: placedState,
@@ -1194,14 +1383,101 @@ export function chooseTurn(
       }
     }
 
+    // T181 — the Honour orders: a Volley (aimed like any action) and a Guard
+    // Sortie (whole field, so no target to choose). Both are judged against the
+    // posting exactly as an action is, so a Volley that would breach an Article
+    // is discarded rather than fired.
+    for (const option of honourOrderCandidates(state, actor, destination.at)) {
+      const breaches = articleBreaches(
+        orders,
+        articleSubjectForCandidate(placedActor, option.spec, moved),
+      );
+      if (!commissioned && breaches.length > 0) continue;
+
+      if (option.order.kind === "guardSortie") {
+        // A formation strikes every enemy, so it carries one candidate: the
+        // forecast is run against the whole hostile line's primary target.
+        const foe = state.units.find(
+          (unit) => isEnemyTarget(placedActor, unit) && !isOutOfAction(unit),
+        );
+        if (foe === undefined) continue;
+        const target: Target = { kind: "unit", unitId: foe.id };
+        const forecast = forecastAbility(
+          placedState,
+          placedActor,
+          option.spec,
+          target,
+          options.forecast,
+        );
+        if (!forecast.ok) continue;
+        consider({
+          unitId: actor.id,
+          destination: destination.at,
+          moveCost: destination.cost,
+          abilityId: null,
+          target,
+          honourOrder: option.order,
+          intent: "act",
+          score: scoreCandidate({
+            state: placedState,
+            actor: placedActor,
+            origin,
+            destination: destination.at,
+            moveCost: destination.cost,
+            exposure,
+            intent: "act",
+            forecast: wholeFieldForecast(placedState, placedActor, option.spec, options),
+            breaches,
+            weights,
+            evaluation: evaluateAbility(placedState, option.spec, forecast),
+            elanPenalty: 0,
+            chargeTime: option.spec.chargeTime,
+          }),
+        });
+        continue;
+      }
+
+      for (const target of targetSelections(placedState, placedActor, option.spec)) {
+        const forecast = forecastAbility(
+          placedState,
+          placedActor,
+          option.spec,
+          target,
+          options.forecast,
+        );
+        if (!forecast.ok || forecast.targets.length === 0) continue;
+        consider({
+          unitId: actor.id,
+          destination: destination.at,
+          moveCost: destination.cost,
+          abilityId: null,
+          target,
+          honourOrder: option.order,
+          intent: "act",
+          score: scoreCandidate({
+            state: placedState,
+            actor: placedActor,
+            origin,
+            destination: destination.at,
+            moveCost: destination.cost,
+            exposure,
+            intent: "act",
+            forecast,
+            breaches,
+            weights,
+            evaluation: evaluateAbility(placedState, option.spec, forecast),
+            elanPenalty: 0,
+            chargeTime: option.spec.chargeTime,
+          }),
+        });
+      }
+    }
+
     // A pure advance: evaluate the ground without an order, so a soldier with
     // no shot still closes on the enemy (or avoids an exposed field). A march
     // alone can still breach a "no movement" order, so it is judged too.
     if (!state.hasMovedThisTurn && destination.cost > 0) {
-      const breaches = articleBreaches(
-        options.orders,
-        articleSubjectForCandidate(placedActor, null, true),
-      );
+      const breaches = articleBreaches(orders, articleSubjectForCandidate(placedActor, null, true));
       if (commissioned || breaches.length === 0) {
         consider({
           unitId: actor.id,
@@ -1209,6 +1485,7 @@ export function chooseTurn(
           moveCost: destination.cost,
           abilityId: null,
           target: null,
+          honourOrder: null,
           intent: "advance",
           score: scoreCandidate({
             state: placedState,
@@ -1239,6 +1516,7 @@ export function chooseTurn(
     moveCost: 0,
     abilityId: null,
     target: null,
+    honourOrder: null,
     intent: "hold",
     score: scoreCandidate({
       state,
@@ -1268,6 +1546,7 @@ export function chooseTurn(
       moveCost: 0,
       abilityId: null,
       target: null,
+      honourOrder: null,
       intent: "wait",
       score: scoreCandidate({
         state,

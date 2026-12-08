@@ -2151,6 +2151,97 @@ actually meet, recording each new rule where the numbers live.
 
 ---
 
+## Phase 30 — Close the last gaps
+
+Phase 29 wired the Articles, the Provost, Honour, Volleys, Guard Sorties, the
+speed/control conditions and the lawless aftermath. Six designed systems still
+sit at the edge of the loop. Three of them are real missing wiring (order cards,
+Commissions, the field AI's use of the Honour orders), one is a data omission
+(the elevation range bonus), and two turn out to be **decisions rather than
+gaps** — casualty clearing is superseded by T146 and per-action XP is a
+deliberate scope call — so this phase retires them honestly rather than
+pretending they are pending.
+
+### T181 — Let the field AI open a Volley and call a formation
+- status: done
+- deps: [T178]
+- files: src/ai/utility.ts, tests/unit/ai.test.ts, tests/unit/balanceBaseline.test.ts
+- verify: npm run test -- --run tests/unit/ai.test.ts tests/unit/balanceBaseline.test.ts
+- done: The utility AI considers a Volley for a soldier holding Honour and a Guard Sortie when the pool is full and the story allows it, scoring both against its ordinary actions by expected damage (a Volley is judged against the posting like any action, and a formation is valued across the whole hostile line), emitting the same `volley`/`guardSortie` commands a player issues, so a headless battle spends the Honour it banks.
+
+Honour is earned and spent in a live battle (T175/T177) and the player can issue
+both orders (T178), but `src/ai/utility.ts` only ever enumerates `state.abilities`
+— so an AI-held soldier banks Honour it can never spend, and the headless
+balance sweeps never see a Volley. Enumerate the battle's volley and formation
+catalogues the way the AI enumerates actions, score them with the existing
+expected-damage terms, and keep the article-awareness rule it already applies to
+actions. Measure the Quick Battle baseline before and after and record the
+delta in `docs/BALANCE.md`.
+
+### T182 — Author the elevation range bonus
+- status: todo
+- deps: []
+- files: src/data/abilities/*.ts, tests/unit/ability.test.ts, tests/unit/content.test.ts
+- verify: npm run test -- --run tests/unit/ability.test.ts tests/unit/content.test.ts
+- done: The long-range marksman and artillery orders opt into the targeting rule's downhill reach (`elevationBonus: true`), a test shows such an order can reach one tile further from high ground while a bayonet charge cannot, and the content test pins that every order with a reach of four or more opts in.
+
+`abilityRangeProfile` already supports extra downhill reach for orders that ask
+for it, and nothing authored asks. This is content, not engine: mark the orders
+whose fiction is "the high ground command the ground below" and prove the rule
+fires. Keep the choice authored per ability so a short-range order never
+silently gains reach.
+
+### T183 — Award Commissions from Regimental Honours
+- status: todo
+- deps: [T174]
+- files: src/engine/company.ts, src/app/campaign.ts, src/app/campaignController.ts, src/ui/Menus.tsx, src/i18n/index.ts, tests/unit/company.test.ts, tests/unit/campaign.test.ts
+- verify: npm run test -- --run tests/unit/company.test.ts tests/unit/campaign.test.ts
+- done: A company can spend one **Regimental Honour** to Commission a soldier (FFTA's hero medal), the Commission is stored on the company, rides into battle on `BattleState.rules.commissions` so the Provost honours it, and a soldier carrying one only ever draws a Reprimand; the Menus roll shows the award and refuses it when the war chest of honours is empty.
+
+`Commission` is a tested rules value (T059) and the Provost already shields its
+bearer from a Court-Martial (T174 reads `rules.commissions`), but nothing ever
+awards one: the campaign writes `{ commissions: [] }` into every battle. The
+mapping makes **Regimental Honours** the clan-title equivalent (mapping §1), so
+spending one to commission a hero is the retheme's own rule — record it as a
+decision. Store the awarded ids on the `Company` (a JSON-safe list like the
+roster), carry them into the deployment, and give the camp a way to award one.
+
+### T184 — Make the Order Cards a live order
+- status: todo
+- deps: [T172, T174]
+- files: src/engine/commands.ts, src/engine/battle.ts, src/engine/serialize.ts, src/data/orderCards.ts, src/app/battleSetup.ts, src/app/battleController.ts, src/ui/App.tsx, src/i18n/index.ts, tests/unit/battle.test.ts, tests/unit/battleController.test.ts
+- verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/battleController.test.ts
+- done: A `playOrderCard` command is a real order: the hero spends their turn to add a Standing Order or nullify an active Article, the posting (and the Provost's judgement of it) changes from that point on, a No-Man's Land refuses every card, the cards come from authored data and are carried into the battle, and the Orders band offers the affordable ones.
+
+`playOrderCard`, `applyStandingOrder`, `applyCounterOrder` and the General Orders
+privilege are all tested, and `BattleState.rules.orders` is the board a live
+battle judges against (T174) — but no command can change it, so a posting is
+immovable for a whole action. Add the command, validate it through
+`canPlayOrderCard`, carry an authored card pool into the battle, and give the
+player the order in the band.
+
+### T185 — Retire the two non-gaps
+- status: todo
+- deps: [T174]
+- files: docs/BALANCE.md, docs/HOW_TO_PLAY.md, src/ui/Guide.tsx, src/i18n/index.ts, src/engine/provost.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide stops listing "the Provost clearing casualties" and "per-action XP" as pending wiring, `docs/BALANCE.md` records why (T146 already lets the living walk over the fallen, and the campaign pays contract rewards by design), and the Provost's clearing helper is documented as a scenario tool rather than an unmet integration.
+
+Two entries on the "still rules-only" list are not work waiting to happen.
+`moveCasualty` clears a corpse off a tile, but T146 already stops out-of-action
+soldiers holding ground, so nothing is blocked. Per-action XP is a deliberate
+scope choice: the campaign pays the contract's authored reward. Saying so is
+more useful than leaving them on a to-do list for ever.
+
+### T186 — Update the guide and the balance record
+- status: todo
+- deps: [T181, T182, T183, T184, T185]
+- files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/ui/Guide.tsx, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The Field Manual and the player guide explain Commissions, order cards and the AI's use of the Honour orders, the not-yet-wired list is empty or names only what a decision keeps out, and `docs/BALANCE.md` carries the decisions this phase made (D30–D32) with the measured Quick Battle delta.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**
