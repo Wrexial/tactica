@@ -95,6 +95,8 @@ import { createBattleOrders, type BattleOrders } from "./actions/orders";
 import { createArticlesField, type Battlefield } from "./rules/noMansLand";
 import { executeGuardSortie, type GuardSortieSpec } from "./actions/guardSortie";
 import { executeVolley, type VolleySpec } from "./actions/volley";
+import { abilityRangeProfile } from "./actions/ability";
+import { resolveTargeting } from "./targeting";
 import type { Commissions } from "./rules/articles";
 import { judgeResolution } from "./actions/articles";
 import { GUARD_SORTIE_COST } from "./rules/honour";
@@ -934,6 +936,21 @@ export function validateCommand(state: BattleState, command: unknown): BattleRej
     }
     if (command.target.kind === "tile" && !isTargetableTile(state, command.target.at)) {
       return { reason: "invalid-target", message: "the target tile is outside the battlefield" };
+    }
+    // A Volley resolves through the same targeting pass as any action, so an
+    // aim with no eligible soldier in it is refused here rather than closing
+    // the turn on a volley that never fired.
+    const aim = resolveTargeting<Unit>(state.map, unit, state.units, command.target, {
+      target: spec.target,
+      range: abilityRangeProfile(spec),
+      aoeShape: spec.aoeShape ?? "single",
+      aoeSize: spec.aoeSize ?? 0,
+    });
+    if (!aim.ok) {
+      return {
+        reason: "invalid-target",
+        message: `the volley cannot be aimed there (${aim.reason})`,
+      };
     }
   }
 

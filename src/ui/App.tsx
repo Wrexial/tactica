@@ -3,10 +3,13 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   canEndTurn,
   chooseAction,
+  chooseGuardSortie,
+  chooseVolley,
   createBattleController,
   holdOrder,
   selectUnit,
   setCursor,
+  setVolleyHonour,
   waitOrder,
   type BattleController,
 } from "../app/battleController";
@@ -24,6 +27,7 @@ import {
 } from "../app/campaignController";
 import { campaignChapter, isCampaignConcluded } from "../app/campaign";
 import { createDemoBattle, DEMO_NAME, resolveDemoBattle } from "../app/demoScenario";
+import { GUARD_SORTIE_COST } from "../engine/rules/honour";
 import {
   createSkirmishBattle,
   fieldAiHoldsTurn,
@@ -1049,6 +1053,59 @@ export function App() {
                 </p>
               )}
             </section>
+            {/* T178 — the Honour commitment, shown while a Volley is aimed. It
+                sits outside the Orders band because aiming (`target`) hides the
+                orders list, and this is the one control the aim still needs. */}
+            {controller.pendingKind === "volley" && (
+              <section
+                className="command-band"
+                data-testid="volley-honour"
+                aria-label={t("hud.volleyHonour")}
+              >
+                <h3 className="command-band__title">{t("hud.volleyHonour")}</h3>
+                <div className="command-band__footer">
+                  <Tooltip
+                    side="top"
+                    bubbleTestId="volley-honour-help"
+                    label={t("hud.help.volleyHonour")}
+                  >
+                    <strong data-testid="volley-honour-value">{controller.pendingHonour}</strong>
+                  </Tooltip>
+                  <button
+                    type="button"
+                    className="action-menu__button"
+                    data-testid="volley-honour-less"
+                    aria-label={t("hud.volleyHonourLess")}
+                    onClick={() =>
+                      applyController(
+                        setVolleyHonour(
+                          controllerRef.current,
+                          controllerRef.current.pendingHonour - 1,
+                        ),
+                      )
+                    }
+                  >
+                    <span className="action-menu__name">−</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="action-menu__button"
+                    data-testid="volley-honour-more"
+                    aria-label={t("hud.volleyHonourMore")}
+                    onClick={() =>
+                      applyController(
+                        setVolleyHonour(
+                          controllerRef.current,
+                          controllerRef.current.pendingHonour + 1,
+                        ),
+                      )
+                    }
+                  >
+                    <span className="action-menu__name">+</span>
+                  </button>
+                </div>
+              </section>
+            )}
             {canEndTurn(controller) && (
               <section
                 className="command-band"
@@ -1100,6 +1157,84 @@ export function App() {
                     </li>
                   ))}
                 </ul>
+                {/* T178 — the Honour orders: the company's Volleys (which spend
+                    Honour and use the soldier's act) and the Guard Sortie (the
+                    fixed ten). Both are read from the battle's own catalogues,
+                    so a soldier with none is simply offered none. */}
+                {controller.volleys.length > 0 && (
+                  <>
+                    <h4 className="command-band__title">{t("hud.volleysHeading")}</h4>
+                    <ul className="command-band__list">
+                      {controller.volleys.map((option) => (
+                        <li key={option.id}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`volley-info-${option.id}`}
+                            label={t("hud.help.volley")}
+                          >
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`volley-${option.id}`}
+                              data-affordable={option.affordable}
+                              disabled={!option.affordable}
+                              onClick={() =>
+                                applyController(chooseVolley(controllerRef.current, option.id))
+                              }
+                            >
+                              <span className="action-menu__name">
+                                {findAbility(option.id)?.name ?? option.id}
+                              </span>
+                              <span className="action-menu__cost">
+                                {option.affordable
+                                  ? t("hud.volleyCost", { amount: 1 })
+                                  : t("hud.volleyNoHonour")}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {controller.guardSorties.length > 0 && (
+                  <>
+                    <h4 className="command-band__title">{t("hud.guardSortiesHeading")}</h4>
+                    <ul className="command-band__list">
+                      {controller.guardSorties.map((option) => (
+                        <li key={option.id}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`guard-sortie-info-${option.id}`}
+                            label={t("hud.help.guardSortie")}
+                          >
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`guard-sortie-${option.id}`}
+                              data-affordable={option.affordable && option.unlocked}
+                              disabled={!option.affordable || !option.unlocked}
+                              onClick={() =>
+                                applyController(chooseGuardSortie(controllerRef.current, option.id))
+                              }
+                            >
+                              <span className="action-menu__name">{option.name}</span>
+                              <span className="action-menu__cost">
+                                {!option.unlocked
+                                  ? t("hud.guardSortieLocked")
+                                  : option.affordable
+                                    ? t("hud.guardSortieCost", { amount: GUARD_SORTIE_COST })
+                                    : t("hud.guardSortieShort", {
+                                        amount: GUARD_SORTIE_COST - option.honourHave,
+                                      })}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
                 {/* T140 — End Turn is an explicit `wait`, distinct from the
                     campaign Hold/Braced order. It stays available after a
                     march and when no action is affordable, so a soldier can

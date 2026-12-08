@@ -5,7 +5,9 @@ import {
   cancel,
   canEndTurn,
   chooseAction,
+  chooseGuardSortie,
   chooseTarget,
+  chooseVolley,
   commitMarch,
   confirmOrder,
   createBattleController,
@@ -16,15 +18,28 @@ import {
   planMove,
   selectUnit,
   setCursor,
+  setVolleyHonour,
   turnBudgetFor,
+  volley,
   waitOrder,
   type BattleController,
 } from "../../src/app/battleController";
+import type { GuardSortieSpec } from "../../src/engine/actions/guardSortie";
+import type { VolleySpec } from "../../src/engine/actions/volley";
+import { createProvost } from "../../src/engine/provost";
+import { createArticlesField, createFieldOrders } from "../../src/engine/rules/noMansLand";
 import { createBattle, findUnit, step, type BattleState } from "../../src/engine/battle";
 import { deserializeBattleState, serializeBattleState } from "../../src/engine/serialize";
 import type { ActionSpec } from "../../src/engine/actions/resolve";
 import { coord, type Coord } from "../../src/engine/grid";
-import { asAbilityId, asPostId, asUnitId, type UnitId } from "../../src/engine/ids";
+import {
+  asAbilityId,
+  asGuardSortieId,
+  asPostId,
+  asRegionId,
+  asUnitId,
+  type UnitId,
+} from "../../src/engine/ids";
 import { createTerrainMap, withTile, type TerrainMap } from "../../src/engine/terrain";
 import { createUnit, type Unit, type UnitInit } from "../../src/engine/unit";
 import type { StatBlock } from "../../src/data/schema";
@@ -741,5 +756,193 @@ describe("cursor, purity and determinism", () => {
   it("exposes a JSON-serialisable controller", () => {
     const controller = selected();
     expect(JSON.parse(JSON.stringify(controller))).toEqual(controller);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T178 — the Honour orders from the controller
+ *
+ * T177 made a Volley and a Guard Sortie legal commands; the controller still
+ * had no intent that could build either, so the Orders band could not offer
+ * them. These tests pin the staged plan, the Honour commitment and the exact
+ * command each one dispatches.
+ * ------------------------------------------------------------------------ */
+
+const MASSED_VOLLEY: VolleySpec = {
+  id: asAbilityId("massed-volley"),
+  mpCost: 0,
+  chargeTime: 0,
+  range: 5,
+  power: 60,
+  target: "enemy",
+  effects: [{ kind: "steel", power: 60 }],
+};
+
+const OLD_GUARD: GuardSortieSpec = {
+  id: asAbilityId("old-guard"),
+  guardSortieId: asGuardSortieId("old-guard"),
+  mpCost: 0,
+  chargeTime: 0,
+  range: 1,
+  power: 0,
+  target: "enemy",
+  aoeShape: "field",
+  aoeSize: 0,
+  hitRate: 100,
+  effects: [{ kind: "steel", power: 40 }],
+};
+
+/** A battle with the Honour orders catalogued, a Provost and a full posting. */
+function honourBattle(options: {
+  readonly honour: number;
+  readonly unlocked?: readonly string[];
+  readonly withGuardSortie?: boolean;
+}): BattleState {
+  const field = createArticlesField(asRegionId("blackwood"));
+  return createBattle(1815, {
+    map: MAP,
+    units: [
+      makeUnit(ACTOR, coord(0, 0), { judgePoints: options.honour }),
+      makeUnit(FOE, coord(3, 0), { side: "enemy", stats: { ...BASE_STATS, spd: 0 } }),
+      createProvost({ id: asUnitId("provost"), power: "france", at: coord(5, 3) }),
+    ],
+    abilities: [RIFLE, ADVANCE],
+    volleys: [MASSED_VOLLEY],
+    guardSorties: options.withGuardSortie === false ? [] : [OLD_GUARD],
+    rules: {
+      field,
+      orders: createFieldOrders(field, []),
+      unlockedGuardSorties: (options.unlocked ?? ["old-guard"]).map((id) => asGuardSortieId(id)),
+    },
+  });
+}
+
+function honourController(options: Parameters<typeof honourBattle>[0]): BattleController {
+  return selectUnit(createBattleController(honourBattle(options)), ACTOR);
+}
+
+describe("the Honour orders (T178)", () => {
+  it("offers the battle's Volleys and Guard Sorties on a fresh turn", () => {
+    const controller = honourController({ honour: 3 });
+    expect(controller.volleys.map((option) => option.id)).toEqual(["massed-volley"]);
+    expect(controller.volleys[0]?.affordable).toBe(true);
+    expect(controller.volleys[0]?.honourCap).toBe(3);
+    expect(controller.guardSorties.map((option) => option.id)).toEqual(["old-guard"]);
+    // Three Honour is short of the fixed ten, so the formation is listed but
+    // not callable — the player can see what the story will give them.
+    expect(controller.guardSorties[0]?.affordable).toBe(false);
+    expect(controller.guardSorties[0]?.honourHave).toBe(3);
+    expect(controller.guardSorties[0]?.unlocked).toBe(true);
+    expect(controller.guardSorties[0]?.name).toBe("The Old Guard");
+  });
+
+  it("offers no Volley to a soldier with no Honour", () => {
+    const controller = honourController({ honour: 0 });
+    expect(controller.volleys).toHaveLength(1);
+    expect(controller.volleys[0]?.affordable).toBe(false);
+  });
+
+  it("stages a Volley with one Honour and lets the player raise it", () => {
+    const staged = chooseVolley(honourController({ honour: 3 }), MASSED_VOLLEY.id);
+    expect(staged.phase).toBe("target");
+    expect(staged.pendingKind).toBe("volley");
+    expect(staged.pendingHonour).toBe(1);
+    expect(staged.targetTiles.length).toBeGreaterThan(0);
+
+    expect(setVolleyHonour(staged, 3).pendingHonour).toBe(3);
+    // The commitment is clamped to the pool, and never below one.
+    expect(setVolleyHonour(staged, 99).pendingHonour).toBe(3);
+    expect(setVolleyHonour(staged, 0).pendingHonour).toBe(1);
+  });
+
+  it("dispatches one `volley` command and spends the Honour", () => {
+    const fired = volley(
+      honourController({ honour: 3 }),
+      MASSED_VOLLEY.id,
+      { kind: "unit", unitId: FOE },
+      2,
+    );
+
+    expect(fired.lastRejection).toBeNull();
+    expect(fired.lastCommands).toEqual([
+      {
+        kind: "volley",
+        unitId: ACTOR,
+        abilityId: MASSED_VOLLEY.id,
+        target: { kind: "unit", unitId: FOE },
+        honour: 2,
+      },
+    ]);
+    expect(findUnit(fired.battle, ACTOR)?.judgePoints).toBe(1);
+    expect(fired.lastEvents.map((event) => event.kind)).toContain("volleyStarted");
+  });
+
+  it("refuses a Volley the soldier cannot fund", () => {
+    const refused = chooseVolley(honourController({ honour: 0 }), MASSED_VOLLEY.id);
+    expect(refused.lastRejection?.reason).toBe("insufficient-honour");
+    expect(refused.phase).toBe("command");
+  });
+
+  it("stages a Guard Sortie with no targeting step and dispatches it", () => {
+    const staged = chooseGuardSortie(
+      honourController({ honour: 10 }),
+      asGuardSortieId("old-guard"),
+    );
+    expect(staged.phase).toBe("confirm");
+    expect(staged.pendingKind).toBe("guardSortie");
+    expect(staged.pendingGuardSortieId).toBe("old-guard");
+
+    const called = confirmOrder(staged);
+    expect(called.lastRejection).toBeNull();
+    expect(called.lastCommands).toEqual([
+      { kind: "guardSortie", unitId: ACTOR, guardSortieId: asGuardSortieId("old-guard") },
+    ]);
+    expect(findUnit(called.battle, ACTOR)?.judgePoints).toBe(0);
+    expect(called.lastEvents.map((event) => event.kind)).toContain("guardSortieCalled");
+  });
+
+  it("refuses a formation the story has not unlocked, and one too dear to call", () => {
+    const locked = chooseGuardSortie(
+      honourController({ honour: 10, unlocked: [] }),
+      asGuardSortieId("old-guard"),
+    );
+    expect(locked.lastRejection?.reason).toBe("guard-sortie-locked");
+
+    const short = chooseGuardSortie(honourController({ honour: 9 }), asGuardSortieId("old-guard"));
+    expect(short.lastRejection?.reason).toBe("insufficient-honour");
+  });
+
+  it("backs out of a Guard Sortie confirm to the orders list", () => {
+    const staged = chooseGuardSortie(
+      honourController({ honour: 10 }),
+      asGuardSortieId("old-guard"),
+    );
+    const backed = cancel(staged);
+    expect(backed.phase).toBe("command");
+    expect(backed.pendingKind).toBeNull();
+    expect(backed.pendingGuardSortieId).toBeNull();
+  });
+
+  it("drops the commitment when a Volley aim is cancelled", () => {
+    const staged = chooseVolley(honourController({ honour: 3 }), MASSED_VOLLEY.id);
+    const raised = setVolleyHonour(staged, 3);
+    const backed = cancel(raised);
+    expect(backed.phase).toBe("command");
+    expect(backed.pendingKind).toBeNull();
+    expect(backed.pendingHonour).toBe(0);
+  });
+
+  it("refuses both Honour orders once the act slot is spent", () => {
+    // The controller's budget mirrors the engine's own flags (T141); a turn with
+    // no act left must offer neither a Volley nor a formation.
+    const fresh = honourController({ honour: 10 });
+    const spent: BattleController = {
+      ...fresh,
+      turnBudget: { ...fresh.turnBudget, canAct: false },
+    };
+    expect(chooseVolley(spent, MASSED_VOLLEY.id).lastRejection?.reason).toBe("already-acted");
+    expect(chooseGuardSortie(spent, asGuardSortieId("old-guard")).lastRejection?.reason).toBe(
+      "already-acted",
+    );
   });
 });

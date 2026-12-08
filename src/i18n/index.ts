@@ -202,6 +202,22 @@ const en = {
   "hud.endTurn": "End Turn",
   "hud.endTurnHint": "Pass",
   "hud.elanCost": "Élan {amount}",
+  "hud.volleysHeading": "Volleys",
+  "hud.volleyCost": "Honour {amount}",
+  "hud.volleyHonour": "Honour committed",
+  "hud.volleyHonourMore": "Commit more Honour",
+  "hud.volleyHonourLess": "Commit less Honour",
+  "hud.volleyNoHonour": "No Honour to commit",
+  "hud.guardSortiesHeading": "Guard Sorties",
+  "hud.guardSortieCost": "Honour {amount}",
+  "hud.guardSortieLocked": "Not yet unlocked",
+  "hud.guardSortieShort": "{amount} Honour short",
+  "hud.help.volley":
+    "A Volley is the company's massed fire: it spends Honour, every adjacent ally chains in, and more committed Honour means more damage. It uses the soldier's act.",
+  "hud.help.volleyHonour":
+    "How much Honour to commit. Each point raises the volley's damage; the soldier cannot commit more than they hold.",
+  "hud.help.guardSortie":
+    "Call a national elite formation. It costs the full ten Honour, strikes every enemy and cannot be evaded. Formations unlock through the story.",
   "hud.battleLog": "Battle log",
   "hud.battleLogLabel": "Battle animations",
   "hud.ordersLabel": "Orders",

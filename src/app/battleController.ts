@@ -75,6 +75,8 @@
  */
 
 import { actionSpecOf, type ActionSpec } from "../engine/actions/resolve";
+import type { GuardSortieSpec } from "../engine/actions/guardSortie";
+import type { VolleySpec } from "../engine/actions/volley";
 import {
   beginBattle,
   findUnit,
@@ -86,10 +88,12 @@ import {
 import type { Command, Target } from "../engine/commands";
 import type { BattleEvent } from "../engine/events";
 import { inBounds, type Coord, type Facing } from "../engine/grid";
-import type { AbilityId, UnitId } from "../engine/ids";
+import type { AbilityId, GuardSortieId, UnitId } from "../engine/ids";
 import { findPath, reachableWithin, type ReachableTile } from "../engine/pathfinding";
 import { tilesInRange } from "../engine/targeting";
 import { isOutOfAction, type Unit } from "../engine/unit";
+import { GUARD_SORTIE_COST } from "../engine/rules/honour";
+import { GUARD_SORTIES, isGuardSortieKey, type GuardSortieKey } from "../data/guards";
 
 /* --------------------------------------------------------------------------
  * UI phases
@@ -125,6 +129,50 @@ export interface ActionOption {
   /** Whether the selected soldier can currently pay its Élan cost. */
   readonly affordable: boolean;
 }
+
+/**
+ * One **Volley** the selected soldier could open (T177/T178): FFTA's Combo,
+ * rethemed as the company's massed fire (mapping §6).
+ *
+ * A Volley is not an action: it lives in the soldier's own C-Ability slot, is
+ * catalogued apart from the action list, and commits **Honour** rather than
+ * Élan. The option therefore carries the Honour the soldier actually holds, so
+ * the menu can show the commitment and grey out a soldier with none.
+ */
+export interface VolleyOption {
+  /** The volley's ability id, as stored in the battle's volley catalogue. */
+  readonly id: AbilityId;
+  /** The resolved numbers the engine will use. */
+  readonly spec: VolleySpec;
+  /** Whether the soldier holds at least the one Honour a Volley needs. */
+  readonly affordable: boolean;
+  /** The largest commitment the soldier can currently pay (`0` when short). */
+  readonly honourCap: number;
+}
+
+/**
+ * One **Guard Sortie** the battle can call (T177/T178): FFTA's Totema, the
+ * national elite formation (mapping §4). The story gate is the battle's own
+ * unlocked list, so an unmet formation is still listed but not callable — the
+ * player can see what the campaign will eventually give them.
+ */
+export interface GuardSortieOption {
+  /** The formation's id, as stored in the battle's catalogue. */
+  readonly id: GuardSortieId;
+  /** The resolved spec the executor runs. */
+  readonly spec: GuardSortieSpec;
+  /** Whether the field's Honour pool can pay the fixed ten. */
+  readonly affordable: boolean;
+  /** The Honour the soldier holds, so the menu can show the shortfall. */
+  readonly honourHave: number;
+  /** Player-facing name of the formation (mapping §14 — the fiction). */
+  readonly name: string;
+  /** Whether the story has unlocked this formation (T062/T077). */
+  readonly unlocked: boolean;
+}
+
+/** Which family of order is currently staged, if any (T178). */
+export type PendingOrderKind = "act" | "volley" | "guardSortie";
 
 /**
  * One soldier's remaining per-turn budget (T141).
@@ -176,10 +224,24 @@ export interface BattleController {
   readonly moveRange: readonly ReachableTile[];
   /** The action menu for the selected soldier, in catalogue order. */
   readonly actions: readonly ActionOption[];
+  /** The Volleys the selected soldier could open (T178), in catalogue order. */
+  readonly volleys: readonly VolleyOption[];
+  /** The Guard Sorties the battle can call (T178), in catalogue order. */
+  readonly guardSorties: readonly GuardSortieOption[];
   /** The planned march (origin first), when a destination has been chosen. */
   readonly pendingPath: readonly Coord[] | null;
-  /** The chosen action id, when one is being aimed. */
+  /**
+   * The chosen action/volley id, when one is being aimed (T178). Kept under the
+   * one name so the targeting overlay has a single aim to preview; read
+   * {@link pendingKind} to know which family it belongs to.
+   */
   readonly pendingActionId: AbilityId | null;
+  /** Which family of order is staged, or `null` before one is chosen (T178). */
+  readonly pendingKind: PendingOrderKind | null;
+  /** The Honour committed to a staged Volley (T178); `0` for every other order. */
+  readonly pendingHonour: number;
+  /** The formation staged for a Guard Sortie (T178), if one is being confirmed. */
+  readonly pendingGuardSortieId: GuardSortieId | null;
   /** The chosen target, when one has been picked. */
   readonly pendingTarget: Target | null;
   /** Tiles the aimed action can reach; empty outside the `target` phase. */
@@ -246,6 +308,51 @@ export function actionOptionsFor(state: BattleState, unit: Unit): ActionOption[]
 }
 
 /**
+ * The Volleys the battle catalogues, with what the soldier can commit (T178).
+ *
+ * The catalogue is the battle's, not the soldier's (T177): membership already
+ * means "somebody in the company brought this C-Ability", and the Honour cap is
+ * what decides whether *this* soldier can open it. FFTA needs at least one
+ * Judge Point before a combo can fire, so a soldier with an empty pool is
+ * listed but unaffordable rather than hidden.
+ */
+export function volleyOptionsFor(state: BattleState, unit: Unit): VolleyOption[] {
+  return Object.values(state.volleys).map((spec) => ({
+    id: spec.id,
+    spec,
+    honourCap: unit.judgePoints,
+    affordable: unit.judgePoints >= 1,
+  }));
+}
+
+/**
+ * The Guard Sorties the battle catalogues and whether each is callable (T178).
+ *
+ * Unlike a Volley there is no target and no commitment to choose — the cost is
+ * the fixed ten Honour of FFTA's Totema (mapping §4) — so the option carries
+ * the story gate and the affordability and nothing else.
+ */
+export function guardSortieOptionsFor(state: BattleState, unit: Unit): GuardSortieOption[] {
+  return Object.values(state.guardSorties).map((spec) => ({
+    id: spec.guardSortieId,
+    spec,
+    affordable: unit.judgePoints >= GUARD_SORTIE_COST,
+    honourHave: unit.judgePoints,
+    unlocked: state.rules.unlockedGuardSorties.some((id) => id === spec.guardSortieId),
+    name: guardSortieName(spec.guardSortieId),
+  }));
+}
+
+/**
+ * The authored, player-facing name of a formation (mapping §14: the fiction is
+ * data, never an id). Falls back to the id so a spec authored outside
+ * `src/data/guards.ts` still renders something legible.
+ */
+function guardSortieName(id: GuardSortieId): string {
+  return isGuardSortieKey(id) ? GUARD_SORTIES[id as GuardSortieKey].name : id;
+}
+
+/**
  * The per-turn budget for `unitId`, derived from the engine flags that
  * `validateCommand` enforces (T141). This is the one place the overlay reads
  * move-once / act-once from, so it can never drift from the engine: a march is
@@ -298,8 +405,13 @@ function idleState(battle: BattleState): BattleController {
     turnBudget: { hasMoved: false, hasActed: false, canMove: false, canAct: false },
     moveRange: [],
     actions: [],
+    volleys: [],
+    guardSorties: [],
     pendingPath: null,
     pendingActionId: null,
+    pendingKind: null,
+    pendingHonour: 0,
+    pendingGuardSortieId: null,
     pendingTarget: null,
     targetTiles: [],
     cursor: null,
@@ -397,6 +509,10 @@ export function selectUnit(controller: BattleController, unitId: UnitId): Battle
     // hides its action menu — including when a mid-turn save is loaded here.
     moveRange: budget.canMove ? moveRangeFor(controller.battle, unit) : [],
     actions: budget.canAct ? actionOptionsFor(controller.battle, unit) : [],
+    // T178 — the Honour orders are offered on the same budget: a turn that has
+    // already acted hides its Volleys and formations along with its actions.
+    volleys: budget.canAct ? volleyOptionsFor(controller.battle, unit) : [],
+    guardSorties: budget.canAct ? guardSortieOptionsFor(controller.battle, unit) : [],
     pendingPath: null,
     pendingActionId: null,
     pendingTarget: null,
@@ -524,8 +640,144 @@ export function chooseAction(controller: BattleController, abilityId: AbilityId)
     ...clearVerdict(controller),
     phase: "target",
     pendingActionId: abilityId,
+    pendingKind: "act",
+    pendingHonour: 0,
     pendingTarget: null,
     targetTiles: tilesInRange(controller.battle.map, unit.at, { min: 0, max: spec.range }),
+  };
+}
+
+/* --------------------------------------------------------------------------
+ * The Honour orders (T178)
+ * ------------------------------------------------------------------------ */
+
+/**
+ * Open a **Volley** (FFTA Combo, mapping §6): stage the soldier's chosen volley
+ * and enter the targeting phase with **one** Honour committed.
+ *
+ * The commitment is deliberately not the whole pool — FFTA lets the player
+ * choose, and D23 makes more Honour worth strictly more damage, so the safe
+ * default is the minimum and the player raises it with
+ * {@link setVolleyHonour}. Refusals mirror the engine's own validation
+ * (`insufficient-honour`, `unknown-ability`, `already-acted`), so the menu can
+ * never stage an order `step` would bounce.
+ */
+export function chooseVolley(controller: BattleController, abilityId: AbilityId): BattleController {
+  if (controller.phase === "finished") return controller;
+
+  const unit = selectedActor(controller);
+  if (unit === null || !ownsTurn(controller)) {
+    return withRejection(controller, "not-your-turn", "select the soldier whose turn it is first");
+  }
+  if (controller.phase !== "command") {
+    return withRejection(
+      controller,
+      "unsupported",
+      "finish the current order before opening a Volley",
+    );
+  }
+  const spec = controller.battle.volleys[abilityId];
+  if (spec === undefined) {
+    return withRejection(controller, "unknown-ability", `this battle has no Volley "${abilityId}"`);
+  }
+  if (!controller.turnBudget.canAct) {
+    return withRejection(controller, "already-acted", `${unit.name} has already acted this turn`);
+  }
+  if (unit.judgePoints < 1) {
+    return withRejection(
+      controller,
+      "insufficient-honour",
+      `${unit.name} needs at least one Honour to open a Volley`,
+    );
+  }
+
+  return {
+    ...clearVerdict(controller),
+    phase: "target",
+    pendingActionId: abilityId,
+    pendingKind: "volley",
+    pendingHonour: 1,
+    pendingTarget: null,
+    targetTiles: tilesInRange(controller.battle.map, unit.at, { min: 0, max: spec.range }),
+  };
+}
+
+/**
+ * Commit `honour` to the staged Volley, clamped to `[1, the soldier's pool]`.
+ *
+ * Clamping rather than rejecting keeps the stepper simple (hammering "more"
+ * stops at the pool) while still refusing a zero commitment — FFTA opens fire
+ * only with at least one Judge Point.
+ */
+export function setVolleyHonour(controller: BattleController, honour: number): BattleController {
+  if (controller.pendingKind !== "volley") return controller;
+  const unit = selectedActor(controller);
+  if (unit === null) return controller;
+  const clamped = Math.max(1, Math.min(Math.trunc(honour), unit.judgePoints));
+  return { ...clearVerdict(controller), pendingHonour: clamped };
+}
+
+/**
+ * Call a **Guard Sortie** (FFTA Totema, mapping §4). The formation strikes the
+ * whole field, so there is no target to pick: the order goes straight to the
+ * confirm phase, exactly as FFTA's Totema does.
+ *
+ * Three refusals, all mirroring the engine: the soldier must still have its act
+ * slot, the story must have unlocked the formation, and the pool must hold the
+ * fixed ten Honour.
+ */
+export function chooseGuardSortie(
+  controller: BattleController,
+  guardSortieId: GuardSortieId,
+): BattleController {
+  if (controller.phase === "finished") return controller;
+
+  const unit = selectedActor(controller);
+  if (unit === null || !ownsTurn(controller)) {
+    return withRejection(controller, "not-your-turn", "select the soldier whose turn it is first");
+  }
+  if (controller.phase !== "command") {
+    return withRejection(
+      controller,
+      "unsupported",
+      "finish the current order before calling a Guard Sortie",
+    );
+  }
+  const spec = controller.battle.guardSorties[guardSortieId];
+  if (spec === undefined) {
+    return withRejection(
+      controller,
+      "unknown-ability",
+      `this battle knows no Guard Sortie "${guardSortieId}"`,
+    );
+  }
+  if (!controller.turnBudget.canAct) {
+    return withRejection(controller, "already-acted", `${unit.name} has already acted this turn`);
+  }
+  if (!controller.battle.rules.unlockedGuardSorties.some((id) => id === guardSortieId)) {
+    return withRejection(
+      controller,
+      "guard-sortie-locked",
+      `the ${guardSortieId} formation has not been unlocked by the story`,
+    );
+  }
+  if (unit.judgePoints < GUARD_SORTIE_COST) {
+    return withRejection(
+      controller,
+      "insufficient-honour",
+      `${unit.name} needs ${GUARD_SORTIE_COST} Honour to call a Guard Sortie but has ${unit.judgePoints}`,
+    );
+  }
+
+  return {
+    ...clearVerdict(controller),
+    phase: "confirm",
+    pendingActionId: null,
+    pendingKind: "guardSortie",
+    pendingHonour: 0,
+    pendingTarget: null,
+    targetTiles: [],
+    pendingGuardSortieId: guardSortieId,
   };
 }
 
@@ -562,6 +814,39 @@ export function act(
   const targeted = chooseTarget(aimed, target);
   if (targeted.lastRejection !== null) return targeted;
   return confirmOrder(targeted);
+}
+
+/**
+ * Aim and fire a **Volley** in one call: {@link chooseVolley} →
+ * {@link chooseTarget} → {@link confirmOrder}, with the Honour commitment
+ * clamped by {@link setVolleyHonour}. The UI uses the steps so it can show the
+ * targeting overlay and the commitment; scripted play and tests use this.
+ */
+export function volley(
+  controller: BattleController,
+  abilityId: AbilityId,
+  target: Target,
+  honour = 1,
+): BattleController {
+  const staged = chooseVolley(controller, abilityId);
+  if (staged.lastRejection !== null) return staged;
+  const committed = setVolleyHonour(staged, honour);
+  const targeted = chooseTarget(committed, target);
+  if (targeted.lastRejection !== null) return targeted;
+  return confirmOrder(targeted);
+}
+
+/**
+ * Call a **Guard Sortie** in one call: {@link chooseGuardSortie} →
+ * {@link confirmOrder}. There is no target to pick, so this is two steps.
+ */
+export function callGuardSortie(
+  controller: BattleController,
+  guardSortieId: GuardSortieId,
+): BattleController {
+  const staged = chooseGuardSortie(controller, guardSortieId);
+  if (staged.lastRejection !== null) return staged;
+  return confirmOrder(staged);
 }
 
 /* --------------------------------------------------------------------------
@@ -687,19 +972,56 @@ function dispatchPlan(controller: BattleController): BattleController {
       "commit or cancel the previewed march before confirming an action",
     );
   }
-  if (controller.pendingActionId === null) {
+  // T178 — the staged order decides the command: a plain action, a Volley that
+  // carries its Honour commitment, or a whole-field Guard Sortie that needs no
+  // target at all.
+  const command = stagedCommand(controller, actorId);
+  if (command === null) {
     // A march is committed on its own by `commitMarch`; never close it with a
     // synthetic `wait` on the player path (T138).
     return withRejection(controller, "unsupported", "no order is ready to confirm");
   }
-
-  const command: Command = {
-    kind: "act",
-    unitId: actorId,
-    abilityId: controller.pendingActionId,
-    target: controller.pendingTarget ?? { kind: "self" },
-  };
   return dispatchCommands(controller, [command]);
+}
+
+/**
+ * The one command the staged plan will dispatch (T178), or `null` when nothing
+ * is staged.
+ *
+ * A **Volley** re-commits `pendingHonour`, clamped by the engine on commit; a
+ * **Guard Sortie** names its formation and needs no target. Everything else is
+ * the ordinary `act` from the aimed tile (T139 — the march is always committed
+ * before an action is staged).
+ */
+function stagedCommand(controller: BattleController, actorId: UnitId): Command | null {
+  switch (controller.pendingKind) {
+    case "guardSortie":
+      if (controller.pendingGuardSortieId === null) return null;
+      return {
+        kind: "guardSortie",
+        unitId: actorId,
+        guardSortieId: controller.pendingGuardSortieId,
+      };
+    case "volley":
+      if (controller.pendingActionId === null) return null;
+      return {
+        kind: "volley",
+        unitId: actorId,
+        abilityId: controller.pendingActionId,
+        target: controller.pendingTarget ?? { kind: "self" },
+        honour: controller.pendingHonour,
+      };
+    case "act":
+      if (controller.pendingActionId === null) return null;
+      return {
+        kind: "act",
+        unitId: actorId,
+        abilityId: controller.pendingActionId,
+        target: controller.pendingTarget ?? { kind: "self" },
+      };
+    default:
+      return null;
+  }
 }
 
 /* --------------------------------------------------------------------------
@@ -750,11 +1072,32 @@ export function cancel(controller: BattleController): BattleController {
         ...clearVerdict(controller),
         phase: "command",
         pendingActionId: null,
+        pendingKind: null,
+        pendingHonour: 0,
+        pendingGuardSortieId: null,
         pendingTarget: null,
         targetTiles: [],
       };
     case "confirm":
-      return { ...clearVerdict(controller), phase: "target", pendingTarget: null };
+      // A Guard Sortie has no targeting step to back into: it returns to the
+      // orders list, exactly as choosing it did.
+      if (controller.pendingKind === "guardSortie") {
+        return {
+          ...clearVerdict(controller),
+          phase: "command",
+          pendingKind: null,
+          pendingHonour: 0,
+          pendingGuardSortieId: null,
+          pendingTarget: null,
+          targetTiles: [],
+        };
+      }
+      return {
+        ...clearVerdict(controller),
+        phase: "target",
+        pendingTarget: null,
+        pendingHonour: controller.pendingKind === "volley" ? controller.pendingHonour : 0,
+      };
     case "move":
       return { ...clearVerdict(controller), phase: "command", pendingPath: null };
     case "command":

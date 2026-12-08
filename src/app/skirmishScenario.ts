@@ -38,6 +38,7 @@
  */
 
 import { findAbility } from "../data/abilities";
+import { GUARD_SORTIES } from "../data/guards";
 import { BATTLE_MAPS } from "../data/maps";
 import { battleMapToTerrainMap } from "../data/maps/layout";
 import type { AbilityDef, PowerKey, StatBlock } from "../data/schema";
@@ -45,12 +46,15 @@ import type { ActionSpec } from "../engine/actions/resolve";
 import { createBattle, findUnit, type BattleSetup, type BattleState } from "../engine/battle";
 import type { BattleEvent } from "../engine/events";
 import { coord, type Coord, type Facing } from "../engine/grid";
-import { asAbilityId, asPostId, asUnitId } from "../engine/ids";
+import { asAbilityId, asGuardSortieId, asPostId, asRegionId, asUnitId } from "../engine/ids";
 import type { Seed } from "../engine/rng";
 import { createUnit, type Unit, type UnitSide } from "../engine/unit";
 import { DEFAULT_CONTROL_POLICY, autoBattleAllies, isAiControlled } from "./autoBattle";
 import { AGGRESSIVE_FIELD_AI, runAiUntilPlayer } from "./battleRunner";
-import { actionSpecFromAbility } from "./battleSetup";
+import { actionSpecFromAbility, volleySpecFromAbility } from "./battleSetup";
+import { guardSortieSpec } from "../engine/actions/guardSortie";
+import { createBattleOrders } from "../engine/actions/orders";
+import { createArticlesField } from "../engine/rules/noMansLand";
 
 /* --------------------------------------------------------------------------
  * The scene
@@ -94,7 +98,9 @@ const COMPANY_ROSTER: readonly PresetFighter[] = [
     power: "france",
     postId: "fusilier",
     stats: { hp: 62, mp: 24, atk: 13, def: 9, mag: 4, res: 6, spd: 35, move: 4, jump: 2 },
-    abilities: ["bayonet-charge", "volley-fire"],
+    // T178 — the company's C-Ability: a Volley, catalogued apart from the
+    // actions so the Honour order is reachable in the preset scene.
+    abilities: ["bayonet-charge", "volley-fire", "massed-volley"],
   },
   {
     id: "skirmish-bouvet",
@@ -162,6 +168,9 @@ const ENEMY_ROSTER: readonly PresetFighter[] = [
  * Construction
  * ------------------------------------------------------------------------ */
 
+/** The region the quick battle is fought in (flavour only; ordinary ground). */
+const SKIRMISH_REGION_ID = "sainte-colombe";
+
 /** Resolve an authored ability or fail loudly at scene construction. */
 function requireAbility(id: string): AbilityDef {
   const ability = findAbility(id);
@@ -170,6 +179,15 @@ function requireAbility(id: string): AbilityDef {
   }
   return ability;
 }
+
+/**
+ * Honour a quick-battle soldier opens with. A campaign soldier earns Honour
+ * from play (T175); the preset action has no earlier turns to earn it in, so the
+ * quick battle hands the company three points each — enough to open a Volley and
+ * well short of the ten a Guard Sortie costs, which is exactly the contrast the
+ * scenario is there to show. Re-authored balance for a sandbox scene.
+ */
+export const SKIRMISH_STARTING_HONOUR = 3;
 
 /** Build one soldier through the authored engine factory. */
 function buildFighter(fighter: PresetFighter, at: Coord, side: UnitSide, facing: Facing): Unit {
@@ -185,6 +203,7 @@ function buildFighter(fighter: PresetFighter, at: Coord, side: UnitSide, facing:
     stats: fighter.stats,
     hp: fighter.stats.hp,
     mp: fighter.stats.mp,
+    judgePoints: side === "company" ? SKIRMISH_STARTING_HONOUR : 0,
     abilities: fighter.abilities.map((abilityId) => ({
       abilityId: asAbilityId(abilityId),
       drill: 0,
@@ -234,12 +253,31 @@ export function skirmishSetup(): BattleSetup {
       if (!seen.has(id)) seen.set(id, requireAbility(id));
     }
   }
-  const actions: ActionSpec[] = [...seen.values()].map(actionSpecFromAbility);
+  // T178 — a Combo ability is a **Volley**, not an action (mapping §6), so it is
+  // catalogued apart: the action list keeps the A-Abilities and the volley
+  // catalogue gets the C-Abilities the rosters brought.
+  const authored = [...seen.values()];
+  const actions: ActionSpec[] = authored
+    .filter((ability) => ability.abilityClass === "action")
+    .map(actionSpecFromAbility);
+  const volleys = authored
+    .filter((ability) => ability.abilityClass === "combo")
+    .map(volleySpecFromAbility);
 
   return {
     map: battleMapToTerrainMap(map),
     units,
     abilities: actions,
+    volleys,
+    // The story has not been fought in a sandbox action, so exactly one
+    // formation answers the call: the Old Guard, the first the campaign
+    // unlocks (`src/data/guards.ts`). It still needs the full ten Honour.
+    guardSorties: [guardSortieSpec(GUARD_SORTIES["old-guard"])],
+    rules: {
+      field: createArticlesField(asRegionId(SKIRMISH_REGION_ID)),
+      orders: createBattleOrders([]),
+      unlockedGuardSorties: [asGuardSortieId("old-guard")],
+    },
     objective: { kind: "annihilation" },
   };
 }

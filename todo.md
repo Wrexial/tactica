@@ -2109,11 +2109,11 @@ story gate. Add the two cases to `resolveCommand` and delete the
 `unsupported` branches they replace.
 
 ### T178 — Let the field play a Volley and a Guard Sortie
-- status: todo
+- status: done
 - deps: [T177, T176]
 - files: src/app/battleController.ts, src/ui/App.tsx, src/ui/Menus.tsx, src/i18n/index.ts, tests/unit/battleController.test.ts, tests/e2e/volley.spec.ts
 - verify: npm run test -- --run tests/unit/battleController.test.ts && npm run test:e2e -- tests/e2e/volley.spec.ts
-- done: The Orders menu offers a soldier's Volleys (with the Honour they would commit and how much they hold) and its Guard Sortie once the story has unlocked it, choosing one opens a target picker and confirming dispatches the same command shape the engine accepts; a soldier short of Honour sees the order greyed with the shortfall, and the e2e drives a Volley from the menu to the battlefield and pins the Honour spent.
+- done: The Orders band offers a soldier's Volleys (with the Honour they would commit and how much they hold) and its Guard Sortie once the story has unlocked it; choosing a Volley opens the target picker plus an Honour stepper and confirming dispatches the same command shape the engine accepts, while a formation goes straight to confirm; a soldier short of Honour sees the order greyed with the shortfall, the e2e drives the menu and the commitment on the Quick Battle, and a controller test pins the dispatched `volley`/`guardSortie` command and the Honour spent.
 
 The controller (T027) has one path — `act` — and `app/input.ts`'s confirm ladder
 has no branch for a volley or a sortie. Once T177 makes both legal commands,
