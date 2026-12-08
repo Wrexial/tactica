@@ -508,14 +508,31 @@ on the company — a distinction buys one soldier's immunity from the Red Card f
 the rest of the campaign, which is a meaningful trade against the contract
 rewards that grant Honours in ones and twos.
 
-## D32 — What Phase 30 leaves open
+## D32 — Order cards are an order, and the hand is the whole pool (T184)
 
-Order cards and General Orders still have no live order (T184), and the camp
-roll still lists the demo company so the Commission award is controller-only
-until T187 wires the real roster. Everything else the guide used to apologise for
-now runs: the Articles, the Provost, Honour, Volleys, Guard Sorties, speed and
-control conditions, the lawless aftermath, the AI's use of the Honour orders and
-the elevation range bonus.
+A card now changes the posting a battle is judged against, so an action can be
+fought under a law the company itself imposed. Two authoring choices:
+
+- **The hand is the whole authored pool**, not a per-company selection. A card
+  is staff work rather than kit, and `canPlayOrderCard` already refuses a card a
+  posting cannot use (`already-active`, `not-active`, `at-capacity`,
+  `lawless`), so the Field can grey out the dead ones without the engine needing
+  a "which cards does this company own" record. Revisit if cards should cost
+  Crowns or slots.
+- **Three cards.** One Standing Order (a company-imposed restraint on
+  incendiaries) and two Counter-Orders (strike the rifle and sabre orders). A
+  card costs a whole turn, so a small hand is a real decision; the wider FFTA
+  Anti-Law ranks are left as future variants.
+
+## What Phase 30 leaves open
+
+Two UI follow-ups, both scoped as their own tasks: the Orders band does not offer
+the cards yet (T188), and the camp roll still lists the demo company, so the
+Commission award is controller-only until T187 wires the real roster. Everything
+else the guide used to apologise for now runs — the Articles, the Provost,
+Honour, Volleys, Guard Sorties, speed and control conditions, the lawless
+aftermath, the AI's use of the Honour orders, the elevation range bonus and the
+pre-battle hand.
 
 ## Still open
 

@@ -2263,7 +2263,7 @@ the unit's learned abilities), pass the campaign company and roster in from the
 app shell, and wire `onCommission` to `commissionSoldier`.
 
 ### T186 — Update the guide and the balance record
-- status: todo
+- status: done
 - deps: [T181, T182, T183, T185]
 - files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/ui/Guide.tsx, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts

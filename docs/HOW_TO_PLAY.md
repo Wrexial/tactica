@@ -433,8 +433,9 @@ The Highlands are lawless ground (FFTA's Jagd). There is no Provost, so:
   this is a **decision rather than a gap**: the campaign pays the contract's
   authored reward, so one action's reward is a single, legible number (D30).
 - **The campaign camp roll** still shows the demo company rather than your own
-  roster, so `awardCommission` is reachable through the campaign controller but
-  not yet from a button. T187 wires the roll to the real roster.
+  roster, so `awardCommission` is reachable through the campaign controller and
+  carried into battle, but there is no button for it yet. T187 wires the roll to
+  the real roster.
 
 Two things that were on this list are **not** gaps, and no longer appear:
 
