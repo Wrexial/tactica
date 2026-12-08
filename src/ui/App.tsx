@@ -18,6 +18,7 @@ import {
   activeContractName,
   campaignAiHoldsTurn,
   campaignBattleController,
+  commissionSoldier,
   createCampaignState,
   createDemoCampaign,
   dismissCampaignResult,
@@ -69,6 +70,7 @@ import { AbilityInfo } from "./AbilityInfo";
 import { InfoTip, Tooltip } from "./Tooltip";
 import { targetForCursor } from "./battleForecast";
 import { Menus } from "./Menus";
+import { menuSoldierFromMember } from "./menuRoll";
 import { Mess } from "./Mess";
 import { PostScreen } from "./PostScreen";
 import { Saves } from "./Saves";
@@ -1538,10 +1540,17 @@ export function App() {
           </section>
         )}
 
-        {/* The camp roll is still a preview over the authored demo company: its
-            soldiers are `MenuSoldier` records, not the campaign roster. Wiring
-            the real roster (and so a live Commission award) is T187. */}
-        {view === "menus" && <Menus onClose={() => setView("battle")} />}
+        {/* T187 — the camp roll is the **campaign** company: the same soldiers,
+            kit, posts and Commissions the Field will deploy, so the treasury and
+            the medals a player sees here are the ones that matter. */}
+        {view === "menus" && (
+          <Menus
+            company={campaign.save.company}
+            soldiers={campaign.save.company.roster.map(menuSoldierFromMember)}
+            onClose={() => setView("battle")}
+            onCommission={(unitId) => setCampaign((current) => commissionSoldier(current, unitId))}
+          />
+        )}
         {view === "posts" && <PostScreen />}
         {view === "mess" && (
           <Mess

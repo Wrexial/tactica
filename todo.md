@@ -2247,7 +2247,7 @@ menu and the engine agree, and give each card a target (the Article it adds or
 strikes) rather than a second aiming step.
 
 ### T187 — Show the campaign company in the camp
-- status: todo
+- status: done
 - deps: [T183]
 - files: src/ui/Menus.tsx, src/ui/App.tsx, tests/unit/menus.test.ts, tests/e2e/menus.spec.ts
 - verify: npm run test:e2e -- tests/e2e/menus.spec.ts

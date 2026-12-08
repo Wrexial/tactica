@@ -113,3 +113,43 @@ export function unitConditionName(conditionId: string): string {
 export function unitConditionNames(unit: Unit): readonly string[] {
   return unit.conditions.map((condition) => unitConditionName(condition.conditionId));
 }
+
+const ABILITY_LABELS: Readonly<Record<string, string>> = {
+  riposte: "Riposte",
+  "crushing-blow": "Crushing Blow",
+  "couched-charge": "Couched Charge",
+  "volley-fire": "Volley Fire",
+  "bayonet-charge": "Bayonet Charge",
+  "snap-shot": "Snap Shot",
+  "aim-vitals": "Aim Vitals",
+  "quiet-loosing": "Quiet Loosing",
+  "canister-shot": "Canister Shot",
+  "case-shot": "Case Shot",
+  "signal-flare": "Signal Flare",
+  "call-hounds": "Call Hounds",
+  "charge-the-sap": "Charge the Sap",
+  parry: "Parry",
+  "dismounting-shot": "Dismounting Shot",
+  "range-the-ground": "Range the Ground",
+  "well-timed-order": "Well-Timed Order",
+};
+
+/* --------------------------------------------------------------------------
+ * Ability labels (T187)
+ *
+ * The camp roll, the drill ledger and the ability screens all name abilities to
+ * the player, so the label map and its fallback live here rather than beside the
+ * components (a component module may only export components).
+ * ------------------------------------------------------------------------ */
+
+/** Player-facing name for an ability id (labelled, else title-cased id). */
+
+export function abilityLabel(abilityId: string): string {
+  return (
+    ABILITY_LABELS[abilityId] ??
+    abilityId
+      .split(/[-_]/)
+      .map((word) => (word.length === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)))
+      .join(" ")
+  );
+}

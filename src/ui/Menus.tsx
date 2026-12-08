@@ -97,6 +97,7 @@ import {
 } from "../engine/progression/posts";
 import { createUnit, withEquipment, type Unit } from "../engine/unit";
 import { useTranslation, type MessageKey, type Translator } from "../i18n";
+import { abilityLabel } from "./unitLabels";
 
 import { CampaignMap } from "./CampaignMap";
 import { Depot } from "./Depot";
@@ -241,36 +242,6 @@ const STAT_LABEL_KEYS: Readonly<Record<keyof StatBlock, MessageKey>> = {
  * (`teaches`). This stands in until the ability collection lands (T089); the
  * fallback title-cases the stable id so an unlabelled ability is never blank.
  */
-const ABILITY_LABELS: Readonly<Record<string, string>> = {
-  riposte: "Riposte",
-  "crushing-blow": "Crushing Blow",
-  "couched-charge": "Couched Charge",
-  "volley-fire": "Volley Fire",
-  "bayonet-charge": "Bayonet Charge",
-  "snap-shot": "Snap Shot",
-  "aim-vitals": "Aim Vitals",
-  "quiet-loosing": "Quiet Loosing",
-  "canister-shot": "Canister Shot",
-  "case-shot": "Case Shot",
-  "signal-flare": "Signal Flare",
-  "call-hounds": "Call Hounds",
-  "charge-the-sap": "Charge the Sap",
-  parry: "Parry",
-  "dismounting-shot": "Dismounting Shot",
-  "range-the-ground": "Range the Ground",
-  "well-timed-order": "Well-Timed Order",
-};
-
-/** Player-facing name for an ability id (labelled, else title-cased id). */
-function abilityLabel(abilityId: string): string {
-  return (
-    ABILITY_LABELS[abilityId] ??
-    abilityId
-      .split(/[-_]/)
-      .map((word) => (word.length === 0 ? word : word.charAt(0).toUpperCase() + word.slice(1)))
-      .join(" ")
-  );
-}
 
 /** Player-facing name for a post id (falls back to the raw id). */
 function postLabel(postId: string): string {
@@ -311,6 +282,9 @@ interface SoldierSpec {
   readonly attachedPostId?: PostKey;
   readonly actionSkillsetId?: string;
 }
+
+/** Re-exported presentation type, so the roster mapping can build one (T187). */
+export type { DrillProgress };
 
 /** A demo soldier plus the camp-only Drill ledger the menus read. */
 export interface MenuSoldier {

@@ -19,7 +19,9 @@ test.beforeEach(async ({ page }) => {
 
 test("opens on the main hub with the company's war chest", async ({ page }) => {
   await expect(page.getByTestId("menu-main")).toBeVisible();
-  await expect(page.getByTestId("menu-summary-crowns")).toHaveText("1,400 Crowns");
+  // T187 — the camp now reads the **campaign** company, so the treasury here is
+  // the one the Mess spends (the demo campaign opens on 900 Crowns).
+  await expect(page.getByTestId("menu-summary-crowns")).toHaveText("900 Crowns");
   await expect(page.getByTestId("menu-summary-honours")).toHaveText("3");
   await expect(page.getByTestId("menu-summary-roster")).toHaveText("5 soldiers");
   await expect(page.getByTestId("menu-summary-day")).toHaveText("12");
@@ -31,7 +33,7 @@ test("the company roll lists every soldier and opens a service record", async ({
 
   await expect(page.getByTestId("company-roster").locator("li")).toHaveCount(5);
   await expect(page.getByTestId("company-selected-name")).toHaveText("Sgt. Aubry");
-  await expect(page.getByTestId("company-kit-weapon")).toContainText("Charleville Musket");
+  await expect(page.getByTestId("company-kit-weapon")).toContainText("Baker Rifle");
 
   await page.getByTestId("company-soldier-unit-voss").click();
   await expect(page.getByTestId("company-selected-name")).toHaveText("Lt. Voss");
@@ -42,23 +44,35 @@ test("the barracks screen gates posts by mastery and shows Drill", async ({ page
   await page.getByTestId("menu-nav-post").click();
   await expect(page.getByTestId("post-screen")).toBeVisible();
 
-  await expect(page.getByTestId("post-grenadier-status")).toHaveText("Unlocked");
+  // T187 — the roll is the campaign company now, so this is a fresh soldier:
+  // the Baker Rifle has taught nothing yet, and the deeper posts stay shut.
   await expect(page.getByTestId("post-colour-guard-status")).toHaveText("Locked");
-  await expect(page.getByTestId("drill-volley-fire-status")).toHaveText("Mastered");
-  await expect(page.getByTestId("drill-aim-vitals-progress")).toHaveText("40 / 150");
+  await expect(page.getByTestId("drill-aim-vitals-progress")).toHaveText("0 / 150");
+  await expect(page.getByTestId("drill-aim-vitals-status")).toHaveText("In training");
 });
 
 test("the equipment screen swaps kit and changes the fielded stats", async ({ page }) => {
   await page.getByTestId("menu-nav-equipment").click();
   await expect(page.getByTestId("equipment-screen")).toBeVisible();
 
-  await expect(page.getByTestId("equipment-item-weapon")).toHaveText("Charleville Musket");
+  await expect(page.getByTestId("equipment-item-weapon")).toHaveText("Baker Rifle");
   const steel = page.getByTestId("equipment-stat-atk");
   const before = await steel.textContent();
 
-  await page.getByTestId("equipment-equip-weapon-grenadier-broadsword").click();
+  // Swap to any other weapon the soldier may carry: the list is authored per
+  // post, so this clicks the first option that is not the one already in hand.
+  const options = page.locator('[data-testid^="equipment-equip-weapon-"]');
+  const count = await options.count();
+  expect(count).toBeGreaterThan(1);
+  for (let index = 0; index < count; index++) {
+    const option = options.nth(index);
+    const label = (await option.textContent()) ?? "";
+    if (label.includes("Baker Rifle")) continue;
+    await option.click();
+    break;
+  }
 
-  await expect(page.getByTestId("equipment-item-weapon")).toHaveText("Grenadier Broadsword");
+  await expect(page.getByTestId("equipment-item-weapon")).not.toHaveText("Baker Rifle");
   await expect(steel).not.toHaveText(before ?? "");
 });
 
@@ -66,15 +80,12 @@ test("the ability ledger shows Drill progress and kit instruction", async ({ pag
   await page.getByTestId("menu-nav-abilities").click();
   await expect(page.getByTestId("abilities-screen")).toBeVisible();
 
-  await expect(page.getByTestId("ability-volley-fire-status")).toHaveText("Mastered");
-  await expect(page.getByTestId("ability-aim-vitals-progress")).toHaveText("40 / 150 Drill");
+  await expect(page.getByTestId("ability-aim-vitals-progress")).toHaveText("0 / 150 Drill");
   await expect(page.getByTestId("ability-aim-vitals-status")).toHaveText("In training");
 
-  // The Charleville Musket teaches Volley Fire; the ledger names the source kit.
-  await expect(page.getByTestId("ability-kit-charleville-musket")).toContainText(
-    "Charleville Musket",
-  );
-  await expect(page.getByTestId("ability-kit-charleville-musket")).toContainText("Volley Fire");
+  // The Baker Rifle teaches Aim Vitals; the ledger names the source kit.
+  await expect(page.getByTestId("ability-kit-baker-rifle")).toContainText("Baker Rifle");
+  await expect(page.getByTestId("ability-kit-baker-rifle")).toContainText("Aim Vitals");
 });
 
 test("reaches the depot, mess and campaign map from the sidebar", async ({ page }) => {
@@ -92,4 +103,25 @@ test("returns to the battlefield from the suite", async ({ page }) => {
   await page.getByTestId("menu-nav-field").click();
   await expect(page.getByTestId("menus")).toHaveCount(0);
   await expect(page.getByTestId("battle-canvas")).toBeVisible();
+});
+
+/**
+ * T187 — the camp roll is the campaign company, so its Commission award spends
+ * a real Regimental Honour. The demo campaign opens holding three.
+ */
+test("awards a Commission in camp and spends a Regimental Honour", async ({ page }) => {
+  await page.getByTestId("menu-nav-company").click();
+  await expect(page.getByTestId("company-screen")).toBeVisible();
+
+  await expect(page.getByTestId("menu-summary-honours")).toHaveCount(0); // the hub, not the roll
+  const award = page.getByTestId("company-commission-award");
+  await expect(award).toBeVisible();
+  await expect(page.getByTestId("company-commission")).toContainText("Regimental Honour");
+
+  await award.click();
+
+  // The medal is pinned to that soldier and the button is replaced by the record.
+  await expect(page.getByTestId("company-commission")).toContainText("Holds a Commission");
+  await expect(page.getByTestId("company-commission-award")).toHaveCount(0);
+  await expect(page.getByTestId("company-commissioned").first()).toBeVisible();
 });
