@@ -566,6 +566,21 @@ export function animationsForEvents(
         cues.push(popup(event, event.unitId, context, `${signed(event.honour)} Honour`, "honour"));
         break;
 
+      // T188 — a card rewrote the posting. There is no blow to animate, so it
+      // surfaces where every other change of the law does: a cue over the
+      // soldier who read or struck it.
+      case "ordersCardPlayed":
+        cues.push(
+          popup(
+            event,
+            event.unitId,
+            context,
+            event.action === "added" ? "Standing Order" : "Counter-Order",
+            "honour",
+          ),
+        );
+        break;
+
       // Lifecycle, turn bookkeeping and field-wide rewards have no position to
       // animate; they are intentionally skipped rather than guessed at.
       case "battleStarted":

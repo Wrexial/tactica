@@ -2234,7 +2234,7 @@ scope choice: the campaign pays the contract's authored reward. Saying so is
 more useful than leaving them on a to-do list for ever.
 
 ### T188 — Offer the order cards in the Orders band
-- status: todo
+- status: done
 - deps: [T184]
 - files: src/app/battleController.ts, src/ui/App.tsx, src/i18n/index.ts, tests/unit/battleController.test.ts, tests/e2e/orderCards.spec.ts
 - verify: npm run test -- --run tests/unit/battleController.test.ts && npm run test:e2e -- tests/e2e/orderCards.spec.ts

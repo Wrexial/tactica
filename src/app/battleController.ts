@@ -93,6 +93,8 @@ import { findPath, reachableWithin, type ReachableTile } from "../engine/pathfin
 import { tilesInRange } from "../engine/targeting";
 import { isOutOfAction, type Unit } from "../engine/unit";
 import { GUARD_SORTIE_COST } from "../engine/rules/honour";
+import { canPlayOrderCard, type OrderCard, type OrderFailReason } from "../engine/actions/orders";
+import { ORDER_CARD_LIST } from "../data/orderCards";
 import { GUARD_SORTIES, isGuardSortieKey, type GuardSortieKey } from "../data/guards";
 
 /* --------------------------------------------------------------------------
@@ -171,8 +173,30 @@ export interface GuardSortieOption {
   readonly unlocked: boolean;
 }
 
+/**
+ * One **order card** in the company's hand (T184/T188), with the reason it can
+ * or cannot be played right now.
+ *
+ * The card is staff work, not kit (D32): the hand is the whole authored pool, so
+ * the menu's job is to tell the player which cards the posting can actually
+ * take. `refusal` is the engine's own `canPlayOrderCard` verdict, so the button
+ * state and the command validation can never disagree.
+ */
+export interface OrderCardOption {
+  /** Index into the battle's hand — the card's identity within this action. */
+  readonly index: number;
+  /** The card itself (a Standing Order carries its Article by value). */
+  readonly card: OrderCard;
+  /** Player-facing name from the authored pool (`src/data/orderCards.ts`). */
+  readonly name: string;
+  /** One-line rules text, for the tooltip. */
+  readonly description: string;
+  /** Why the card cannot be played, or `null` when it can. */
+  readonly refusal: OrderFailReason | null;
+}
+
 /** Which family of order is currently staged, if any (T178). */
-export type PendingOrderKind = "act" | "volley" | "guardSortie";
+export type PendingOrderKind = "act" | "volley" | "guardSortie" | "orderCard";
 
 /**
  * One soldier's remaining per-turn budget (T141).
@@ -228,6 +252,8 @@ export interface BattleController {
   readonly volleys: readonly VolleyOption[];
   /** The Guard Sorties the battle can call (T178), in catalogue order. */
   readonly guardSorties: readonly GuardSortieOption[];
+  /** The order cards in the company's hand, with their playability (T188). */
+  readonly orderCards: readonly OrderCardOption[];
   /** The planned march (origin first), when a destination has been chosen. */
   readonly pendingPath: readonly Coord[] | null;
   /**
@@ -242,6 +268,8 @@ export interface BattleController {
   readonly pendingHonour: number;
   /** The formation staged for a Guard Sortie (T178), if one is being confirmed. */
   readonly pendingGuardSortieId: GuardSortieId | null;
+  /** The card staged for an order-card play (T188), if one is being confirmed. */
+  readonly pendingOrderCard: OrderCard | null;
   /** The chosen target, when one has been picked. */
   readonly pendingTarget: Target | null;
   /** Tiles the aimed action can reach; empty outside the `target` phase. */
@@ -305,6 +333,40 @@ export function actionOptionsFor(state: BattleState, unit: Unit): ActionOption[]
     spec,
     affordable: unit.mp >= spec.mpCost,
   }));
+}
+
+/**
+ * The company's **order cards**, each with the engine's verdict on whether the
+ * posting can take it (T188).
+ *
+ * The name and rules text come from the authored pool by **Article id or card
+ * kind**, because the engine command carries the card by value and not its
+ * authored id: a Standing Order is identified by the Article it posts, a
+ * Counter-Order by the Article it strikes. A card whose authored entry cannot
+ * be found still renders (falling back to the Article's own name), so a
+ * scenario-authored hand never produces a blank button.
+ */
+export function orderCardOptionsFor(state: BattleState): OrderCardOption[] {
+  return state.orderCards.map((card, index) => {
+    const authored = ORDER_CARD_LIST.find((entry) =>
+      card.kind === "standingOrder"
+        ? entry.kind === "standingOrder" && entry.articleId === card.article.id
+        : entry.kind === "counterOrder" && entry.articleId === card.articleId,
+    );
+    const articleName =
+      card.kind === "standingOrder"
+        ? card.article.name
+        : (state.rules.orders.articles.find((article) => article.id === card.articleId)?.name ??
+          card.articleId);
+    return {
+      index,
+      card,
+      name:
+        authored?.name ?? `${card.kind === "standingOrder" ? "Post" : "Strike"}: ${articleName}`,
+      description: authored?.description ?? articleName,
+      refusal: canPlayOrderCard(state.rules.orders, card),
+    };
+  });
 }
 
 /**
@@ -407,11 +469,13 @@ function idleState(battle: BattleState): BattleController {
     actions: [],
     volleys: [],
     guardSorties: [],
+    orderCards: [],
     pendingPath: null,
     pendingActionId: null,
     pendingKind: null,
     pendingHonour: 0,
     pendingGuardSortieId: null,
+    pendingOrderCard: null,
     pendingTarget: null,
     targetTiles: [],
     cursor: null,
@@ -513,6 +577,7 @@ export function selectUnit(controller: BattleController, unitId: UnitId): Battle
     // already acted hides its Volleys and formations along with its actions.
     volleys: budget.canAct ? volleyOptionsFor(controller.battle, unit) : [],
     guardSorties: budget.canAct ? guardSortieOptionsFor(controller.battle, unit) : [],
+    orderCards: budget.canAct ? orderCardOptionsFor(controller.battle) : [],
     pendingPath: null,
     pendingActionId: null,
     pendingTarget: null,
@@ -782,6 +847,57 @@ export function chooseGuardSortie(
 }
 
 /**
+ * Play an **order card** (FFTA Law / Anti-Law card, T184/T188): post one more
+ * Article, or strike an active one, for the rest of the battle.
+ *
+ * A card has no target — the card *is* its target — so it goes straight to the
+ * confirm phase, exactly as a Guard Sortie does. The engine's own
+ * `canPlayOrderCard` verdict decides the refusal, so a greyed button and a
+ * rejected command always say the same thing.
+ */
+export function chooseOrderCard(controller: BattleController, index: number): BattleController {
+  if (controller.phase === "finished") return controller;
+
+  const unit = selectedActor(controller);
+  if (unit === null || !ownsTurn(controller)) {
+    return withRejection(controller, "not-your-turn", "select the soldier whose turn it is first");
+  }
+  if (controller.phase !== "command") {
+    return withRejection(
+      controller,
+      "unsupported",
+      "finish the current order before playing an order card",
+    );
+  }
+  const option = controller.orderCards[index];
+  if (option === undefined) {
+    return withRejection(controller, "unknown-ability", `the hand holds no card ${index}`);
+  }
+  if (!controller.turnBudget.canAct) {
+    return withRejection(controller, "already-acted", `${unit.name} has already acted this turn`);
+  }
+  if (option.refusal !== null) {
+    return withRejection(
+      controller,
+      option.refusal === "lawless" ? "lawless" : "order-card-refused",
+      option.description,
+    );
+  }
+
+  return {
+    ...clearVerdict(controller),
+    phase: "confirm",
+    pendingActionId: null,
+    pendingKind: "orderCard",
+    pendingHonour: 0,
+    pendingTarget: null,
+    pendingGuardSortieId: null,
+    pendingOrderCard: option.card,
+    targetTiles: [],
+  };
+}
+
+/**
  * Pick the target for the aimed action, completing the turn plan. The engine
  * re-validates the target on commit; this only records the player's choice and
  * advances to `confirm`.
@@ -1011,6 +1127,9 @@ function stagedCommand(controller: BattleController, actorId: UnitId): Command |
         target: controller.pendingTarget ?? { kind: "self" },
         honour: controller.pendingHonour,
       };
+    case "orderCard":
+      if (controller.pendingOrderCard === null) return null;
+      return { kind: "orderCard", unitId: actorId, card: controller.pendingOrderCard };
     case "act":
       if (controller.pendingActionId === null) return null;
       return {
@@ -1075,19 +1194,21 @@ export function cancel(controller: BattleController): BattleController {
         pendingKind: null,
         pendingHonour: 0,
         pendingGuardSortieId: null,
+        pendingOrderCard: null,
         pendingTarget: null,
         targetTiles: [],
       };
     case "confirm":
-      // A Guard Sortie has no targeting step to back into: it returns to the
-      // orders list, exactly as choosing it did.
-      if (controller.pendingKind === "guardSortie") {
+      // A Guard Sortie and an order card have no targeting step to back into:
+      // they return to the orders list, exactly as choosing them did.
+      if (controller.pendingKind === "guardSortie" || controller.pendingKind === "orderCard") {
         return {
           ...clearVerdict(controller),
           phase: "command",
           pendingKind: null,
           pendingHonour: 0,
           pendingGuardSortieId: null,
+          pendingOrderCard: null,
           pendingTarget: null,
           targetTiles: [],
         };

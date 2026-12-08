@@ -4,6 +4,7 @@ import {
   canEndTurn,
   chooseAction,
   chooseGuardSortie,
+  chooseOrderCard,
   chooseVolley,
   createBattleController,
   holdOrder,
@@ -1189,6 +1190,50 @@ export function App() {
                                 {option.affordable
                                   ? t("hud.volleyCost", { amount: 1 })
                                   : t("hud.volleyNoHonour")}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
+                    </ul>
+                  </>
+                )}
+                {/* T188 — the order cards. Each one rewrites the posting the
+                    Provost judges, so the menu says what it would post or strike
+                    and greys out the cards the board cannot take. */}
+                {controller.orderCards.length > 0 && (
+                  <>
+                    <h4 className="command-band__title">{t("hud.orderCardsHeading")}</h4>
+                    <ul className="command-band__list">
+                      {controller.orderCards.map((option) => (
+                        <li key={`${option.card.kind}-${option.index}`}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`order-card-info-${option.index}`}
+                            label={<p>{option.description}</p>}
+                          >
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`order-card-${option.index}`}
+                              data-kind={option.card.kind}
+                              data-playable={option.refusal === null}
+                              disabled={option.refusal !== null}
+                              onClick={() =>
+                                applyController(
+                                  chooseOrderCard(controllerRef.current, option.index),
+                                )
+                              }
+                            >
+                              <span className="action-menu__name">{option.name}</span>
+                              <span className="action-menu__cost">
+                                {option.refusal === null
+                                  ? t(
+                                      option.card.kind === "standingOrder"
+                                        ? "hud.orderCardPosts"
+                                        : "hud.orderCardStrikes",
+                                    )
+                                  : t("hud.orderCardRefused")}
                               </span>
                             </button>
                           </Tooltip>

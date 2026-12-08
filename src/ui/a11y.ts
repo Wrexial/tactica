@@ -502,6 +502,11 @@ export function describeEvent(event: BattleEvent, resolvers: LabelResolvers = {}
       return t("a11y.event.courtMartial", { name });
     case "commended":
       return t("a11y.event.commended", { name, honour: event.honour });
+    case "ordersCardPlayed":
+      return t(
+        event.action === "added" ? "a11y.event.orderCardPosted" : "a11y.event.orderCardStruck",
+        { name },
+      );
     case "battleEnded":
       return t("a11y.event.battleEnded", { outcome: event.outcome });
     case "rewardGranted":

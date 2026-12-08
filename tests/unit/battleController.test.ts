@@ -6,6 +6,7 @@ import {
   canEndTurn,
   chooseAction,
   chooseGuardSortie,
+  chooseOrderCard,
   chooseTarget,
   chooseVolley,
   commitMarch,
@@ -27,7 +28,13 @@ import {
 import type { GuardSortieSpec } from "../../src/engine/actions/guardSortie";
 import type { VolleySpec } from "../../src/engine/actions/volley";
 import { createProvost } from "../../src/engine/provost";
-import { createArticlesField, createFieldOrders } from "../../src/engine/rules/noMansLand";
+import { orderCardsFor } from "../../src/app/battleSetup";
+import { ARTICLE_LIST } from "../../src/data/articles";
+import {
+  createArticlesField,
+  createFieldOrders,
+  createNoMansLand,
+} from "../../src/engine/rules/noMansLand";
 import { createBattle, findUnit, step, type BattleState } from "../../src/engine/battle";
 import { deserializeBattleState, serializeBattleState } from "../../src/engine/serialize";
 import type { ActionSpec } from "../../src/engine/actions/resolve";
@@ -944,5 +951,98 @@ describe("the Honour orders (T178)", () => {
     expect(chooseGuardSortie(spent, asGuardSortieId("old-guard")).lastRejection?.reason).toBe(
       "already-acted",
     );
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T188 — the order cards from the controller
+ *
+ * T184 made the card a legal command; the controller had no intent that could
+ * build one, so the Orders band could not offer it. These tests pin the hand,
+ * its playability verdicts and the exact command a confirmed card dispatches.
+ * ------------------------------------------------------------------------ */
+
+describe("the order cards (T188)", () => {
+  /** A battle with the authored hand and `posting` in force. */
+  function cardBattle(
+    options: {
+      readonly posting?: readonly (typeof ARTICLE_LIST)[number][];
+      readonly lawless?: boolean;
+    } = {},
+  ): BattleState {
+    const field =
+      options.lawless === true
+        ? createNoMansLand(asRegionId("the-highlands"))
+        : createArticlesField(asRegionId("blackwood"));
+    return createBattle(1815, {
+      map: MAP,
+      units: [makeUnit(ACTOR, coord(0, 0)), makeUnit(FOE, coord(4, 0), { side: "enemy" })],
+      abilities: [RIFLE],
+      orderCards: orderCardsFor(),
+      rules: {
+        field,
+        orders: createFieldOrders(field, options.posting ?? []),
+        unlockedGuardSorties: [],
+      },
+    });
+  }
+
+  function controllerFor(options: Parameters<typeof cardBattle>[0] = {}): BattleController {
+    return selectUnit(createBattleController(cardBattle(options)), ACTOR);
+  }
+
+  it("offers the hand with the engine's verdict on each card", () => {
+    const controller = controllerFor();
+    expect(controller.orderCards.length).toBeGreaterThan(0);
+    // The standing order posts an Article the empty posting does not carry.
+    const standing = controller.orderCards.find((option) => option.card.kind === "standingOrder");
+    expect(standing?.refusal).toBeNull();
+    expect(standing?.name).toBeTruthy();
+    // Every counter-order names an Article that is not in force.
+    for (const strike of controller.orderCards.filter((o) => o.card.kind === "counterOrder")) {
+      expect(strike.refusal).toBe("not-active");
+    }
+  });
+
+  it("stages a card with no targeting step and dispatches it", () => {
+    const controller = controllerFor();
+    const index = controller.orderCards.findIndex((option) => option.refusal === null);
+    const staged = chooseOrderCard(controller, index);
+
+    expect(staged.phase).toBe("confirm");
+    expect(staged.pendingKind).toBe("orderCard");
+    expect(staged.pendingOrderCard).not.toBeNull();
+
+    const played = confirmOrder(staged);
+    expect(played.lastRejection).toBeNull();
+    expect(played.lastCommands).toEqual([
+      { kind: "orderCard", unitId: ACTOR, card: staged.pendingOrderCard },
+    ]);
+    expect(played.lastEvents.map((event) => event.kind)).toContain("ordersCardPlayed");
+    expect(played.battle.rules.orders.articles.length).toBe(1);
+  });
+
+  it("refuses a card the posting cannot take, with the engine's reason", () => {
+    const controller = controllerFor();
+    const index = controller.orderCards.findIndex((option) => option.refusal !== null);
+    const refused = chooseOrderCard(controller, index);
+    expect(refused.lastRejection?.reason).toBe("order-card-refused");
+    expect(refused.phase).toBe("command");
+  });
+
+  it("refuses every card on lawless ground", () => {
+    const controller = controllerFor({ lawless: true });
+    expect(controller.orderCards.every((option) => option.refusal === "lawless")).toBe(true);
+    const refused = chooseOrderCard(controller, 0);
+    expect(refused.lastRejection?.reason).toBe("lawless");
+  });
+
+  it("backs out of a staged card to the orders list", () => {
+    const controller = controllerFor();
+    const staged = chooseOrderCard(controller, 0);
+    const backed = cancel(staged);
+    expect(backed.phase).toBe("command");
+    expect(backed.pendingKind).toBeNull();
+    expect(backed.pendingOrderCard).toBeNull();
   });
 });
