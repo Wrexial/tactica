@@ -407,7 +407,10 @@ describe("step — rejection without mutation", () => {
     expect(validateCommand(state, hold)).toBeNull();
   });
 
-  it("refuses commands whose effects have not landed yet", () => {
+  it("refuses a Volley or Guard Sortie the battle cannot resolve (T177)", () => {
+    // A sandbox battle carries no volley and no formation catalogue, so the
+    // engine reports the honest cause rather than the old blanket
+    // `unsupported`: it simply does not know the ability.
     const state = createBattle(1, makeSetup());
     const actor = state.currentActorId as UnitId;
 
@@ -418,14 +421,14 @@ describe("step — rejection without mutation", () => {
       target: { kind: "self" },
       honour: 1,
     };
-    expect(validateCommand(state, volley)?.reason).toBe("unsupported");
+    expect(validateCommand(state, volley)?.reason).toBe("unknown-ability");
 
     const guardSortie: Command = {
       kind: "guardSortie",
       unitId: actor,
       guardSortieId: asGuardSortieId("old-guard"),
     };
-    expect(validateCommand(state, guardSortie)?.reason).toBe("unsupported");
+    expect(validateCommand(state, guardSortie)?.reason).toBe("unknown-ability");
   });
 });
 

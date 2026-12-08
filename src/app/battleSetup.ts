@@ -92,6 +92,9 @@ import {
   type Battlefield,
 } from "../engine/rules/noMansLand";
 import { createProvost, PROVOST_POST_ID } from "../engine/provost";
+import { guardSortieSpec, type GuardSortieSpec } from "../engine/actions/guardSortie";
+import type { VolleySpec } from "../engine/actions/volley";
+import { GUARD_SORTIES, isGuardSortieKey, type GuardSortieKey } from "../data/guards";
 import type { BattleOrders } from "../engine/actions/orders";
 import type { ArticleDef } from "../data/schema";
 import type { BattleRules } from "../engine/battle";
@@ -689,6 +692,13 @@ export function buildBattleFromContract(
     ...enemyActions(enemyDeployment.defs),
   ]).map(actionSpecFromAbility);
 
+  // T177 — the company's C-Ability slot decides which Volleys the battle can
+  // open, and the story's chapter decides which national formations answer a
+  // Guard Sortie. Both come from authored data; nothing here is a hard-coded
+  // list.
+  const volleys = companyVolleys(companyDeployment.members);
+  const guardSorties = unlockedGuardSortieSpecs(options.unlockedGuardSorties ?? []);
+
   // The arbiter stands on the field, not on either side (T066/T173), so it is
   // deployed after both detachments and takes the first free tile.
   const fielded: Unit[] = [...companyDeployment.units, ...enemyDeployment.units];
@@ -698,7 +708,66 @@ export function buildBattleFromContract(
     map: battleMapToTerrainMap(map),
     units: provost === undefined ? fielded : [...fielded, provost],
     abilities: actions,
+    volleys,
+    guardSorties,
     objective: map.objective,
     rules: battleRulesFor(map, options),
   });
+}
+
+/**
+ * The **Volleys** the fielded company can open (T177): every `abilityClass:
+ * "combo"` ability carried in a soldier's volley slot, translated to the
+ * engine's {@link VolleySpec}.
+ *
+ * A Volley is FFTA's Combo (mapping §6) and lives in its own equipped slot
+ * (`PostAssignment.slots.volley`, T051), so "which volleys are available" is
+ * exactly "which soldiers brought one". The authored `abilityClass: "combo"`
+ * abilities carry the chain range the executor needs; the retheme keeps the
+ * mapping's adjacent default and lets content author a longer one.
+ */
+function companyVolleys(members: readonly RosterMember[]): readonly VolleySpec[] {
+  const byId = new Map<string, VolleySpec>();
+  for (const member of members) {
+    const abilityId = member.assignment.slots.volley;
+    if (abilityId === null) continue;
+    const ability = findAbility(abilityId);
+    if (ability === undefined || ability.abilityClass !== "combo") continue;
+    if (!byId.has(ability.id)) byId.set(ability.id, volleySpecFromAbility(ability));
+  }
+  return [...byId.values()];
+}
+
+/**
+ * Translate an authored combo ability into the engine's {@link VolleySpec}. The
+ * fields are the action ones plus the FFTA chain range (`linkRange`), which the
+ * reference lets each combo author between one and six tiles
+ * (`docs/wiki/pages/Combo_(Tactics_Advance).md`); omitted means the mapping's
+ * adjacent default (`DEFAULT_VOLLEY_LINK_RANGE`).
+ */
+export function volleySpecFromAbility(ability: AbilityDef): VolleySpec {
+  const spec = actionSpecFromAbility(ability);
+  return {
+    ...spec,
+    // A Volley is always aimed at the enemy; the authored `target` default of
+    // "enemy" is made explicit because `VolleySpec` requires it.
+    target: spec.target ?? "enemy",
+    effects: spec.effects ?? [{ kind: "steel", power: spec.power }],
+  };
+}
+
+/**
+ * The executable **Guard Sortie** specs for the formations the story has
+ * unlocked (T177). A formation the campaign has not met is not catalogued at
+ * all, so the engine can only ever refuse a call it does not know — the
+ * authored `GuardSortieDef` is the single source of the effect data
+ * (`src/data/guards.ts`).
+ */
+function unlockedGuardSortieSpecs(unlocked: readonly GuardSortieId[]): readonly GuardSortieSpec[] {
+  const specs: GuardSortieSpec[] = [];
+  for (const id of unlocked) {
+    if (!isGuardSortieKey(id)) continue;
+    specs.push(guardSortieSpec(GUARD_SORTIES[id as GuardSortieKey]));
+  }
+  return specs;
 }

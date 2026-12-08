@@ -93,8 +93,12 @@ import {
 import { findPath } from "./pathfinding";
 import { createBattleOrders, type BattleOrders } from "./actions/orders";
 import { createArticlesField, type Battlefield } from "./rules/noMansLand";
+import { executeGuardSortie, type GuardSortieSpec } from "./actions/guardSortie";
+import { executeVolley, type VolleySpec } from "./actions/volley";
 import type { Commissions } from "./rules/articles";
-import type { Seed } from "./rng";
+import { judgeResolution } from "./actions/articles";
+import { GUARD_SORTIE_COST } from "./rules/honour";
+import { Rng, type Seed } from "./rng";
 import { conditionStatMods, tickConditions } from "./rules/conditions";
 import { isAbilityBlocked, isActBlocked, isMoveBlocked } from "./rules/conditions";
 import { settleElan } from "./rules/elan";
@@ -151,6 +155,8 @@ export const BATTLE_REJECTION_REASONS = [
   "condition-blocks-move",
   "condition-blocks-act",
   "condition-blocks-ability",
+  "insufficient-honour",
+  "guard-sortie-locked",
 ] as const;
 export type BattleRejectionReason = (typeof BATTLE_REJECTION_REASONS)[number];
 
@@ -260,6 +266,50 @@ export function createDefaultBattleRules(regionId = "theatre"): BattleRules {
   };
 }
 
+/** A battle's Volley abilities, keyed by ability id (T177). */
+export type VolleyCatalogue = Readonly<Record<string, VolleySpec>>;
+
+/** A battle's callable Guard Sorties, keyed by formation id (T177). */
+export type GuardSortieCatalogue = Readonly<Record<string, GuardSortieSpec>>;
+
+/**
+ * Validate and index a list of Volley specs by id (T177). Throws on a duplicate
+ * or an id-less spec, matching {@link buildActionCatalogue}, so authored
+ * content fails loudly rather than silently shadowing a volley.
+ */
+export function buildVolleyCatalogue(specs: readonly VolleySpec[] = []): VolleyCatalogue {
+  const catalogue: Record<string, VolleySpec> = {};
+  for (const spec of specs) {
+    if (!isValidId(spec.id)) throw new RangeError("volley spec must have a non-empty id");
+    if (catalogue[spec.id] !== undefined) {
+      throw new RangeError(`duplicate volley spec id: ${spec.id}`);
+    }
+    catalogue[spec.id] = spec;
+  }
+  return catalogue;
+}
+
+/**
+ * Validate and index a list of Guard Sortie specs by formation id (T177).
+ * Throws on a duplicate or an id-less spec, mirroring
+ * {@link buildVolleyCatalogue}.
+ */
+export function buildGuardSortieCatalogue(
+  specs: readonly GuardSortieSpec[] = [],
+): GuardSortieCatalogue {
+  const catalogue: Record<string, GuardSortieSpec> = {};
+  for (const spec of specs) {
+    if (!isValidId(spec.guardSortieId)) {
+      throw new RangeError("guard sortie spec must have a non-empty formation id");
+    }
+    if (catalogue[spec.guardSortieId] !== undefined) {
+      throw new RangeError(`duplicate guard sortie spec: ${spec.guardSortieId}`);
+    }
+    catalogue[spec.guardSortieId] = spec;
+  }
+  return catalogue;
+}
+
 /**
  * Authoring input for {@link createBattle}. `seed` is passed separately so the
  * whole battle — including combat/effect rolls — replays from one value.
@@ -286,6 +336,17 @@ export interface BattleSetup {
    * wait, but every `act` command is refused with `unknown-ability`.
    */
   readonly abilities?: readonly ActionSpec[];
+  /**
+   * The Volley specs (FFTA Combo, T177) the fielded company can open. Omitted
+   * means no soldier may Volley — the safe default any pre-T177 caller keeps.
+   */
+  readonly volleys?: readonly VolleySpec[];
+  /**
+   * The Guard Sortie specs the battle can call (T177). Whether a formation may
+   * actually be called is gated by `rules.unlockedGuardSorties`; this is only
+   * the set of formations the battle knows how to execute.
+   */
+  readonly guardSorties?: readonly GuardSortieSpec[];
   /**
    * Optional win/lose objective (T031). When present, the battle concludes with
    * a single `battleEnded` event as soon as the objective is met or the company
@@ -320,6 +381,20 @@ export interface BattleState {
   readonly tempo: OrdersTempo;
   /** The actions this battle can resolve, keyed by ability id (T024). */
   readonly abilities: ActionCatalogue;
+  /**
+   * The **Volleys** this battle can resolve, keyed by ability id (T177). A
+   * Volley is FFTA's Combo (mapping §6) and lives in its own slot on the
+   * soldier (T051), so it is catalogued apart from the actions: only a soldier
+   * carrying the volley slot can open one, and the executor needs the authored
+   * chain range an {@link ActionSpec} does not carry.
+   */
+  readonly volleys: VolleyCatalogue;
+  /**
+   * The **Guard Sorties** this battle can call, keyed by formation id (T177).
+   * Which of them is actually callable is the story's decision, carried in
+   * `rules.unlockedGuardSorties` (T172).
+   */
+  readonly guardSorties: GuardSortieCatalogue;
   /**
    * Actions that are currently charging and have not yet resolved (T024).
    * Kept in declaration order; each entry links to a `TempoCharge` via its
@@ -606,6 +681,8 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
 
   const units = setup.units.slice();
   const abilities = buildActionCatalogue(setup.abilities);
+  const volleys = buildVolleyCatalogue(setup.volleys);
+  const guardSorties = buildGuardSortieCatalogue(setup.guardSorties);
   const tempo = createOrdersTempo(
     units.map((unit) => unit.id),
     {
@@ -621,6 +698,8 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
     units,
     tempo,
     abilities,
+    volleys,
+    guardSorties,
     pendingActions: [],
     currentActorId: null,
     hasMovedThisTurn: false,
@@ -646,13 +725,21 @@ export function createBattle(seed: Seed, setup: BattleSetup): BattleState {
  * ------------------------------------------------------------------------ */
 
 /**
- * Whether a command kind can be resolved by this phase of the engine. `wait`
- * (T022), `act` (the T024 resolution pipeline), `move` (T025) and the basic
- * `face` / `hold` orders (T026) are live; Volley and Guard Sortie follow in
- * T061–T062.
+ * Whether a command kind can be resolved by this phase of the engine. Every
+ * authored kind is live: `wait` (T022), `act` (the T024 pipeline), `move`
+ * (T025), `face` / `hold` (T026), `volley` (T061, wired by T177) and
+ * `guardSortie` (T062, wired by T177).
  */
 function isSupportedCommandKind(kind: Command["kind"]): boolean {
-  return kind === "wait" || kind === "move" || kind === "act" || kind === "face" || kind === "hold";
+  return (
+    kind === "wait" ||
+    kind === "move" ||
+    kind === "act" ||
+    kind === "face" ||
+    kind === "hold" ||
+    kind === "volley" ||
+    kind === "guardSortie"
+  );
 }
 
 /**
@@ -807,6 +894,75 @@ export function validateCommand(state: BattleState, command: unknown): BattleRej
       if (!validation.valid) {
         return { reason: "illegal-move", message: validation.rejection.message };
       }
+    }
+  }
+
+  // T177 — a Volley spends the act slot and the committed Honour; the executor
+  // re-checks affordability, but refusing it here keeps the UI and the AI from
+  // offering an order the engine would only bounce.
+  if (command.kind === "volley") {
+    if (state.hasActedThisTurn) {
+      return { reason: "already-acted", message: `${unit.name} has already acted this turn` };
+    }
+    if (isAbilityBlocked(unit)) {
+      return { reason: "condition-blocks-ability", message: `${unit.name} cannot use abilities` };
+    }
+    const spec = state.volleys[command.abilityId];
+    if (spec === undefined) {
+      return {
+        reason: "unknown-ability",
+        message: `this battle has no Volley "${command.abilityId}"`,
+      };
+    }
+    if (command.honour < 1) {
+      return {
+        reason: "insufficient-honour",
+        message: "a Volley needs at least one point of Honour committed",
+      };
+    }
+    if (unit.judgePoints < command.honour) {
+      return {
+        reason: "insufficient-honour",
+        message: `${unit.name} has ${unit.judgePoints} Honour but committed ${command.honour}`,
+      };
+    }
+    if (command.target.kind === "unit" && findUnit(state, command.target.unitId) === undefined) {
+      return {
+        reason: "invalid-target",
+        message: `no soldier "${command.target.unitId}" is deployed`,
+      };
+    }
+    if (command.target.kind === "tile" && !isTargetableTile(state, command.target.at)) {
+      return { reason: "invalid-target", message: "the target tile is outside the battlefield" };
+    }
+  }
+
+  // T177 — a Guard Sortie spends the fixed ten Honour, spends the act slot and
+  // must be a formation the story has unlocked (T062/T172).
+  if (command.kind === "guardSortie") {
+    if (state.hasActedThisTurn) {
+      return { reason: "already-acted", message: `${unit.name} has already acted this turn` };
+    }
+    if (isAbilityBlocked(unit)) {
+      return { reason: "condition-blocks-ability", message: `${unit.name} cannot use abilities` };
+    }
+    if (state.guardSorties[command.guardSortieId] === undefined) {
+      return {
+        reason: "unknown-ability",
+        message: `this battle knows no Guard Sortie "${command.guardSortieId}"`,
+      };
+    }
+    if (!state.rules.unlockedGuardSorties.some((id) => id === command.guardSortieId)) {
+      return {
+        reason: "guard-sortie-locked",
+        message: `the ${command.guardSortieId} formation has not been unlocked by the story`,
+      };
+    }
+    if (unit.judgePoints < GUARD_SORTIE_COST) {
+      return {
+        reason: "insufficient-honour",
+        message: `${unit.name} needs ${GUARD_SORTIE_COST} Honour to call a Guard Sortie but has ${unit.judgePoints}`,
+      };
     }
   }
   return null;
@@ -1147,11 +1303,58 @@ function resolveCommand(
       // `validateCommand` re-validates; `applyMove` repeats the check as an
       // invariant guard and emits the `moved` event.
       return applyMove(state, actor, command.path, events);
-    case "volley":
-    case "guardSortie":
-      // Unreachable: validateCommand rejects unsupported kinds first.
-      return state;
+    case "volley": {
+      // `validateCommand` proves the spec, the Honour commitment and the actor's
+      // pool; the executor re-checks and draws from the battle's seeded stream.
+      const spec = state.volleys[command.abilityId];
+      if (spec === undefined) return state;
+      const rng = Rng.fromState(state.tempo.rng);
+      const executed = executeVolley(state, actor, spec, command.target, command.honour, rng);
+      events.push(...executed.events);
+      // T174/T175 — a Volley is a resolved action: judge it and bank what it
+      // earned, exactly as an `act` is judged.
+      if (executed.ok) {
+        const judged = judgeResolution(
+          { ...executed.state, tempo: { ...executed.state.tempo, rng: rng.getState() } },
+          actor,
+          spec,
+          events,
+          koIdsOf(executed.state),
+        );
+        return judged.state;
+      }
+      return { ...executed.state, tempo: { ...executed.state.tempo, rng: rng.getState() } };
+    }
+    case "guardSortie": {
+      const spec = state.guardSorties[command.guardSortieId];
+      if (spec === undefined) return state;
+      const rng = Rng.fromState(state.tempo.rng);
+      const executed = executeGuardSortie(state, actor, spec, rng, {
+        isUnlocked: (id) => state.rules.unlockedGuardSorties.some((held) => held === id),
+      });
+      events.push(...executed.events);
+      if (executed.ok) {
+        const judged = judgeResolution(
+          { ...executed.state, tempo: { ...executed.state.tempo, rng: rng.getState() } },
+          actor,
+          spec,
+          events,
+          koIdsOf(executed.state),
+        );
+        return judged.state;
+      }
+      return { ...executed.state, tempo: { ...executed.state.tempo, rng: rng.getState() } };
+    }
   }
+}
+
+/**
+ * The soldiers currently out of action, for the Honour a resolution earned
+ * (T175). Read from the resolved state so a Volley's whole firing line — and a
+ * Guard Sortie's every enemy — credits the actor's legal knockouts.
+ */
+function koIdsOf(state: BattleState): UnitId[] {
+  return state.units.filter(isOutOfAction).map((unit) => unit.id);
 }
 
 /* --------------------------------------------------------------------------

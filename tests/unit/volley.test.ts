@@ -16,7 +16,7 @@ import {
   type VolleySpec,
 } from "../../src/engine/actions/volley";
 import type { AbilityExecutionOptions, SteelEffect } from "../../src/engine/actions/ability";
-import { createBattle, findUnit, type BattleState } from "../../src/engine/battle";
+import { createBattle, findUnit, step, type BattleState } from "../../src/engine/battle";
 import type { Target } from "../../src/engine/commands";
 import { isBattleEvent, type BattleEvent } from "../../src/engine/events";
 import { coord, type Coord } from "../../src/engine/grid";
@@ -508,5 +508,121 @@ describe("executeVolley — targeting and contracts", () => {
     const result = run(state, volleyFire(), 3);
     expect(result.events.every(isBattleEvent)).toBe(true);
     expect(result.events.map((event) => event.kind)).toContain("volleyStarted");
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T177 — a Volley is a live battle command
+ *
+ * `executeVolley` was finished and tested, but `isSupportedCommandKind` refused
+ * `volley` as `unsupported`, so the whole firing line could never open fire in
+ * a real battle. This block drives it through `step`, with the volley in the
+ * battle's own catalogue.
+ * ------------------------------------------------------------------------ */
+
+describe("Volleys through `step` (T177)", () => {
+  /** The authored massed-volley shape, retuned for a deterministic test. */
+  const MASSED_VOLLEY: VolleySpec = {
+    id: asAbilityId("massed-volley"),
+    mpCost: 0,
+    chargeTime: 0,
+    range: 4,
+    power: 60,
+    target: "enemy",
+    effects: [{ kind: "steel", power: 60 }],
+  };
+
+  function volleyBattle(honour: number) {
+    const initiator = makeUnit(ACTOR_ID, coord(1, 1), "company", ACTOR_STATS, {
+      judgePoints: honour,
+      stats: { ...ACTOR_STATS, spd: 40 },
+    });
+    const linker = makeUnit(ALLY_A_ID, coord(3, 2), "company", ALLY_STATS);
+    const mark = makeUnit(ENEMY_ID, coord(3, 1), "enemy", ENEMY_STATS);
+    return createBattle(23, {
+      map: MAP,
+      units: [initiator, linker, mark],
+      volleys: [MASSED_VOLLEY],
+    });
+  }
+
+  it("resolves a Volley, spends the committed Honour and chains the line", () => {
+    const state = volleyBattle(3);
+    const actor = state.currentActorId as UnitId;
+    expect(actor).toBe(ACTOR_ID);
+
+    const result = step(state, {
+      kind: "volley",
+      unitId: actor,
+      abilityId: MASSED_VOLLEY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+      honour: 3,
+    });
+
+    expect(result.rejection).toBeUndefined();
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("volleyStarted");
+    expect(kinds).toContain("volleyChained");
+    expect(kinds).toContain("damaged");
+    expect(kinds).toContain("turnEnded");
+    // The commitment left the pool and the turn closed.
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(0);
+  });
+
+  it("refuses a Volley with more Honour than the soldier holds", () => {
+    const state = volleyBattle(2);
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "volley",
+      unitId: actor,
+      abilityId: MASSED_VOLLEY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+      honour: 5,
+    });
+    expect(result.rejection?.reason).toBe("insufficient-honour");
+    expect(result.state).toBe(state);
+  });
+
+  it("refuses a Volley with no Honour committed", () => {
+    const state = volleyBattle(2);
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "volley",
+      unitId: actor,
+      abilityId: MASSED_VOLLEY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+      honour: 0,
+    });
+    expect(result.rejection?.reason).toBe("insufficient-honour");
+  });
+
+  it("refuses a volley the battle does not catalogue", () => {
+    const state = volleyBattle(2);
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "volley",
+      unitId: actor,
+      abilityId: asAbilityId("no-such-volley"),
+      target: { kind: "unit", unitId: ENEMY_ID },
+      honour: 1,
+    });
+    expect(result.rejection?.reason).toBe("unknown-ability");
+  });
+
+  it("closes the turn, so the act slot is spent with it", () => {
+    const state = volleyBattle(3);
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "volley",
+      unitId: actor,
+      abilityId: MASSED_VOLLEY.id,
+      target: { kind: "unit", unitId: ENEMY_ID },
+      honour: 1,
+    });
+    expect(result.rejection).toBeUndefined();
+    // The Volley closed the turn like any other action: `turnEnded` is emitted
+    // and the committed Honour has left the pool.
+    expect(result.events.map((event) => event.kind)).toContain("turnEnded");
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(2);
   });
 });

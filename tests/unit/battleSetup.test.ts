@@ -31,9 +31,19 @@ import { ARTICLE_LIST } from "../../src/data/articles";
 import { isProvostUnit } from "../../src/engine/provost";
 import { createCompany, type Company, type RosterMemberInit } from "../../src/engine/company";
 import { coord } from "../../src/engine/grid";
-import { asCompanyId, asGuardSortieId, asPostId, asUnitId } from "../../src/engine/ids";
+import {
+  asAbilityId,
+  asCompanyId,
+  asGuardSortieId,
+  asPostId,
+  asUnitId,
+} from "../../src/engine/ids";
 import { createPostAssignment } from "../../src/engine/progression/posts";
-import { hashBattleState } from "../../src/engine/serialize";
+import {
+  deserializeBattleState,
+  hashBattleState,
+  serializeBattleState,
+} from "../../src/engine/serialize";
 import { createUnit } from "../../src/engine/unit";
 import type { StatBlock } from "../../src/data/schema";
 
@@ -573,5 +583,70 @@ describe("the legal regime of a deployment (T173)", () => {
       const at = marshals[0]!.at;
       expect(zoned.some((tile) => tile.x === at.x && tile.y === at.y)).toBe(false);
     }
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T177 — the company's Volleys and the story's Guard Sorties are catalogued
+ * ------------------------------------------------------------------------ */
+
+describe("Volley and Guard Sortie catalogues (T177)", () => {
+  const contract = CONTRACTS["break-the-bridge"];
+  const map = BATTLE_MAPS["sainte-colombe-bridge"];
+
+  /** A company whose soldiers have a volley in their C-Ability slot. */
+  function volleyCompany(): Company {
+    const assignment = createPostAssignment({
+      primaryPostId: asPostId("fusilier"),
+      power: "france",
+      slots: { volley: asAbilityId("massed-volley") },
+    });
+    const unit = createUnit({
+      id: asUnitId("unit-fusilier"),
+      name: "Soldier",
+      power: "france",
+      postId: asPostId("fusilier"),
+      level: 1,
+      at: coord(0, 0),
+      stats: { ...MEMBER_STATS },
+    });
+    return createCompany({
+      id: asCompanyId("volley-company"),
+      name: "The Volley Company",
+      roster: [{ unit, assignment }],
+    });
+  }
+
+  it("catalogues a V-Ability carried in a soldier's volley slot", () => {
+    const battle = buildBattleFromContract(SEED, volleyCompany(), contract, map);
+    expect(Object.keys(battle.volleys)).toEqual(["massed-volley"]);
+    expect(battle.volleys["massed-volley"]?.target).toBe("enemy");
+  });
+
+  it("catalogues nothing when no soldier carries a volley", () => {
+    const battle = buildBattleFromContract(SEED, companyOf(4), contract, map);
+    expect(battle.volleys).toEqual({});
+  });
+
+  it("catalogues a Guard Sortie only once the story has unlocked it", () => {
+    const without = buildBattleFromContract(SEED, companyOf(4), contract, map);
+    expect(without.guardSorties).toEqual({});
+    // Nothing is callable in a battle that carries no unlocks, either.
+    expect(without.rules.unlockedGuardSorties).toEqual([]);
+
+    const withUnlock = buildBattleFromContract(SEED, companyOf(4), contract, map, {
+      unlockedGuardSorties: [asGuardSortieId("old-guard")],
+    });
+    expect(Object.keys(withUnlock.guardSorties)).toEqual(["old-guard"]);
+    expect(withUnlock.rules.unlockedGuardSorties).toEqual(["old-guard"]);
+  });
+
+  it("survives a save round-trip with both catalogues populated", () => {
+    const battle = buildBattleFromContract(SEED, volleyCompany(), contract, map, {
+      unlockedGuardSorties: [asGuardSortieId("grand-battery")],
+    });
+    const restored = deserializeBattleState(serializeBattleState(battle));
+    expect(Object.keys(restored.volleys)).toEqual(Object.keys(battle.volleys));
+    expect(Object.keys(restored.guardSorties)).toEqual(Object.keys(battle.guardSorties));
   });
 });

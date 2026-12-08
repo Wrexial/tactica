@@ -345,6 +345,29 @@ function isActionCatalogue(value: unknown): value is ActionCatalogue {
   );
 }
 
+/**
+ * Whether `value` is a catalogue of well-formed `AbilitySpec`-shaped values
+ * keyed by their own id (T177: the volley and Guard Sortie catalogues). The
+ * specs' *authored* fields differ per family, so this checks the shape every
+ * `AbilitySpec` shares and leaves the family-specific ones to the executors,
+ * which validate their own content on first use.
+ */
+function isSpecCatalogue(value: unknown): boolean {
+  return (
+    isRecord(value) &&
+    Object.values(value).every(
+      (spec) =>
+        isRecord(spec) &&
+        isValidId(spec.id) &&
+        isNonNegativeInteger(spec.mpCost) &&
+        isNonNegativeInteger(spec.chargeTime) &&
+        isNonNegativeInteger(spec.range) &&
+        Number.isInteger(spec.power) &&
+        Array.isArray(spec.effects),
+    )
+  );
+}
+
 function isPendingAction(value: unknown): value is PendingAction {
   return (
     isRecord(value) &&
@@ -527,6 +550,8 @@ export function isBattleState(value: unknown): value is BattleState {
   if (!isUnitArray(value.units)) return false;
   if (!isOrdersTempo(value.tempo)) return false;
   if (!isActionCatalogue(value.abilities)) return false;
+  if (!isSpecCatalogue(value.volleys)) return false;
+  if (!isSpecCatalogue(value.guardSorties)) return false;
   if (!Array.isArray(value.pendingActions) || !value.pendingActions.every(isPendingAction)) {
     return false;
   }
@@ -636,6 +661,22 @@ function toActionCatalogue(catalogue: ActionCatalogue): ActionCatalogue {
   return result;
 }
 
+/**
+ * Copy a validated spec catalogue, preserving every authored field (T177). The
+ * values are JSON-safe by construction — a `VolleySpec` and a `GuardSortieSpec`
+ * are plain data — so a shallow copy of each entry is enough to drop foreign
+ * keys and keep the battle from aliasing the save.
+ */
+function toSpecCatalogue<T extends object>(
+  catalogue: Readonly<Record<string, T>>,
+): Record<string, T> {
+  const result: Record<string, T> = {};
+  for (const [key, spec] of Object.entries(catalogue)) {
+    result[key] = { ...spec };
+  }
+  return result;
+}
+
 function toPendingAction(pending: PendingAction): PendingAction {
   return {
     chargeId: pending.chargeId,
@@ -661,6 +702,8 @@ export function parseBattleState(value: unknown, label = "battle state"): Battle
     units: value.units.map(toUnit),
     tempo: toOrdersTempo(value.tempo),
     abilities: toActionCatalogue(value.abilities),
+    volleys: toSpecCatalogue(value.volleys),
+    guardSorties: toSpecCatalogue(value.guardSorties),
     pendingActions: value.pendingActions.map(toPendingAction),
     currentActorId: value.currentActorId,
     hasMovedThisTurn: value.hasMovedThisTurn,

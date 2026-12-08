@@ -2090,7 +2090,7 @@ into the one `battleSpeedOf` the scheduler and the tray share, and extend
 reads the same function, so the rail agrees with the clock for free.
 
 ### T177 — Resolve Volleys and Guard Sorties through `step`
-- status: todo
+- status: done
 - deps: [T172, T175, T061, T062]
 - files: src/engine/battle.ts, src/engine/actions/volley.ts, src/engine/actions/guardSortie.ts, src/app/battleSetup.ts, tests/unit/battle.test.ts, tests/unit/volley.test.ts, tests/unit/guardSortie.test.ts
 - verify: npm run test -- --run tests/unit/battle.test.ts tests/unit/volley.test.ts tests/unit/guardSortie.test.ts

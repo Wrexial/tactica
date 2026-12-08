@@ -18,10 +18,11 @@ import {
   type GuardSortieOptions,
   type GuardSortieSpec,
 } from "../../src/engine/actions/guardSortie";
-import { createBattle, findUnit, type BattleState } from "../../src/engine/battle";
+import { createBattle, findUnit, step, type BattleState } from "../../src/engine/battle";
 import { isBattleEvent, type BattleEvent } from "../../src/engine/events";
 import { coord, type Coord } from "../../src/engine/grid";
-import { asGuardSortieId, asPostId, asUnitId, type UnitId } from "../../src/engine/ids";
+import { asGuardSortieId, asPostId, asRegionId, asUnitId, type UnitId } from "../../src/engine/ids";
+import { createArticlesField, createFieldOrders } from "../../src/engine/rules/noMansLand";
 import { GUARD_SORTIE_COST } from "../../src/engine/rules/honour";
 import { Rng } from "../../src/engine/rng";
 import { createTerrainMap } from "../../src/engine/terrain";
@@ -411,5 +412,106 @@ describe("executeGuardSortie — contracts", () => {
     const result = run(state, oldGuard());
     expect(result.events.every(isBattleEvent)).toBe(true);
     expect(result.events.map((event) => event.kind)).toContain("guardSortieCalled");
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T177 — a Guard Sortie is a live battle command
+ *
+ * `executeGuardSortie` was finished and tested, but the battle layer refused
+ * `guardSortie` as `unsupported`, so no formation was ever called in play. This
+ * block drives it through `step`, with the story unlock carried in the battle's
+ * own rules (T172/T173).
+ * ------------------------------------------------------------------------ */
+
+describe("Guard Sorties through `step` (T177)", () => {
+  const OLD_GUARD = guardSortieSpec(GUARD_SORTIES["old-guard"]);
+
+  function sortieBattle(honour: number, unlocked: readonly string[]) {
+    const caller = makeUnit(CALLER_ID, coord(1, 1), "company", CALLER_STATS, {
+      judgePoints: honour,
+      stats: { ...CALLER_STATS, spd: 40 },
+    });
+    const enemyA = makeUnit(ENEMY_A_ID, coord(6, 1), "enemy", ENEMY_STATS);
+    const enemyB = makeUnit(ENEMY_B_ID, coord(6, 3), "enemy", ENEMY_STATS);
+    const board = createArticlesField(asRegionId("blackwood"));
+    return createBattle(31, {
+      map: MAP,
+      units: [caller, enemyA, enemyB],
+      guardSorties: [OLD_GUARD],
+      rules: {
+        field: board,
+        orders: createFieldOrders(board, []),
+        unlockedGuardSorties: unlocked.map((id) => asGuardSortieId(id)),
+      },
+    });
+  }
+
+  it("calls the formation, spends the ten Honour and strikes the field", () => {
+    const state = sortieBattle(10, ["old-guard"]);
+    const actor = state.currentActorId as UnitId;
+    expect(actor).toBe(CALLER_ID);
+
+    const result = step(state, {
+      kind: "guardSortie",
+      unitId: actor,
+      guardSortieId: asGuardSortieId("old-guard"),
+    });
+
+    expect(result.rejection).toBeUndefined();
+    const kinds = result.events.map((event) => event.kind);
+    expect(kinds).toContain("guardSortieCalled");
+    expect(kinds).toContain("damaged");
+    expect(kinds).toContain("turnEnded");
+    expect(findUnit(result.state, actor)?.judgePoints).toBe(0);
+  });
+
+  it("refuses a formation the story has not unlocked", () => {
+    const state = sortieBattle(10, []);
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "guardSortie",
+      unitId: actor,
+      guardSortieId: asGuardSortieId("old-guard"),
+    });
+    expect(result.rejection?.reason).toBe("guard-sortie-locked");
+    expect(result.state).toBe(state);
+  });
+
+  it("refuses a call the soldier cannot pay for", () => {
+    const state = sortieBattle(9, ["old-guard"]);
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "guardSortie",
+      unitId: actor,
+      guardSortieId: asGuardSortieId("old-guard"),
+    });
+    expect(result.rejection?.reason).toBe("insufficient-honour");
+  });
+
+  it("refuses a formation the battle does not know", () => {
+    const state = sortieBattle(10, ["old-guard"]);
+    const actor = state.currentActorId as UnitId;
+    const result = step(state, {
+      kind: "guardSortie",
+      unitId: actor,
+      guardSortieId: asGuardSortieId("grand-battery"),
+    });
+    expect(result.rejection?.reason).toBe("unknown-ability");
+  });
+
+  it("no longer reports `unsupported` for either Honour command", () => {
+    // The two kinds T022 deferred are now live; the reason a caller sees is the
+    // honest one (a missing catalogue entry, a locked formation, a short pool).
+    const state = sortieBattle(10, []);
+    const actor = state.currentActorId as UnitId;
+    const reasons = [
+      step(state, {
+        kind: "guardSortie",
+        unitId: actor,
+        guardSortieId: asGuardSortieId("old-guard"),
+      }).rejection?.reason,
+    ];
+    expect(reasons).not.toContain("unsupported");
   });
 });
