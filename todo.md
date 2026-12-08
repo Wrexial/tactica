@@ -2551,7 +2551,7 @@ the contract is in, so it can offer the march itself — one click from "I canno
 fight this here" to "I can".
 
 ### T207 — Record where the war is fought
-- status: todo
+- status: done
 - deps: [T204, T205, T206]
 - files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts

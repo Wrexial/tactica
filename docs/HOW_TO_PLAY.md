@@ -51,6 +51,16 @@ contract's battle map.
 - **Field Manual** is the quick reference; **Settings** holds volume, text
   speed, damage numbers, colour-blind palette and keybinds.
 
+### Where the war is
+
+**A contract is fought where it is posted.** The Mess header names the region the
+company is standing in, and a contract posted elsewhere is listed with its region
+and a **March to …** button beside it — press it, the company travels (which costs
+days), and the card becomes postable.
+
+The Campaign Map shows the same theatre the contracts live in; marching from either
+place moves the same company.
+
 ### Saving
 
 **The campaign is always saved.** Every change to the company writes to a rolling

@@ -395,6 +395,9 @@ const en = {
   "guide.blurb":
     "The essentials of a detachment action and the campaign. The full guide, with numbers and tips, is docs/HOW_TO_PLAY.md in the repository.",
   "guide.shape.title": "The shape of the game",
+  "guide.theatre.title": "Where the war is",
+  "guide.theatre.body":
+    "A contract is fought where it is posted. The Mess header names the region the company is standing in; a contract posted elsewhere shows its region and a March button, and pressing it travels the company there — which costs days — so the card becomes postable. The Campaign Map is the same theatre, so marching from either place moves the same company, and the Quartermaster opens only where you actually are.",
   "guide.saves.title": "Saving, resuming and starting over",
   "guide.saves.body":
     "The campaign saves itself: every change writes to a rolling autosave, and reloading the page resumes the war you were fighting — day, war chest, roster, map and any contract in flight. The camp's Saves screen can file a named slot, restore one (which replaces the Field as well as the ledger), export the campaign as JSON, or begin a new campaign — that last one asks first, because it replaces the working company.",

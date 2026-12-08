@@ -638,6 +638,31 @@ Starting a new campaign is an **explicit, confirmed** action rather than a page
 load: it replaces the working company and its autosave (filed slots survive), and
 it is offered from the briefing once the story has concluded.
 
+## D37 — A contract is fought where it is posted (T204)
+
+The theatre is a **constraint**, not decoration: `contractAcceptanceBlockers`
+refuses a contract whose authored `regionId` is not the company's
+(`wrong-region`), so the campaign map decides what the Mess can offer. The rule
+lives in the reducer — the single place a contract is accepted — rather than in
+the Mess, so the Field can never be handed a battle the company did not march to.
+
+Three supporting choices:
+
+- **A contract with no region is posted from anywhere.** Some postings are staff
+  work rather than ground, and refusing them would be a rule the fiction does not
+  support.
+- **A company on the road is in no region**, so every regional contract is out of
+  reach until it arrives.
+- **The board offers the march.** Discovering that work is elsewhere should not
+  require leaving the board, finding a region on the grid and coming back, so the
+  Mess carries its own *March there* — the same `marchToRegion` the map uses,
+  travel days included.
+
+The demonstration campaign now places the **whole theatre** (Sainte-Colombe,
+Blackwood, the Crossroads, the Highlands) rather than one bridge: `travelPlan`
+throws for a region that is not on the map, so a one-marker opening would have
+made the new rule unsatisfiable.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
