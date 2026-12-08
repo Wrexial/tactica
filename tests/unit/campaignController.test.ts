@@ -16,6 +16,9 @@ import {
   createCampaignState,
   updateRosterMember,
   createDemoCampaign,
+  createNewCampaign,
+  restoreCampaign,
+  resumeCampaign,
   startCampaignBattle,
   huntCampaignTreasure,
   marchToRegion,
@@ -40,6 +43,7 @@ import {
   asUnitId,
 } from "../../src/engine/ids";
 import { coord, type Coord } from "../../src/engine/grid";
+import { hashBattleState } from "../../src/engine/serialize";
 import { createPostAssignment } from "../../src/engine/progression/posts";
 import { createUnit } from "../../src/engine/unit";
 
@@ -383,5 +387,61 @@ describe("the campaign map writes through (T198)", () => {
     expect(isHunted(hunted.save.map, slot!)).toBe(true);
     // A second hunt of the same slot changes nothing.
     expect(huntCampaignTreasure(hunted, slot!)).toBe(hunted);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T200/T201 — the war resumes, and a restore restores the whole war
+ *
+ * The shell used to invent a campaign on every load and restore only the save
+ * half of a chosen slot, leaving the previous campaign's battle on the Field.
+ * ------------------------------------------------------------------------ */
+
+describe("resuming and restoring a campaign (T200/T201)", () => {
+  it("resumes a save with no action in flight as a quiet campaign", () => {
+    const save = createDemoCampaign();
+    const resumed = resumeCampaign(save);
+    expect(resumed.save).toBe(save);
+    expect(resumed.contractId).toBeNull();
+    expect(resumed.battle).toBeNull();
+  });
+
+  it("redeploys the battle a save's accepted contract implies", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const opened = startCampaignBattle(started, asContractId("break-the-bridge"));
+    expect(opened.battle).not.toBeNull();
+
+    // A save is all the campaign persists: the battle is rebuilt from its own
+    // seed and ordering, so a reload lands on the same board.
+    const resumed = resumeCampaign(opened.save);
+    expect(resumed.contractId).toBe("break-the-bridge");
+    expect(resumed.battle).not.toBeNull();
+    expect(resumed.battle?.units.length).toBe(opened.battle?.units.length);
+    expect(hashBattleState(resumed.battle!)).toBe(hashBattleState(opened.battle!));
+  });
+
+  it("restores a save wholly, so no stale battle survives", () => {
+    // Campaign A is mid-action…
+    const a = startCampaignBattle(
+      createCampaignState(createDemoCampaign()),
+      asContractId("break-the-bridge"),
+    );
+    // …and campaign B is a quiet, fresh ledger.
+    const b = createDemoCampaign();
+
+    const restored = restoreCampaign(b);
+    expect(restored.contractId).toBeNull();
+    expect(restored.battle).toBeNull();
+    expect(restored.save.company.crowns).toBe(b.company.crowns);
+    // Nothing of campaign A's live battle leaks into the restore.
+    expect(a.battle).not.toBeNull();
+  });
+
+  it("starts a fresh campaign from the authored opening", () => {
+    const fresh = createNewCampaign();
+    expect(fresh.contractId).toBeNull();
+    expect(fresh.battle).toBeNull();
+    expect(fresh.save.company.theatre.day).toBe(12);
+    expect(fresh.save.company.crowns).toBe(900);
   });
 });

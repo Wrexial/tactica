@@ -110,3 +110,61 @@ test("rejects malformed import JSON without losing the campaign", async ({ page 
   await expect(page.getByTestId("saves-ledger-0")).toContainText("Import rejected");
   await expect(page.getByTestId("saves-current-company")).toHaveText("The Greycoats");
 });
+
+/**
+ * T200 — the autosave is the game.
+ *
+ * The shell used to invent a campaign on every page load and then overwrite the
+ * autosave with it, so a refresh silently restarted the war. The campaign now
+ * resumes from the autosave, which this spec pins by spending Crowns and
+ * reloading.
+ */
+test("resumes the campaign after a reload", async ({ page }) => {
+  await openCamp(page, "depot");
+  await expect(page.getByTestId("depot-screen")).toBeVisible();
+
+  // Spend some of the war chest, so the resumed campaign is visibly not a fresh
+  // one (a new campaign always opens on 900 Crowns).
+  const buys = page.locator('[data-testid^="depot-buy-"]:not([disabled])');
+  expect(await buys.count()).toBeGreaterThan(0);
+  await buys.first().click();
+  const spent = await page.getByTestId("depot-company-crowns").textContent();
+  expect(spent).not.toBe("900");
+
+  // Give the rolling autosave a beat, then reload the page entirely.
+  await page.waitForTimeout(300);
+  await page.goto("/");
+  await expect(page.getByTestId("battle-canvas")).toBeVisible();
+
+  await openCamp(page, "depot");
+  await expect(page.getByTestId("depot-company-crowns")).toHaveText(spent ?? "");
+});
+
+/**
+ * T202 — a new campaign is a decision, not a page load.
+ *
+ * The only way to start over used to be a private browsing window. The camp's
+ * Saves screen now offers it behind a confirmation, because it overwrites the
+ * autosave.
+ */
+test("begins a new campaign from the Saves screen, behind a confirmation", async ({ page }) => {
+  await openCamp(page, "depot");
+  const buys = page.locator('[data-testid^="depot-buy-"]:not([disabled])');
+  await buys.first().click();
+  const spent = await page.getByTestId("depot-company-crowns").textContent();
+  expect(spent).not.toBe("900");
+
+  await openCamp(page, "saves");
+  await page.getByTestId("saves-new-campaign").click();
+  // Armed, not fired: the confirmation explains what it replaces.
+  await expect(page.getByTestId("saves-new-confirm")).toContainText("replaces the working company");
+  await page.getByTestId("saves-new-no").click();
+  await expect(page.getByTestId("saves-new-confirm")).toHaveCount(0);
+
+  await page.getByTestId("saves-new-campaign").click();
+  await page.getByTestId("saves-new-yes").click();
+
+  // The authored opening, at the Field's briefing.
+  await expect(page.getByTestId("campaign-briefing")).toBeVisible();
+  await expect(page.getByTestId("briefing-standing")).toContainText("900 Crowns");
+});

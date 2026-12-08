@@ -2442,6 +2442,67 @@ built.
 
 ---
 
+## Phase 34 — One war, saved
+
+The last thing that still reads as several games: the build **invents a new
+campaign on every page load** (`createDemoCampaign()` in the app shell), and the
+Saves screen restores whichever slot you click without regard to what is live. So
+a refresh throws away the war you were fighting, and a restored save can leave a
+battle from the *previous* campaign on the Field.
+
+This phase makes the war continuous: the autosave is the game, the campaign has a
+beginning, and a restored save replaces the Field as well as the ledger.
+
+### T200 — Resume the campaign on load
+- status: done
+- deps: [T196]
+- files: src/ui/App.tsx, src/app/campaignController.ts, src/main.tsx, tests/e2e/saves.spec.ts, tests/e2e/singleGame.spec.ts
+- verify: npm run test:e2e -- tests/e2e/saves.spec.ts tests/e2e/singleGame.spec.ts
+- done: The build loads the **autosave** on start and resumes that campaign — day, war chest, roster, map and contract ledger — so a refresh never loses the war; with no autosave (or an unreadable one) it starts a fresh campaign instead of failing; and the Field opens on the resumed campaign's briefing, not a sandbox.
+
+`App` initialises `campaign` from `createCampaignState(createDemoCampaign())` and
+the autosave effect then **overwrites** that fresh campaign's slot on the first
+change. A player who reloads mid-campaign silently starts the demo again on day
+12 with 900 Crowns. Load `AUTOSAVE_SLOT` first (through
+`loadCampaignMigrated`, which already owns version handling), fall back to the
+authored opening, and keep the loading state honest so the briefing never flashes
+a wrong treasury.
+
+### T201 — Restoring a save restores the war
+- status: done
+- deps: [T200]
+- files: src/ui/App.tsx, src/app/campaignController.ts, src/ui/Saves.tsx, src/ui/Menus.tsx, tests/e2e/saves.spec.ts
+- verify: npm run test:e2e -- tests/e2e/saves.spec.ts
+- done: Restoring a slot replaces the **whole** campaign state — save, live battle and after-action report — so a restored save never fights the previous campaign's battle; if the restored save has an accepted contract in flight the Field shows that battle, and if it does not the Field shows the restored briefing.
+
+The Saves screen calls `onChange(save)`, which the shell turns into
+`createCampaignState(save)` — but that only rebuilds the *save* half. The Field's
+`controller`, `fieldMode` and `campaign.battle` still belong to the campaign you
+were fighting, so a restore can leave the old battle on the board (and the next
+order is issued into it). Route the restore through one controller function that
+resets the Field, redeploys the restored campaign's live action if it has one,
+and returns the state the shell should show.
+
+### T202 — A new campaign is a decision, not a page load
+- status: done
+- deps: [T201]
+- files: src/ui/App.tsx, src/ui/Menus.tsx, src/i18n/index.ts, src/app/campaignController.ts, tests/e2e/saves.spec.ts
+- verify: npm run test:e2e -- tests/e2e/saves.spec.ts
+- done: The camp's Saves screen offers **Begin a new campaign**, which clears the working campaign and the Field and starts the authored opening from day one — guarded by a confirmation, because it overwrites the autosave; and the same action is offered from the briefing when a campaign has concluded, so a finished war can be restarted without a fresh browser profile.
+
+Right now the only way to start over is a private window: the demo campaign is
+hard-coded as the initial state, so "new game" is a page load. Make it an explicit,
+confirmed action in the camp, and reuse it for a concluded campaign.
+
+### T203 — Record the saved war
+- status: todo
+- deps: [T200, T201, T202]
+- files: docs/HOW_TO_PLAY.md, docs/BALANCE.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The guide explains that the campaign resumes where you left it, what each save slot is, and how to begin a new campaign; `docs/BALANCE.md` records the persistence rules as D36.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

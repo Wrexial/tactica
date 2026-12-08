@@ -568,6 +568,8 @@ export interface MenusProps {
   readonly onHunt?: (at: Coord) => void;
   /** Restore a save chosen in the camp (T194). */
   readonly onCampaignSaveChange?: (save: CampaignSave) => void;
+  /** Begin a brand-new campaign (T202). Omitted in a read-only preview. */
+  readonly onNewCampaign?: () => void;
   /**
    * Write a soldier's edited record back to the campaign roster (T196). The camp
    * is the company, so a post or kit change here must reach the Field; omitted,
@@ -1091,6 +1093,7 @@ export function Menus({
   onScenario,
   campaignSave,
   onCampaignSaveChange,
+  onNewCampaign,
   onTrade,
   onPlaceMarker,
   onTravel,
@@ -1216,6 +1219,7 @@ export function Menus({
           <Saves
             {...(campaignSave === undefined ? {} : { campaign: campaignSave })}
             {...(onCampaignSaveChange === undefined ? {} : { onChange: onCampaignSaveChange })}
+            {...(onNewCampaign === undefined ? {} : { onNewCampaign })}
           />
         )}
         {screen === "scenarios" && (

@@ -250,6 +250,11 @@ export interface SavesProps {
   readonly slots?: readonly string[];
   /** Called after a campaign is loaded or imported. */
   readonly onChange?: (save: CampaignSave) => void;
+  /**
+   * Begin a brand-new campaign (T202). Omitted, the control is hidden — a
+   * read-only preview must never be able to wipe a ledger.
+   */
+  readonly onNewCampaign?: () => void;
 }
 
 /* --------------------------------------------------------------------------
@@ -265,6 +270,7 @@ export function Saves({
   store: storeProp,
   slots = DEFAULT_SAVE_SLOTS,
   onChange,
+  onNewCampaign,
 }: SavesProps) {
   const { t } = useTranslation();
   const store = useMemo(() => storeProp ?? createDefaultStore(), [storeProp]);
@@ -277,6 +283,8 @@ export function Saves({
   const [importText, setImportText] = useState("");
   const [busy, setBusy] = useState(false);
   const [ledger, setLedger] = useState<readonly StatusEntry[]>([]);
+  // T202 — the new-campaign action wipes the autosave, so it is armed first.
+  const [newCampaignArmed, setNewCampaignArmed] = useState(false);
 
   const pushLedger = useCallback(
     (kind: StatusKind, key: MessageKey, vars?: TranslationVars): void => {
@@ -454,6 +462,45 @@ export function Saves({
             <dd data-testid="saves-current-version">v{campaign.version}</dd>
           </div>
         </dl>
+        {/* T202 — a new campaign is a decision, not a page load. It overwrites
+            the autosave, so it asks first. */}
+        {onNewCampaign !== undefined && (
+          <div className="saves-screen__new">
+            {newCampaignArmed ? (
+              <div className="saves-confirm" data-testid="saves-new-confirm">
+                <p className="muted">{t("saves.newConfirm")}</p>
+                <button
+                  type="button"
+                  className="button"
+                  data-testid="saves-new-yes"
+                  onClick={() => {
+                    setNewCampaignArmed(false);
+                    onNewCampaign();
+                  }}
+                >
+                  {t("saves.newYes")}
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  data-testid="saves-new-no"
+                  onClick={() => setNewCampaignArmed(false)}
+                >
+                  {t("saves.newNo")}
+                </button>
+              </div>
+            ) : (
+              <button
+                type="button"
+                className="button button--ghost"
+                data-testid="saves-new-campaign"
+                onClick={() => setNewCampaignArmed(true)}
+              >
+                {t("saves.newCampaign")}
+              </button>
+            )}
+          </div>
+        )}
       </header>
 
       <div className="saves-screen__body">

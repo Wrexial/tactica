@@ -20,13 +20,14 @@ import {
   campaignAiHoldsTurn,
   campaignBattleController,
   commissionSoldier,
-  createCampaignState,
+  createNewCampaign,
+  restoreCampaign,
+  resumeCampaign,
   huntCampaignTreasure,
   marchToRegion,
   placeCampaignMarker,
   tradeKit,
   updateRosterMember,
-  createDemoCampaign,
   dismissCampaignResult,
   resolveCampaignBattle,
   runCampaignTurn,
@@ -35,6 +36,7 @@ import {
 } from "../app/campaignController";
 import { campaignChapter, dailyArticlesFor, isCampaignConcluded } from "../app/campaign";
 import { createDemoBattle, DEMO_NAME, resolveDemoBattle } from "../app/demoScenario";
+import type { CampaignSave } from "../persist/campaign";
 import { GUARD_SORTIE_COST } from "../engine/rules/honour";
 import {
   createSkirmishBattle,
@@ -64,6 +66,7 @@ import {
   createIndexedDbSaveStore,
   createMemorySaveStore,
   isIndexedDbAvailable,
+  loadCampaignMigrated,
   saveCampaign,
   type SaveStore,
 } from "../persist";
@@ -226,10 +229,13 @@ export function App() {
   // T121 — the working campaign (save + live battle) and the versioned save
   // backend it autosaves through (T102). The Field's `controller` is the UI
   // view of `campaign.battle` while a contract is being fought.
-  const [campaign, setCampaign] = useState<CampaignState>(() =>
-    createCampaignState(createDemoCampaign()),
-  );
+  //
+  // T200 — the **autosave is the game**: the shell starts from the authored
+  // opening only until it has asked the store what war was in progress, so a
+  // refresh resumes rather than restarting the campaign.
+  const [campaign, setCampaign] = useState<CampaignState>(() => createNewCampaign());
   const [store] = useState<SaveStore>(() => createDefaultSaveStore());
+  const [resumed, setResumed] = useState(false);
   // Bumped whenever a new campaign battle takes the Field, so React hands the
   // renderer a fresh canvas instead of re-initialising WebGL on the old one
   // (which Pixi cannot do synchronously). See the scene effect below.
@@ -304,9 +310,44 @@ export function App() {
     return () => clearTimeout(timer);
   }, [campaign, controller, busy, fieldMode, runFieldAiStep]);
 
+  // T200 — resume the war that was in progress. The load runs once, before the
+  // autosave effect below is allowed to write, so a refresh never overwrites the
+  // autosave with a freshly invented campaign. A missing or unreadable slot
+  // starts the authored opening instead of failing.
+  useEffect(() => {
+    let cancelled = false;
+    void (async () => {
+      try {
+        const saved = await loadCampaignMigrated(store, AUTOSAVE_SLOT);
+        if (cancelled) return;
+        if (saved !== null) {
+          const resumedState = resumeCampaign(saved);
+          setCampaign(resumedState);
+          const field = campaignBattleController(resumedState);
+          if (field !== null) {
+            setFieldMode("campaign");
+            setFieldEpoch((current) => current + 1);
+            applyController(field);
+          }
+        }
+      } catch {
+        // A corrupt autosave must not brick the build: fall through to the
+        // authored opening, which is already in state.
+      } finally {
+        if (!cancelled) setResumed(true);
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, [applyController, store]);
+
   // T102 — rolling autosave: every change to the working campaign is written to
   // the dedicated autosave slot, so the company always has a restore point.
   useEffect(() => {
+    // T200 — never write the autosave before the resume has been attempted, or a
+    // page load would overwrite the war it was about to restore.
+    if (!resumed) return;
     void saveCampaign(store, AUTOSAVE_SLOT, campaign.save, {
       label: t("saves.campaignLabel", {
         company: campaign.save.company.name,
@@ -316,7 +357,7 @@ export function App() {
       // A failed autosave must never break the action; the manual Saves screen
       // reports backend errors to the player.
     });
-  }, [campaign.save, store, t]);
+  }, [campaign.save, resumed, store, t]);
 
   // T109 — accessibility basics: mirror the OS motion preference and the saved
   // colour-blind palette onto the root, and create the shared live region.
@@ -405,6 +446,44 @@ export function App() {
     }
     applyController(createBattleController(createSkirmishBattle()));
   }, [applyController, resetFieldActivity]);
+
+  /**
+   * T201 — restore a save the player chose in the camp's Saves screen.
+   *
+   * A restore replaces the **whole** war: the ledger, the live battle the save's
+   * own contract implies, and the Field's renderer. Anything less would leave
+   * the previous campaign's battle on the board.
+   */
+  /** The idle Field controller a campaign with no live action shows behind its briefing. */
+  const fallbackController = useCallback(() => createBattleController(createDemoBattle()), []);
+
+  const restoreSavedCampaign = useCallback(
+    (save: CampaignSave) => {
+      resetFieldActivity();
+      const restored = restoreCampaign(save);
+      setCampaign(restored);
+      setFieldMode("campaign");
+      setFieldEpoch((current) => current + 1);
+      const field = campaignBattleController(restored);
+      applyController(field ?? fallbackController());
+    },
+    [applyController, fallbackController, resetFieldActivity],
+  );
+
+  /**
+   * T202 — begin a brand-new campaign: the authored opening, day 12, from a
+   * clean Field. The Saves screen arms the action behind a confirmation because
+   * it overwrites the autosave.
+   */
+  const beginNewCampaign = useCallback(() => {
+    resetFieldActivity();
+    const fresh = createNewCampaign();
+    setCampaign(fresh);
+    setFieldMode("campaign");
+    setFieldEpoch((current) => current + 1);
+    applyController(fallbackController());
+    setView("battle");
+  }, [applyController, fallbackController, resetFieldActivity]);
 
   /**
    * T194 — open a **sandbox scenario** from the camp. These are development
@@ -1480,6 +1559,17 @@ export function App() {
               >
                 {t("briefing.openCamp")}
               </button>
+              {/* T202 — a concluded war can be restarted without a fresh profile. */}
+              {isCampaignConcluded(campaign.save) && (
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  data-testid="briefing-new-campaign"
+                  onClick={beginNewCampaign}
+                >
+                  {t("briefing.newCampaign")}
+                </button>
+              )}
             </div>
           </section>
         )}
@@ -1623,7 +1713,8 @@ export function App() {
             onAcceptContract={acceptContract}
             onScenario={openScenario}
             campaignSave={campaign.save}
-            onCampaignSaveChange={(save) => setCampaign(createCampaignState(save))}
+            onCampaignSaveChange={restoreSavedCampaign}
+            onNewCampaign={beginNewCampaign}
           />
         )}
         {view === "settings" && <Settings />}

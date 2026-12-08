@@ -364,6 +364,71 @@ export interface CampaignUpdate {
   readonly events: readonly BattleEvent[];
 }
 
+/**
+ * Start a **fresh campaign** from the authored opening (T200/T202).
+ *
+ * The build used to invent one on every page load, which meant a refresh threw
+ * the war away and a "new game" was a private browsing window. This is the one
+ * place a new campaign begins, so the shell can start one deliberately — on a
+ * first run, from the camp's Saves screen, or to restart a concluded war.
+ */
+export function createNewCampaign(): CampaignState {
+  return createCampaignState(createDemoCampaign());
+}
+
+/**
+ * Resume the campaign a save holds (T200/T201): the working save, plus the live
+ * battle its accepted contract implies.
+ *
+ * A save's **contract ledger** is the only durable record of an action in
+ * flight — a `BattleState` is not serialised into the campaign payload — so a
+ * restored save with an active posting redeploys that contract's battle
+ * deterministically from the save's own seed. A save with no active posting gets
+ * no battle, and the Field shows its briefing.
+ *
+ * Pure: the save is read, never mutated.
+ */
+export function resumeCampaign(save: CampaignSave): CampaignState {
+  const base = createCampaignState(save);
+  const contractId = save.progress.activeContractId;
+  if (contractId === null) return base;
+  if (!isContractKey(contractId)) return base;
+
+  const contract = requireContract(contractId);
+  if (!isCombatContract(contract)) return base;
+  const map = battleMapFor(contract);
+  if (map === null) return base;
+
+  const battle = buildBattleFromContract(
+    battleSeedFor(save, contractId),
+    save.company,
+    contract,
+    map,
+    {
+      articles: dailyArticlesFor(save).articles,
+      commanderId: commanderFor(save.company, map),
+      commissions: save.company.commissions,
+    },
+  );
+  return { ...base, contractId, battle };
+}
+
+/**
+ * Restore a campaign from a save the player chose (T201).
+ *
+ * A restore is not just a new ledger: the Field has to follow, or the player
+ * keeps commanding the **previous** campaign's battle. This composes
+ * {@link resumeCampaign}, so the restored save's own accepted contract (if any)
+ * is redeployed and a save with no action in flight shows its briefing.
+ *
+ * The result is the complete {@link CampaignState} the shell should show; the
+ * caller still owns resetting the renderer (a fresh canvas epoch) because that is
+ * a presentation concern, not a simulation one.
+ */
+export function restoreCampaign(save: CampaignSave): CampaignState {
+  return resumeCampaign(save);
+}
+
 /** A campaign with no battle in progress. */
 export function createCampaignState(save: CampaignSave): CampaignState {
   return { save, contractId: null, battle: null, result: null };
