@@ -2408,7 +2408,7 @@ the suite an `onRosterChange(member)` and have the shell write it into
 `CampaignSave.company.roster`; keep local state only for the preview path.
 
 ### T197 — The Quartermaster trades the campaign's war chest
-- status: todo
+- status: done
 - deps: [T196]
 - files: src/ui/Depot.tsx, src/ui/Menus.tsx, src/ui/App.tsx, src/app/campaignController.ts, tests/unit/campaignController.test.ts, tests/e2e/menus.spec.ts
 - verify: npm run test -- --run tests/unit/campaignController.test.ts && npm run test:e2e -- tests/e2e/menus.spec.ts

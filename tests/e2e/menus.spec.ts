@@ -150,3 +150,33 @@ test("a post change in the camp survives leaving and re-entering", async ({ page
   await openCamp(page, "post");
   await expect(page.getByTestId("post-current-primary")).toHaveText("Grenadier");
 });
+
+/**
+ * T197 — the Quartermaster trades the campaign's war chest.
+ *
+ * The camp's depot used to keep its own company, so a purchase never reached the
+ * Mess. Buying now spends the save's Crowns, which the Mess shows on the same
+ * screen.
+ */
+test("a purchase in the Quartermaster spends the campaign's Crowns", async ({ page }) => {
+  await openCamp(page, "mess");
+  const messBefore = await page.getByTestId("mess-company-crowns").textContent();
+
+  await openCamp(page, "depot");
+  await expect(page.getByTestId("depot-screen")).toBeVisible();
+  const goldBefore = await page.getByTestId("depot-company-crowns").textContent();
+
+  // Buy the first affordable line in the depot that is open in the company's
+  // region; the screen greys out anything the war chest cannot pay for.
+  const buys = page.locator('[data-testid^="depot-buy-"]:not([disabled])');
+  expect(await buys.count()).toBeGreaterThan(0);
+  await buys.first().click();
+  await expect(page.getByTestId("depot-company-crowns")).not.toHaveText(goldBefore ?? "");
+  const goldAfter = await page.getByTestId("depot-company-crowns").textContent();
+
+  // The Mess reads the same ledger.
+  await openCamp(page, "mess");
+  const messAfter = await page.getByTestId("mess-company-crowns").textContent();
+  expect(messBefore).not.toBe(messAfter);
+  expect(messAfter).toBe(goldAfter);
+});

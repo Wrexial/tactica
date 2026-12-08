@@ -106,6 +106,7 @@ import { Saves } from "./Saves";
 import type { ContractDef } from "../data/schema";
 import type { CampaignSave } from "../persist/campaign";
 import { Depot } from "./Depot";
+import type { Depot as DepotDef } from "../engine/depot";
 import { Mess } from "./Mess";
 import { PostScreen, type DrillProgress, type PostScreenSoldier } from "./PostScreen";
 
@@ -547,9 +548,15 @@ export interface MenusProps {
   readonly onScenario?: (id: import("./menuRoll").ScenarioId) => void;
   /**
    * The working campaign save, so the camp's Saves screen manages the **real**
-   * ledger rather than a preview (T194). Omitted in a preview.
+   * ledger rather than a preview (T194), and so the Quartermaster trades the
+   * campaign's war chest and reserve (T197). Omitted in a preview.
    */
   readonly campaignSave?: CampaignSave;
+  /**
+   * Trade kit with a depot for the campaign (T197). Omitted, the Quartermaster
+   * trades the authored demo company.
+   */
+  readonly onTrade?: (depot: DepotDef, itemId: string, direction: "buy" | "sell") => void;
   /** Restore a save chosen in the camp (T194). */
   readonly onCampaignSaveChange?: (save: CampaignSave) => void;
   /**
@@ -1075,6 +1082,7 @@ export function Menus({
   onScenario,
   campaignSave,
   onCampaignSaveChange,
+  onTrade,
 }: MenusProps) {
   const { t } = useTranslation();
   const [soldiers, setSoldiers] = useState<readonly MenuSoldier[]>(soldiersProp ?? DEMO_SOLDIERS);
@@ -1165,7 +1173,12 @@ export function Menus({
             <AbilitiesMenu soldier={selected} />
           ))}
 
-        {screen === "depot" && <Depot />}
+        {screen === "depot" && (
+          <Depot
+            {...(campaignSave === undefined ? {} : { company, inventory: campaignSave.inventory })}
+            {...(onTrade === undefined ? {} : { onTrade })}
+          />
+        )}
         {screen === "mess" && (
           <Mess
             company={company}

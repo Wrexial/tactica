@@ -17,9 +17,11 @@ import {
   updateRosterMember,
   createDemoCampaign,
   startCampaignBattle,
+  tradeKit,
 } from "../../src/app/campaignController";
+import { buyPriceOf, createDepot, inventoryCount, type Depot } from "../../src/engine/depot";
 import { withHonours } from "../../src/engine/company";
-import { asContractId, asPostId, asUnitId } from "../../src/engine/ids";
+import { asContractId, asDepotId, asPostId, asRegionId, asUnitId } from "../../src/engine/ids";
 import { coord } from "../../src/engine/grid";
 import { createPostAssignment } from "../../src/engine/progression/posts";
 import { createUnit } from "../../src/engine/unit";
@@ -228,5 +230,67 @@ describe("writing camp edits back to the roster (T196)", () => {
       assignment: createPostAssignment({ primaryPostId: asPostId("fusilier"), power: "france" }),
     };
     expect(updateRosterMember(started, stranger)).toBe(started);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T197 — the Quartermaster trades the campaign's war chest
+ *
+ * The depot screens kept their own copy of the company and the reserve, so a
+ * purchase was spent against the authored demo company and the Mess never saw
+ * it. Every trade now writes through to the save.
+ * ------------------------------------------------------------------------ */
+
+/** A depot in the campaign's opening region, stocked with one authored item. */
+function quartermaster(): Depot {
+  return createDepot({
+    id: asDepotId("depot-test"),
+    name: "Test Quartermaster",
+    regionId: asRegionId("sainte-colombe"),
+    power: "france",
+    stock: ["charleville-musket"],
+  });
+}
+
+describe("trading kit for the campaign (T197)", () => {
+  it("spends campaign Crowns and moves the item into the campaign reserve", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const crownsBefore = started.save.company.crowns;
+    const depot = quartermaster();
+    const item = depot.stock[0]!;
+    const price = buyPriceOf(depot, item) ?? 0;
+
+    const traded = tradeKit(started, depot, item, "buy");
+
+    expect(traded).not.toBe(started);
+    expect(traded.save.company.crowns).toBe(crownsBefore - price);
+    expect(inventoryCount(traded.save.inventory, item)).toBe(
+      inventoryCount(started.save.inventory, item) + 1,
+    );
+    // The input save is untouched.
+    expect(started.save.company.crowns).toBe(crownsBefore);
+  });
+
+  it("earns Crowns back when the reserve is sold", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const depot = quartermaster();
+    const item = depot.stock[0]!;
+    // Buy one first so there is something to sell.
+    const bought = tradeKit(started, depot, item, "buy");
+    const crownsBefore = bought.save.company.crowns;
+
+    const sold = tradeKit(bought, depot, item, "sell");
+    expect(sold.save.company.crowns).toBeGreaterThan(crownsBefore);
+    expect(inventoryCount(sold.save.inventory, item)).toBe(0);
+  });
+
+  it("refuses a trade the depot or the war chest will not allow", () => {
+    const started = createCampaignState(createDemoCampaign());
+    const depot = quartermaster();
+    // Nothing in the reserve yet, so there is nothing to sell.
+    expect(tradeKit(started, depot, depot.stock[0]!, "sell")).toBe(started);
+    // An item the depot does not stock cannot be bought, even though it is
+    // authored kit the company could otherwise carry.
+    expect(tradeKit(started, depot, "rifled-piece", "buy")).toBe(started);
   });
 });

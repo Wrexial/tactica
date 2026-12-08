@@ -69,7 +69,14 @@ import {
   type CommissionBlocker,
   type RosterMemberInit,
 } from "../engine/company";
-import { createDepotInventory } from "../engine/depot";
+import {
+  buyKit,
+  canBuy,
+  canSell,
+  createDepotInventory,
+  sellKit,
+  type Depot as CampaignDepot,
+} from "../engine/depot";
 import { coord } from "../engine/grid";
 import {
   asAbilityId,
@@ -600,6 +607,43 @@ export function updateRosterMember(state: CampaignState, member: RosterMemberIni
   const company = withRosterMember(state.save.company, member);
   if (company === state.save.company) return state;
   return { ...state, save: { ...state.save, company } };
+}
+
+/**
+ * Trade kit with a depot for the **campaign** (T197).
+ *
+ * The Quartermaster is not a preview: a purchase spends the war chest the Mess
+ * and the contract requirements read, and moves the item into the reserve the
+ * barracks equips from. The engine's `buyKit`/`sellKit` (T075) own the
+ * power-adjusted price and the reserve bookkeeping, so this only writes the
+ * result back into the save.
+ *
+ * Returns the same state when the trade is refused (an item the depot does not
+ * stock, kit the reserve does not hold, or a war chest that cannot pay) — ask
+ * `canBuy`/`canSell` for the reason.
+ */
+export function tradeKit(
+  state: CampaignState,
+  depot: CampaignDepot,
+  itemId: string,
+  direction: "buy" | "sell",
+): CampaignState {
+  const company = state.save.company;
+  const inventory = state.save.inventory;
+  if (direction === "buy") {
+    if (!canBuy(company, depot, itemId)) return state;
+    const trade = buyKit(company, inventory, depot, itemId);
+    return {
+      ...state,
+      save: { ...state.save, company: trade.company, inventory: trade.inventory },
+    };
+  }
+  if (!canSell(company, inventory, depot, itemId)) return state;
+  const trade = sellKit(company, inventory, depot, itemId);
+  return {
+    ...state,
+    save: { ...state.save, company: trade.company, inventory: trade.inventory },
+  };
 }
 
 /**

@@ -207,6 +207,12 @@ export interface DepotProps {
   readonly onBuy?: (itemId: string, paid: number) => void;
   /** Called after a sale, with the item and Crowns received. */
   readonly onSell?: (itemId: string, paid: number) => void;
+  /**
+   * Called after every trade with the depot and the item (T197). The campaign
+   * shell owns the war chest and the reserve, so this is how a purchase reaches
+   * the save the Mess and the barracks read.
+   */
+  readonly onTrade?: (depot: Depot, itemId: string, direction: "buy" | "sell") => void;
 }
 
 /* --------------------------------------------------------------------------
@@ -223,6 +229,7 @@ export function Depot({
   depots = DEMO_DEPOTS,
   onBuy,
   onSell,
+  onTrade,
 }: DepotProps) {
   const { t } = useTranslation();
   const [company, setCompany] = useState<Company>(companyProp ?? DEMO_COMPANY);
@@ -260,6 +267,7 @@ export function Depot({
     setInventory(trade.inventory);
     pushLog(t("depot.boughtLog", { item: itemLabel(itemId), price: crownsLabel(trade.paid, t) }));
     onBuy?.(itemId, trade.paid);
+    onTrade?.(selectedDepot, itemId, "buy");
   };
 
   /** Sell one copy of an item to the selected depot. */
@@ -270,6 +278,7 @@ export function Depot({
     setInventory(trade.inventory);
     pushLog(t("depot.soldLog", { item: itemLabel(itemId), price: crownsLabel(-trade.paid, t) }));
     onSell?.(itemId, -trade.paid);
+    onTrade?.(selectedDepot, itemId, "sell");
   };
 
   return (

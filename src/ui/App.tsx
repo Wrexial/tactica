@@ -21,6 +21,7 @@ import {
   campaignBattleController,
   commissionSoldier,
   createCampaignState,
+  tradeKit,
   updateRosterMember,
   createDemoCampaign,
   dismissCampaignResult,
@@ -1607,6 +1608,9 @@ export function App() {
             onCommission={(unitId) => setCampaign((current) => commissionSoldier(current, unitId))}
             onRosterChange={(member) =>
               setCampaign((current) => updateRosterMember(current, member))
+            }
+            onTrade={(depot, itemId, direction) =>
+              setCampaign((current) => tradeKit(current, depot, itemId, direction))
             }
             onAcceptContract={acceptContract}
             onScenario={openScenario}
