@@ -488,7 +488,7 @@ body {
    * scroll: an unbounded band pushed the battlefield HUD off the viewport, and a
    * band that grows every time content lands would keep doing so.
    */
-  max-height: min(52vh, 460px);
+  max-height: min(30vh, 260px);
   overflow-y: auto;
   overscroll-behavior: contain;
   padding: 8px 12px 10px;
@@ -516,6 +516,48 @@ body {
   line-height: 1.3;
   text-align: center;
   color: rgba(245, 236, 210, 0.78);
+}
+
+/* T214 — the family strip. Small chips, one active, so the band stays a couple
+   of rows tall instead of six stacked sections. */
+.command-band__tabs {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 4px;
+  margin: 0 0 2px;
+}
+
+.command-band__tab {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 3px 9px;
+  border: 1px solid rgba(217, 185, 92, 0.3);
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(245, 236, 210, 0.75);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  cursor: pointer;
+}
+
+.command-band__tab:hover,
+.command-band__tab:focus-visible {
+  color: var(--parchment);
+  border-color: rgba(217, 185, 92, 0.7);
+}
+
+.command-band__tab.is-active {
+  background: rgba(217, 185, 92, 0.18);
+  border-color: var(--gold-soft);
+  color: var(--parchment);
+}
+
+.command-band__tab-count {
+  font-variant-numeric: tabular-nums;
+  opacity: 0.6;
 }
 
 .command-band__list {

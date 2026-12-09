@@ -147,8 +147,11 @@ test("offers the Drill Square on the first campaign action, once", async ({ page
   await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);
   await expect(page.getByTestId("campaign-battle")).toBeVisible();
 
-  // It is remembered on the save: a reload does not offer it again.
-  await page.waitForTimeout(300);
+  // It is remembered on the save: a reload does not offer it again. The autosave
+  // write is a promise, so give it a settle before the reload — a fixed short wait
+  // raced it under parallel workers.
+  await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);
+  await page.waitForTimeout(1_200);
   await page.goto("/");
   await expect(page.getByTestId("battle-canvas")).toBeVisible();
   await expect(page.getByTestId("tutorial-panel")).toHaveCount(0);

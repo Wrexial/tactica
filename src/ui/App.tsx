@@ -80,6 +80,12 @@ import { AbilityInfo } from "./AbilityInfo";
 import { InfoTip, Tooltip } from "./Tooltip";
 import { targetForCursor } from "./battleForecast";
 import { Menus, type MenuScreen } from "./Menus";
+
+/**
+ * T214 — the order families the band can show. Each is one row; the strip only
+ * offers the ones the selected soldier actually has, so the band stays short.
+ */
+type OrderTabId = "actions" | "volleys" | "orders" | "cards" | "sortie";
 import { menuSoldierFromMember, type ScenarioId as MenuScenarioId } from "./menuRoll";
 import { Settings } from "./Settings";
 import { LobbyScreen } from "./Lobby";
@@ -219,6 +225,8 @@ export function App() {
   const [tutorialOffered, setTutorialOffered] = useState(false);
   // T212 — the briefing's "begin a new campaign" asks once before it wipes the war.
   const [briefingArmed, setBriefingArmed] = useState(false);
+  // T214 — which family of orders the band is showing (Actions by default).
+  const [orderTab, setOrderTab] = useState<OrderTabId>("actions");
   /** The camp screen the suite is showing (T194). */
   type CampScreen = MenuScreen;
 
@@ -564,6 +572,52 @@ export function App() {
    * scenarios always do. With none, the Field shows the camp briefing instead of
    * a commandable board, so the player can never issue a demo order by accident.
    */
+  /**
+   * T214 — the order families this battle actually has, in band order. A soldier
+   * with no Volley, no privilege and no card never sees those tabs, so the strip
+   * grows with the war rather than being a fixed row of empty options.
+   */
+  const availableOrderTabs = useMemo(() => {
+    const tabs: { id: OrderTabId; labelKey: MessageKey; count: number }[] = [];
+    if (controller.actions.length > 0) {
+      tabs.push({ id: "actions", labelKey: "hud.tab.actions", count: controller.actions.length });
+    }
+    if (controller.volleys.length > 0) {
+      tabs.push({ id: "volleys", labelKey: "hud.tab.volleys", count: controller.volleys.length });
+    }
+    if (controller.generalOrders.length > 0) {
+      tabs.push({
+        id: "orders",
+        labelKey: "hud.tab.orders",
+        count: controller.generalOrders.length,
+      });
+    }
+    if (controller.orderCards.length > 0) {
+      tabs.push({ id: "cards", labelKey: "hud.tab.cards", count: controller.orderCards.length });
+    }
+    if (controller.guardSorties.length > 0) {
+      tabs.push({
+        id: "sortie",
+        labelKey: "hud.tab.sortie",
+        count: controller.guardSorties.length,
+      });
+    }
+    return tabs;
+  }, [
+    controller.actions,
+    controller.generalOrders,
+    controller.guardSorties,
+    controller.orderCards,
+    controller.volleys,
+  ]);
+
+  // The tab actually shown: the chosen one when this soldier has it, else the
+  // first family it does have. A soldier swap can never leave the band empty.
+  const activeOrderTab =
+    availableOrderTabs.find((tab) => tab.id === orderTab)?.id ??
+    availableOrderTabs[0]?.id ??
+    "actions";
+
   // T210 — the first posting this company can fight, if any.
   const opening = useMemo(() => openingContract(campaign), [campaign]);
 
@@ -1193,212 +1247,214 @@ export function App() {
                 <p className="command-band__hint" data-testid="command-band-loop">
                   {t("hud.loopHint")}
                 </p>
-                <ul className="command-band__list">
-                  {controller.actions.map((option) => (
-                    <li key={option.id}>
-                      <Tooltip
-                        side="top"
-                        bubbleTestId={`order-info-${option.id}`}
-                        label={<AbilityInfo abilityId={option.id} spec={option.spec} />}
+                {/* T214 — one family of orders at a time. T177–T191 added four
+                    families to a band designed for one, and each arrived as
+                    another stacked section; stacked, they covered the field. The
+                    strip lists only the families this battle actually has, so a
+                    soldier with no Volley never sees the tab. */}
+                {availableOrderTabs.length > 1 && (
+                  <div
+                    className="command-band__tabs"
+                    role="tablist"
+                    aria-label={t("hud.orderTabsLabel")}
+                    data-testid="order-tabs"
+                  >
+                    {availableOrderTabs.map((tab) => (
+                      <button
+                        key={tab.id}
+                        type="button"
+                        role="tab"
+                        className={
+                          tab.id === activeOrderTab
+                            ? "command-band__tab is-active"
+                            : "command-band__tab"
+                        }
+                        data-testid={`order-tab-${tab.id}`}
+                        aria-selected={tab.id === activeOrderTab}
+                        onClick={() => setOrderTab(tab.id)}
                       >
-                        <button
-                          type="button"
-                          className="action-menu__button"
-                          data-testid={`action-${option.id}`}
-                          data-affordable={option.affordable}
-                          disabled={!option.affordable}
-                          onMouseEnter={() => setPreviewActionId(option.id)}
-                          onMouseLeave={() =>
-                            setPreviewActionId((current) =>
-                              current === option.id ? null : current,
-                            )
-                          }
-                          onFocus={() => setPreviewActionId(option.id)}
-                          onBlur={() =>
-                            setPreviewActionId((current) =>
-                              current === option.id ? null : current,
-                            )
-                          }
-                          onClick={() =>
-                            applyController(chooseAction(controllerRef.current, option.id))
-                          }
+                        {t(tab.labelKey)}
+                        <span className="command-band__tab-count">{tab.count}</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+
+                <ul className="command-band__list" role="tabpanel">
+                  {activeOrderTab === "actions" &&
+                    controller.actions.map((option) => (
+                      <li key={option.id}>
+                        <Tooltip
+                          side="top"
+                          bubbleTestId={`order-info-${option.id}`}
+                          label={<AbilityInfo abilityId={option.id} spec={option.spec} />}
                         >
-                          <span className="action-menu__name">
-                            {findAbility(option.id)?.name ?? option.id}
-                          </span>
-                          <span className="action-menu__cost">
-                            {t("hud.elanCost", { amount: option.spec.mpCost })}
-                          </span>
-                        </button>
-                      </Tooltip>
-                    </li>
-                  ))}
+                          <button
+                            type="button"
+                            className="action-menu__button"
+                            data-testid={`action-${option.id}`}
+                            data-affordable={option.affordable}
+                            disabled={!option.affordable}
+                            onMouseEnter={() => setPreviewActionId(option.id)}
+                            onMouseLeave={() =>
+                              setPreviewActionId((current) =>
+                                current === option.id ? null : current,
+                              )
+                            }
+                            onFocus={() => setPreviewActionId(option.id)}
+                            onBlur={() =>
+                              setPreviewActionId((current) =>
+                                current === option.id ? null : current,
+                              )
+                            }
+                            onClick={() =>
+                              applyController(chooseAction(controllerRef.current, option.id))
+                            }
+                          >
+                            <span className="action-menu__name">
+                              {findAbility(option.id)?.name ?? option.id}
+                            </span>
+                            <span className="action-menu__cost">
+                              {t("hud.elanCost", { amount: option.spec.mpCost })}
+                            </span>
+                          </button>
+                        </Tooltip>
+                      </li>
+                    ))}
+
+                  {activeOrderTab === "volleys" &&
+                    controller.volleys.map((option) => (
+                      <li key={option.id}>
+                        <Tooltip
+                          side="top"
+                          bubbleTestId={`volley-info-${option.id}`}
+                          label={t("hud.help.volley")}
+                        >
+                          <button
+                            type="button"
+                            className="action-menu__button"
+                            data-testid={`volley-${option.id}`}
+                            data-affordable={option.affordable}
+                            disabled={!option.affordable}
+                            onClick={() =>
+                              applyController(chooseVolley(controllerRef.current, option.id))
+                            }
+                          >
+                            <span className="action-menu__name">
+                              {findAbility(option.id)?.name ?? option.id}
+                            </span>
+                            <span className="action-menu__cost">
+                              {option.affordable
+                                ? t("hud.volleyCost", { amount: 1 })
+                                : t("hud.volleyNoHonour")}
+                            </span>
+                          </button>
+                        </Tooltip>
+                      </li>
+                    ))}
+
+                  {activeOrderTab === "orders" &&
+                    controller.generalOrders.map((option) => (
+                      <li key={option.id}>
+                        <Tooltip
+                          side="top"
+                          bubbleTestId={`general-order-info-${option.id}`}
+                          label={<p>{option.description}</p>}
+                        >
+                          <button
+                            type="button"
+                            className="action-menu__button"
+                            data-testid={`general-order-${option.id}`}
+                            data-playable={option.refusal === null}
+                            disabled={option.refusal !== null}
+                            onClick={() =>
+                              applyController(
+                                invokeGeneralOrderById(controllerRef.current, option.id),
+                              )
+                            }
+                          >
+                            <span className="action-menu__name">{option.name}</span>
+                            <span className="action-menu__cost">
+                              {option.refusal === null
+                                ? t("hud.generalOrderUses", {
+                                    remaining: option.remaining,
+                                    uses: option.uses,
+                                  })
+                                : t("hud.generalOrderRefused")}
+                            </span>
+                          </button>
+                        </Tooltip>
+                      </li>
+                    ))}
+
+                  {activeOrderTab === "cards" &&
+                    controller.orderCards.map((option) => (
+                      <li key={`${option.card.kind}-${option.index}`}>
+                        <Tooltip
+                          side="top"
+                          bubbleTestId={`order-card-info-${option.index}`}
+                          label={<p>{option.description}</p>}
+                        >
+                          <button
+                            type="button"
+                            className="action-menu__button"
+                            data-testid={`order-card-${option.index}`}
+                            data-kind={option.card.kind}
+                            data-playable={option.refusal === null}
+                            disabled={option.refusal !== null}
+                            onClick={() =>
+                              applyController(chooseOrderCard(controllerRef.current, option.index))
+                            }
+                          >
+                            <span className="action-menu__name">{option.name}</span>
+                            <span className="action-menu__cost">
+                              {option.refusal === null
+                                ? t(
+                                    option.card.kind === "standingOrder"
+                                      ? "hud.orderCardPosts"
+                                      : "hud.orderCardStrikes",
+                                  )
+                                : t("hud.orderCardRefused")}
+                            </span>
+                          </button>
+                        </Tooltip>
+                      </li>
+                    ))}
+
+                  {activeOrderTab === "sortie" &&
+                    controller.guardSorties.map((option) => (
+                      <li key={option.id}>
+                        <Tooltip
+                          side="top"
+                          bubbleTestId={`guard-sortie-info-${option.id}`}
+                          label={t("hud.help.guardSortie")}
+                        >
+                          <button
+                            type="button"
+                            className="action-menu__button"
+                            data-testid={`guard-sortie-${option.id}`}
+                            data-affordable={option.affordable && option.unlocked}
+                            disabled={!option.affordable || !option.unlocked}
+                            onClick={() =>
+                              applyController(chooseGuardSortie(controllerRef.current, option.id))
+                            }
+                          >
+                            <span className="action-menu__name">{option.name}</span>
+                            <span className="action-menu__cost">
+                              {!option.unlocked
+                                ? t("hud.guardSortieLocked")
+                                : option.affordable
+                                  ? t("hud.guardSortieCost", { amount: GUARD_SORTIE_COST })
+                                  : t("hud.guardSortieShort", {
+                                      amount: GUARD_SORTIE_COST - option.honourHave,
+                                    })}
+                            </span>
+                          </button>
+                        </Tooltip>
+                      </li>
+                    ))}
                 </ul>
-                {/* T178 — the Honour orders: the company's Volleys (which spend
-                    Honour and use the soldier's act) and the Guard Sortie (the
-                    fixed ten). Both are read from the battle's own catalogues,
-                    so a soldier with none is simply offered none. */}
-                {controller.volleys.length > 0 && (
-                  <>
-                    <h4 className="command-band__title">{t("hud.volleysHeading")}</h4>
-                    <ul className="command-band__list">
-                      {controller.volleys.map((option) => (
-                        <li key={option.id}>
-                          <Tooltip
-                            side="top"
-                            bubbleTestId={`volley-info-${option.id}`}
-                            label={t("hud.help.volley")}
-                          >
-                            <button
-                              type="button"
-                              className="action-menu__button"
-                              data-testid={`volley-${option.id}`}
-                              data-affordable={option.affordable}
-                              disabled={!option.affordable}
-                              onClick={() =>
-                                applyController(chooseVolley(controllerRef.current, option.id))
-                              }
-                            >
-                              <span className="action-menu__name">
-                                {findAbility(option.id)?.name ?? option.id}
-                              </span>
-                              <span className="action-menu__cost">
-                                {option.affordable
-                                  ? t("hud.volleyCost", { amount: 1 })
-                                  : t("hud.volleyNoHonour")}
-                              </span>
-                            </button>
-                          </Tooltip>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                {/* T191 — the company's privileges. Free: a General Order
-                    waives one Article without spending the soldier's turn, so
-                    it is offered alongside the orders rather than inside the
-                    action list. */}
-                {controller.generalOrders.length > 0 && (
-                  <>
-                    <h4 className="command-band__title">{t("hud.generalOrdersHeading")}</h4>
-                    <ul className="command-band__list">
-                      {controller.generalOrders.map((option) => (
-                        <li key={option.id}>
-                          <Tooltip
-                            side="top"
-                            bubbleTestId={`general-order-info-${option.id}`}
-                            label={<p>{option.description}</p>}
-                          >
-                            <button
-                              type="button"
-                              className="action-menu__button"
-                              data-testid={`general-order-${option.id}`}
-                              data-playable={option.refusal === null}
-                              disabled={option.refusal !== null}
-                              onClick={() =>
-                                applyController(
-                                  invokeGeneralOrderById(controllerRef.current, option.id),
-                                )
-                              }
-                            >
-                              <span className="action-menu__name">{option.name}</span>
-                              <span className="action-menu__cost">
-                                {option.refusal === null
-                                  ? t("hud.generalOrderUses", {
-                                      remaining: option.remaining,
-                                      uses: option.uses,
-                                    })
-                                  : t("hud.generalOrderRefused")}
-                              </span>
-                            </button>
-                          </Tooltip>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                {/* T188 — the order cards. Each one rewrites the posting the
-                    Provost judges, so the menu says what it would post or strike
-                    and greys out the cards the board cannot take. */}
-                {controller.orderCards.length > 0 && (
-                  <>
-                    <h4 className="command-band__title">{t("hud.orderCardsHeading")}</h4>
-                    <ul className="command-band__list">
-                      {controller.orderCards.map((option) => (
-                        <li key={`${option.card.kind}-${option.index}`}>
-                          <Tooltip
-                            side="top"
-                            bubbleTestId={`order-card-info-${option.index}`}
-                            label={<p>{option.description}</p>}
-                          >
-                            <button
-                              type="button"
-                              className="action-menu__button"
-                              data-testid={`order-card-${option.index}`}
-                              data-kind={option.card.kind}
-                              data-playable={option.refusal === null}
-                              disabled={option.refusal !== null}
-                              onClick={() =>
-                                applyController(
-                                  chooseOrderCard(controllerRef.current, option.index),
-                                )
-                              }
-                            >
-                              <span className="action-menu__name">{option.name}</span>
-                              <span className="action-menu__cost">
-                                {option.refusal === null
-                                  ? t(
-                                      option.card.kind === "standingOrder"
-                                        ? "hud.orderCardPosts"
-                                        : "hud.orderCardStrikes",
-                                    )
-                                  : t("hud.orderCardRefused")}
-                              </span>
-                            </button>
-                          </Tooltip>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
-                {controller.guardSorties.length > 0 && (
-                  <>
-                    <h4 className="command-band__title">{t("hud.guardSortiesHeading")}</h4>
-                    <ul className="command-band__list">
-                      {controller.guardSorties.map((option) => (
-                        <li key={option.id}>
-                          <Tooltip
-                            side="top"
-                            bubbleTestId={`guard-sortie-info-${option.id}`}
-                            label={t("hud.help.guardSortie")}
-                          >
-                            <button
-                              type="button"
-                              className="action-menu__button"
-                              data-testid={`guard-sortie-${option.id}`}
-                              data-affordable={option.affordable && option.unlocked}
-                              disabled={!option.affordable || !option.unlocked}
-                              onClick={() =>
-                                applyController(chooseGuardSortie(controllerRef.current, option.id))
-                              }
-                            >
-                              <span className="action-menu__name">{option.name}</span>
-                              <span className="action-menu__cost">
-                                {!option.unlocked
-                                  ? t("hud.guardSortieLocked")
-                                  : option.affordable
-                                    ? t("hud.guardSortieCost", { amount: GUARD_SORTIE_COST })
-                                    : t("hud.guardSortieShort", {
-                                        amount: GUARD_SORTIE_COST - option.honourHave,
-                                      })}
-                              </span>
-                            </button>
-                          </Tooltip>
-                        </li>
-                      ))}
-                    </ul>
-                  </>
-                )}
+
                 {/* T140 — End Turn is an explicit `wait`, distinct from the
                     campaign Hold/Braced order. It stays available after a
                     march and when no action is affordable, so a soldier can

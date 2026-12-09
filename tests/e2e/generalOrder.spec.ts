@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield, openScenario } from "./helpers";
+import { openBattlefield, openOrderTab, openScenario } from "./helpers";
 
 /**
  * T191 — the company's privilege reaches the player.
@@ -18,6 +18,7 @@ test("invokes a General Order and keeps the soldier's turn", async ({ page }) =>
 
   await page.keyboard.press("Enter"); // select the acting soldier
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
+  await openOrderTab(page, "orders");
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");
 
   const warrant = page.getByTestId("general-order-royal-warrant");
@@ -30,6 +31,7 @@ test("invokes a General Order and keeps the soldier's turn", async ({ page }) =>
   await warrant.click();
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
+  await openOrderTab(page, "orders");
   await expect(page.getByTestId("end-turn")).toBeVisible();
   await expect(page.getByTestId("general-order-royal-warrant")).toBeDisabled();
   await expect(page.getByTestId("general-order-royal-warrant")).toContainText("Cannot be invoked");
@@ -43,6 +45,7 @@ test("greys the privilege out once its one waiver is spent", async ({ page }) =>
 
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
+  await openOrderTab(page, "orders");
   await page.getByTestId("general-order-royal-warrant").click();
 
   // Both authored privileges are one-use, so the band shows the spent one

@@ -34,11 +34,10 @@ import {
   cloneElement,
   isValidElement,
   useCallback,
+  useEffect,
   useId,
   useRef,
   useState,
-  type FocusEvent,
-  type PointerEvent,
   type ReactElement,
   type ReactNode,
 } from "react";
@@ -56,6 +55,16 @@ interface Placement {
 
 /** Pixels between the trigger and its bubble. */
 const GAP = 8;
+
+/**
+ * How long a **pointer** must rest on a trigger before its bubble opens.
+ *
+ * The Orders band holds a dozen triggers, so showing on `pointerenter` meant
+ * sweeping across it to reach End Turn sprayed bubbles over the battlefield
+ * (T213). A resting pointer is a question; a passing one is not. Keyboard focus
+ * deliberately skips the delay — focus is already a deliberate act.
+ */
+export const POINTER_INTENT_DELAY_MS = 420;
 
 /** Measure where a `side` bubble should sit for a trigger bounding box. */
 function place(rect: DOMRect, side: TooltipSide): Placement {
@@ -92,24 +101,59 @@ function place(rect: DOMRect, side: TooltipSide): Placement {
 function useTooltipAnchor(side: TooltipSide) {
   const anchorRef = useRef<HTMLSpanElement>(null);
   const [placement, setPlacement] = useState<Placement | null>(null);
+  const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const show = useCallback((): void => {
+  /** Open the bubble now, measuring the trigger afresh. */
+  const showNow = useCallback((): void => {
     const el = anchorRef.current;
     if (el === null) return;
     setPlacement(place(el.getBoundingClientRect(), side));
   }, [side]);
-  const hide = useCallback((): void => setPlacement(null), []);
+
+  /** Drop any pending intent and close the bubble at once. */
+  const hide = useCallback((): void => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+    setPlacement(null);
+  }, []);
+
+  /**
+   * Pointer entry **arms** the bubble rather than opening it: a resting pointer
+   * opens it after {@link POINTER_INTENT_DELAY_MS}, a passing one cancels on
+   * leave. Pressing a trigger also cancels, so ordering never leaves a bubble
+   * hanging over the field.
+   */
+  const onPointerEnter = useCallback((): void => {
+    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    timerRef.current = setTimeout(() => {
+      timerRef.current = null;
+      showNow();
+    }, POINTER_INTENT_DELAY_MS);
+  }, [showNow]);
+
+  // A trigger that unmounts mid-intent must not fire into a dead component.
+  useEffect(
+    () => () => {
+      if (timerRef.current !== null) clearTimeout(timerRef.current);
+    },
+    [],
+  );
 
   const handlers = {
-    onPointerEnter: show,
+    onPointerEnter,
     onPointerLeave: hide,
-    onFocus: () => show(),
-    onBlur: () => hide(),
+    onPointerDown: hide,
+    // Keyboard focus is deliberate, so it opens at once.
+    onFocus: () => showNow(),
+    onBlur: hide,
   } satisfies {
-    onPointerEnter: (event: PointerEvent) => void;
-    onPointerLeave: (event: PointerEvent) => void;
-    onFocus: (event: FocusEvent) => void;
-    onBlur: (event: FocusEvent) => void;
+    onPointerEnter: () => void;
+    onPointerLeave: () => void;
+    onPointerDown: () => void;
+    onFocus: () => void;
+    onBlur: () => void;
   };
 
   return { anchorRef, placement, handlers };

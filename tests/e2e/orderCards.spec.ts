@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield, openScenario } from "./helpers";
+import { openBattlefield, openOrderTab, openScenario } from "./helpers";
 
 /**
  * T188 — the order cards reach the player.
@@ -18,6 +18,7 @@ test("plays a Standing Order from the Orders band", async ({ page }) => {
 
   await page.keyboard.press("Enter"); // select the acting soldier
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
+  await openOrderTab(page, "cards");
 
   const posted = page.locator('[data-testid^="order-card-"][data-kind="standingOrder"]');
   await expect(posted.first()).toBeVisible();
@@ -39,6 +40,7 @@ test("greys out a card the posting cannot take", async ({ page }) => {
 
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
+  await openOrderTab(page, "cards");
 
   // The Quick Battle opens under the "No Rifle Fire" standing order, so the
   // rifle counter-order is playable and the edged one — naming an Article that

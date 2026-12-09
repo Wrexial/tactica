@@ -2625,6 +2625,41 @@ campaign rather than in a sandbox.
 
 ---
 
+## Phase 37 — Let the field breathe
+
+Playtesting feedback from the shipped build: *the tooltip and the Orders menu are
+very intrusive to the gameplay*. Both are true and both have the same cause — the
+HUD answers every move immediately and at maximum size. Six sections of orders
+stacked above the tempo rail can eat the lower half of the screen, and a pointer
+sweeping across them fires a dark bubble per button with no hover intent.
+
+This phase keeps every feature and reduces how much of the field they cover.
+
+### T213 — Hover intent: tooltips wait for the player
+- status: done
+- deps: []
+- files: src/ui/Tooltip.tsx, tests/e2e/tooltips.spec.ts
+- verify: npm run test:e2e -- tests/e2e/tooltips.spec.ts
+- done: A pointer must **rest** on a trigger before its bubble appears (a short intent delay), leaving or pressing hides it at once, and keyboard focus still opens it immediately because focus is deliberate; sweeping the pointer across the Orders band opens nothing.
+
+`useTooltipAnchor` shows on `onPointerEnter` with no delay, and the Orders band
+holds a dozen triggers, so simply crossing it to reach End Turn sprays bubbles
+over the battlefield. Add a delay for the pointer path only, cancel it on leave,
+and keep the focus path instant so a keyboard player is never waiting.
+
+### T214 — One row of orders at a time
+- status: done
+- deps: []
+- files: src/ui/App.tsx, src/i18n/index.ts, src/ui/styles.css, tests/e2e/helpers.ts, tests/e2e/volley.spec.ts, tests/e2e/orderCards.spec.ts, tests/e2e/generalOrder.spec.ts, tests/e2e/tooltips.spec.ts, tests/e2e/skirmish.spec.ts
+- verify: npm run test:e2e -- tests/e2e/skirmish.spec.ts tests/e2e/volley.spec.ts tests/e2e/orderCards.spec.ts tests/e2e/generalOrder.spec.ts
+- done: The Orders band shows **one family at a time** — Actions, Volleys, General Orders, Order Cards, Guard Sortie — behind a compact tab strip that only lists the families the battle actually has, so the band is a couple of rows high instead of six stacked sections; End Turn is always visible, and the honour stepper still appears while a Volley is aimed.
+
+T177–T191 added four order families to a band that was designed for one, and each
+landed as another stacked section. The band is now taller than the HUD it belongs
+to and scrolls. Tabs keep every order one click away while showing one row.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

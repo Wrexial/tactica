@@ -215,6 +215,12 @@ const en = {
   "hud.help.tile":
     "The ground under the cursor: its terrain, absolute height, height relative to the soldier in focus, move cost and whether it blocks movement or sight.",
   "hud.ordersHeading": "Orders",
+  "hud.orderTabsLabel": "Order families",
+  "hud.tab.actions": "Actions",
+  "hud.tab.volleys": "Volleys",
+  "hud.tab.orders": "General Orders",
+  "hud.tab.cards": "Cards",
+  "hud.tab.sortie": "Sortie",
   "hud.loopHint": "March, then give an order — or choose End Turn. A march never ends the turn.",
   "hud.endTurn": "End Turn",
   "hud.endTurnHint": "Pass",

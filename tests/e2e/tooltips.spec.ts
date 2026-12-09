@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield, openCamp, openScenario } from "./helpers";
+import { openBattlefield, openCamp, openSandbox, openScenario } from "./helpers";
 
 /**
  * Tooltips & info (UX).
@@ -76,4 +76,48 @@ test("explains a depot item's stats before you buy it", async ({ page }) => {
   await expect(bubble).toBeVisible();
   await expect(bubble).toContainText("Slot");
   await expect(bubble).toContainText(/Weapon|Off-hand|Uniform|Head|Accessory/);
+});
+
+/**
+ * T213 — hints wait for the player, rather than answering a passing pointer.
+ *
+ * The Orders band holds a dozen triggers, so an instant `pointerenter` bubble per
+ * button meant sweeping across it to reach End Turn sprayed bubbles over the
+ * battlefield. A resting pointer is a question; a passing one is not.
+ */
+test("a pointer swept across the Orders band opens no bubbles", async ({ page }) => {
+  await openSandbox(page);
+  await page.keyboard.press("Enter"); // select the acting soldier
+  await expect(page.getByTestId("action-menu")).toBeVisible();
+
+  // `action-menu` is the band itself, so keep it out of the trigger list.
+  const buttons = page.locator('[data-testid^="action-"]:not([data-testid="action-menu"])');
+  const count = await buttons.count();
+  expect(count).toBeGreaterThan(2);
+
+  // Sweep across the row the way a player reaching for End Turn would: no rest.
+  for (let index = 0; index < count; index++) {
+    await buttons.nth(index).hover({ force: true });
+  }
+  await expect(page.locator('[data-testid$="-info-"][role="tooltip"]')).toHaveCount(0);
+  await expect(page.locator(".tip__bubble")).toHaveCount(0);
+});
+
+test("resting on a trigger still opens its hint", async ({ page }) => {
+  await openSandbox(page);
+  await page.keyboard.press("Enter");
+  await expect(page.getByTestId("action-menu")).toBeVisible();
+
+  // `hover` holds the pointer, so the intent delay elapses and the bubble opens.
+  const first = page.locator('[data-testid^="action-"]:not([data-testid="action-menu"])').first();
+  await first.hover();
+  await expect(page.locator(".tip__bubble").first()).toBeVisible();
+});
+
+test("keyboard focus opens a hint at once, without waiting", async ({ page }) => {
+  await openSandbox(page);
+
+  // Focus is deliberate, so the intent delay does not apply to it.
+  await page.getByTestId("hud-help-move-range").focus();
+  await expect(page.getByTestId("hud-help-move-range-bubble")).toBeVisible({ timeout: 300 });
 });

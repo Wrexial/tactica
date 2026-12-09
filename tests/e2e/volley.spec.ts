@@ -1,6 +1,6 @@
 import { expect, test } from "@playwright/test";
 
-import { openBattlefield, openScenario } from "./helpers";
+import { openBattlefield, openOrderTab, openScenario } from "./helpers";
 
 /**
  * T178 — the Honour orders reach the player.
@@ -20,6 +20,8 @@ test("opens a Volley from the Orders band and spends the Honour", async ({ page 
   await expect(page.getByTestId("hud-actor")).toHaveText("Sgt. Aubry");
   await page.keyboard.press("Enter"); // select the soldier
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
+  // T214 — the band shows one family at a time.
+  await openOrderTab(page, "volleys");
 
   const volley = page
     .getByTestId("volley-massed-volley")
@@ -56,6 +58,7 @@ test("offers the Guard Sortie and shows why it cannot be called yet", async ({ p
 
   await page.keyboard.press("Enter");
   await expect(page.getByTestId("hud-phase")).toHaveText("command");
+  await openOrderTab(page, "sortie");
 
   // The Quick Battle unlocks the Old Guard, so the formation is listed — but a
   // soldier holding three Honour cannot pay the fixed ten, so it is disabled.

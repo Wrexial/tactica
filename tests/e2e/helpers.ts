@@ -70,3 +70,20 @@ export async function openSandbox(page: Page): Promise<void> {
   await openScenario(page, "sandbox");
   await expect(page.getByTestId("demo-battle")).toBeVisible();
 }
+
+/**
+ * T214 — switch the Orders band to a family of orders.
+ *
+ * The band shows one family at a time (Actions, Volleys, General Orders, Cards,
+ * Sortie) and only lists the families the soldier has. A spec that wants a
+ * Volley opens the Volleys tab, which is what a player does.
+ */
+export async function openOrderTab(
+  page: Page,
+  tab: "actions" | "volleys" | "orders" | "cards" | "sortie",
+): Promise<void> {
+  const strip = page.getByTestId(`order-tab-${tab}`);
+  if ((await strip.count()) > 0) {
+    await strip.click();
+  }
+}
