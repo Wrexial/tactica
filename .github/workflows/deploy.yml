@@ -2,7 +2,8 @@ name: Deploy static build
 
 # Build the game with `npm run build` and publish the result to GitHub Pages so
 # there is always a playable, player-facing build at the repository's Pages
-# URL. Netlify remains configured (netlify.toml) as an alternative host.
+# URL. **Netlify (netlify.toml) is the live host** — https://linesofglory.netlify.app/
+# — so this workflow is an OPTIONAL second host and needs Settings → Pages once.
 on:
   push:
     branches: [main]

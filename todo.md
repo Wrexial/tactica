@@ -1683,13 +1683,19 @@ deps, `npm run test:e2e`). Use `actions/setup-node` with `node-version-file:
 workflow unchanged.
 
 ### T157 — Repair the Pages deployment
-- status: blocked
+- status: skipped
 - deps: [T156]
 - files: .github/workflows/deploy.yml, README.md
 - verify: —
 - done: The deploy workflow enables GitHub Pages for the repository on its first run (`enablement: true` on `configure-pages`) instead of failing at that step, the README states the one-time Pages prerequisite and that the workflow requests it, and a push to `main` reaches the publish step.
+- closed: **superseded** — the game is hosted on Netlify (<https://linesofglory.netlify.app/>), which builds on every push to `main`. Pages is an optional second host, so the repository setting is no longer on the critical path and the README now names the live address.
 
-**Blocked on a repository setting the agent cannot change.** The workflow now
+**Closed as superseded.** The game ships from Netlify
+(<https://linesofglory.netlify.app/>, `netlify.toml`), so Pages is an optional
+second host rather than the address players use. The original note is kept below
+for the record; no action is required unless a Pages mirror is wanted.
+
+**Was blocked on a repository setting the agent cannot change.** The workflow now
 tries `enablement: true`, and when the token is not allowed to create the site
 it emits a warning and skips the publish instead of failing every push. To
 finish: open **Settings → Pages**, set **Source: GitHub Actions**, then re-run

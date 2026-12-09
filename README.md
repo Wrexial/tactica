@@ -12,12 +12,10 @@ content.
 > measured baseline are recorded in [`docs/BALANCE.md`](docs/BALANCE.md).
 > Content breadth is still being filled in.
 
-**▶ [Play in your browser](https://wrexial.github.io/tactica/)** — every push to
-`main` builds and publishes to GitHub Pages via
-[`deploy.yml`](.github/workflows/deploy.yml) (which requests Pages enablement on
-its first run; if Pages is not enabled, the workflow warns and skips publishing
-— set Settings → Pages → Source to **GitHub Actions** once, then re-run it). Or run it locally (see
-[Quickstart](#quickstart)).
+**▶ [Play in your browser](https://linesofglory.netlify.app/)**
+
+Every push to `main` builds and publishes there automatically. Or run it locally
+with `npm run dev` (see [Quickstart](#quickstart)).
 
 ## What it is
 
@@ -154,8 +152,10 @@ npm run test:e2e     # playwright (needs: npx playwright install chromium)
 
 `.github/workflows/ci.yml` runs lint, format check, type-check, the unit suite,
 the production build and the Playwright e2e suite on every push and pull
-request. A push to `main` additionally deploys `dist/` to GitHub Pages;
-`netlify.toml` remains configured as an alternative host.
+request. A push to `main` deploys `dist/` to **Netlify**
+(<https://linesofglory.netlify.app/>), which is the live host; the GitHub Pages
+workflow remains in the repository as an optional second host but is not the
+address players use.
 
 ## Documentation
 
@@ -163,9 +163,9 @@ request. A push to `main` additionally deploys `dist/` to GitHub Pages;
 | -------- | ------- |
 | [`docs/HOW_TO_PLAY.md`](docs/HOW_TO_PLAY.md) | **Player guide** — controls, turns, combat, campaign, live/designed systems |
 | [`agents.md`](agents.md) | Working agreement, architecture, locked theme constraints |
-| [`todo.md`](todo.md) | Task board (169 tasks) — parsed by the runner |
+| [`todo.md`](todo.md) | Task board — parsed by the runner |
 | [`docs/NAPOLEONIC_MAPPING.md`](docs/NAPOLEONIC_MAPPING.md) | Full FFTA → Napoleonic mapping (decisions D0–D15 locked) |
-| [`docs/BALANCE.md`](docs/BALANCE.md) | Authored balance decisions D16–D29, reference status, retune notes and the measured baseline |
+| [`docs/BALANCE.md`](docs/BALANCE.md) | Authored balance decisions D16–D39, reference status, retune notes and the measured baseline |
 | [`site/index.html`](site/index.html) | Single-file visual reference of the mapping |
 | [`docs/wiki/INDEX.md`](docs/wiki/INDEX.md) | Scraped FFTA reference mirror |
 | [`tools/README.md`](tools/README.md) | Task-board format + runner usage |
@@ -183,17 +183,17 @@ node tools/todo.mjs run --agent 'pi --print "@{promptFile}"'   # execute in orde
 
 ## Deployment
 
-The game is a static site, built with `npm run build` into `dist/`. Two hosts
-are configured:
+The game is a static site, built with `npm run build` into `dist/`.
 
-- **GitHub Pages (default).** [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml)
-  builds on every push to `main` and publishes to GitHub Pages. The workflow
-  passes `VITE_BASE=/<repo>/` so the project-site asset paths resolve. Set the
-  repository's **Settings → Pages → Build and deployment → Source** to
-  **GitHub Actions** once.
-- **Netlify.** [`netlify.toml`](netlify.toml) builds the same `dist/` folder
-  with an SPA redirect and Node pinned via `.nvmrc`; it keeps the default `/`
-  base.
+- **Netlify — the live host.** <https://linesofglory.netlify.app/>.
+  [`netlify.toml`](netlify.toml) builds `dist/` on every push with an SPA
+  redirect and Node pinned via `.nvmrc`, and serves from the domain root.
+- **GitHub Pages — optional second host.**
+  [`.github/workflows/deploy.yml`](.github/workflows/deploy.yml) builds the same
+  output and passes `VITE_BASE=/<repo>/` so project-site asset paths resolve. It
+  needs **Settings → Pages → Build and deployment → Source: GitHub Actions**.
+  Until that is set the workflow warns and skips publishing, so
+  `wrexial.github.io/tactica` is not a working address — the Netlify site is.
 
 The Vite [`base`](vite.config.ts) is read from the `VITE_BASE` environment
 variable, so a host that serves from a sub-path (Pages) and one that serves from

@@ -58,8 +58,11 @@ describe("how to play", () => {
     expect(readme).toMatch(/^## How to play/m);
   });
 
-  it("links to the deployed build", () => {
-    expect(readme).toContain("https://wrexial.github.io/tactica/");
+  it("links to the live build", () => {
+    // T157 closed as superseded: Netlify is the host players use. The Pages
+    // address is documented as an optional second host, not the play link.
+    expect(readme).toContain("https://linesofglory.netlify.app/");
+    expect(readme).not.toMatch(/\*\*▶ \[Play in your browser\]\([^)]*github\.io/);
   });
 
   it("covers the core controls and systems", () => {
