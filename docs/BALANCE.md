@@ -658,10 +658,10 @@ Three supporting choices:
   Mess carries its own *March there* — the same `marchToRegion` the map uses,
   travel days included.
 
-The demonstration campaign now places the **whole theatre** (Sainte-Colombe,
-Blackwood, the Crossroads, the Highlands) rather than one bridge: `travelPlan`
-throws for a region that is not on the map, so a one-marker opening would have
-made the new rule unsatisfiable.
+The demonstration campaign must therefore be able to **reach** every region it
+posts work in: `travelPlan` throws for a region that is not on the map, so an
+unmapped posting is a dead card. That is now the T215 rule (D40) rather than a
+fixed list of four markers.
 
 ## D38 — The level curve (T208)
 
@@ -710,11 +710,55 @@ of posting the whole war on day one:
   does not list it. The content checks distinguish the two, and each explains
   itself in the Mess (*"Not yet posted: the story opens this at chapter N"*).
 
+## D40 — The theatre charts every region it posts work in (T215)
+
+`D37` makes a contract's `regionId` a hard constraint. That turned a **content**
+table into a correctness question: a posting is only reachable if the Campaign
+Map holds a marker for its region, and the map only holds what it was given.
+
+It was given four. `src/ui/CampaignMap.tsx` hand-authored five markers
+(Sainte-Colombe, the Blackwood, the Crossroads, the Coast Road, the Highlands) and
+the demonstration campaign copied four of them, while the contract board posts work
+in **seven** regions. *Sweep the Ridge* (`the-ridge`) and *Clear the Green Valley*
+(`the-green-valley`) were therefore listed with a **March there** button that
+called `travelCompany` on a region that was not on the map — a throw, and a
+posting with no way to reach it. Nothing caught it because no test compared the
+two tables.
+
+Two decisions fix it, and neither is a number:
+
+- **Derive the marker table from the locations.** `src/data/maps/markers.ts`
+  projects one marker per region from the authored locations
+  (`regionLocation`/`theatreRegions`), keeping each region's name and terrain and
+  its authored treasure rules as `data` (`nearTerrain` adjacency intact — mapping
+  §10). The campaign controller and the Campaign Map screen both brand that one
+  table, so "which regions exist" has a single answer.
+- **Chart on the march, don't pre-chart the war.** The map must still *grow*
+  (`T073`: FFTA awards area tokens one at a time), so the campaign opens with only
+  the ground the **chapter-1 board** names and `chartRegion` places a region's
+  marker into the first free slot when the company marches to it. A region the
+  locations do **not** author is left uncharted, so `travelPlan` still fails loudly
+  — "not charted yet" and "not in the theatre" stay different answers.
+
+`tests/unit/markers.test.ts` pins the invariant against the **whole** authored
+contract list (every posted region is charted, every charted region is authored,
+every spoils item is authored equipment), so a contract in a new region without a
+location fails the suite instead of stranding the player.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
   not a verdict; run the headless gauntlet (T130) and playtests, then record any
-  change here.
+  change here. Two measured failures now have their own tasks, both played with
+  the **opening** company (level 2, three soldiers) and the shipped field AI on
+  both sides over eight seeds:
+  - `crossed-sabres` (chapter 2, `survive 6`, recommended level 2) is an
+    **automatic win**: `companyVictory` in exactly six turns with 0–0 casualties
+    on all eight seeds. The sides deploy six tiles apart on a level junction and
+    the hostile company never advances — a policy gap, not a number (**T216**).
+  - `take-the-mill` (chapter 2, `annihilation`, recommended level 4) is a
+    **guaranteed defeat**: `companyDefeat` on all eight seeds in 20–26 turns with
+    the enemy losing nobody while all three company soldiers fall (**T217**).
 - **FFTA's own MP regeneration is still undocumented.** `MP_(stat).md`'s FFTA
   section remains a stub, so D20 is ours; revisit if the reference expands.
 - **Content breadth.** Formula decisions do not fix the thin campaign data

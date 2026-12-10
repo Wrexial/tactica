@@ -2623,6 +2623,17 @@ campaign rather than in a sandbox.
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts
 - done: The guide explains the curve (where the company starts, what opens as it grows, how to read an unposted contract) and the first run; `docs/BALANCE.md` records the level curve and the chapter gate as D38–D39 with the measured table.
 
+### T212 — Offer a new campaign from the home screen
+- status: done
+- deps: [T200, T202]
+- files: src/ui/App.tsx, src/i18n/index.ts, tests/e2e/singleGame.spec.ts, docs/HOW_TO_PLAY.md
+- verify: npm run test:e2e -- tests/e2e/singleGame.spec.ts
+- done: The briefing — the game's home screen — offers a **new campaign** once the war is underway, armed behind a confirmation that says exactly what it replaces (the working company and its autosave; filed slots survive); the guide names both routes to a fresh war.
+
+Starting over was only reachable through the camp's Saves list, which a player has
+no reason to open when what they want is a fresh war. The briefing now offers it
+directly, and the cancel/confirm paths are both walked by `singleGame.spec.ts`.
+
 ---
 
 ## Phase 37 — Let the field breathe
@@ -2657,6 +2668,73 @@ and keep the focus path instant so a keyboard player is never waiting.
 T177–T191 added four order families to a band that was designed for one, and each
 landed as another stacked section. The band is now taller than the HUD it belongs
 to and scrolls. Tabs keep every order one click away while showing one row.
+
+---
+
+## Phase 38 — The theatre reaches the work
+
+`D37` made a contract's region a hard constraint: the company must be standing in
+it to take the posting. That turns the Campaign Map's **content** into a
+correctness question — a posting is only reachable if the map holds a marker for
+its region — and nothing was checking it.
+
+### T215 — Chart every region the war is fought in
+- status: done
+- deps: [T204, T206, T198]
+- files: src/data/maps/markers.ts, src/data/maps/locations.ts, src/data/maps/index.ts, src/app/campaignController.ts, src/ui/CampaignMap.tsx, tests/unit/markers.test.ts, tests/e2e/mess.spec.ts, docs/BALANCE.md
+- verify: npm run test -- --run tests/unit/markers.test.ts && npm run test:e2e -- tests/e2e/mess.spec.ts
+- done: The Campaign Marker table is **projected from the authored locations** (`THEATRE_REGION_MARKERS`) instead of hand-authored in the UI, so a region exists exactly once; the campaign opens with only the ground the chapter-1 board names and `chartRegion` charts a region into the first free slot on the march, so the map still grows; an unauthored region is still refused loudly; and `tests/unit/markers.test.ts` pins the invariant against the **whole** authored contract list.
+
+The Campaign Map's marker table lived in `src/ui/CampaignMap.tsx` and named five
+regions (Sainte-Colombe, the Blackwood, the Crossroads, the Coast Road, the
+Highlands) while the contract board posted work in seven. *Sweep the Ridge* and
+*Clear the Green Valley* therefore offered a **March there** that called
+`travelCompany` on a region the map did not have — a throw, and a posting no
+company could ever reach. No test compared the two tables, so it shipped.
+
+Derive the markers from `src/data/maps/locations.ts` (`regionLocation`,
+`theatreRegions`) with each region's authored treasure rules intact, and place a
+region on the map **when the company marches to it** rather than pre-charting the
+whole war (the map must still grow, T073). Keep `travelPlan`'s loud failure for a
+region the theatre does not author. Pin it with a spec that walks every region any
+contract is posted in, and an e2e that marches to the valley from the Mess.
+
+### T216 — Make a "hold this ground" board a contest
+- status: todo
+- deps: [T095, T181]
+- files: src/ai/utility.ts, src/app/battleRunner.ts, src/data/maps/battleMaps.ts, tests/unit/campaignBaseline.test.ts, docs/BALANCE.md
+- verify: npm run test -- --run tests/unit/campaignBaseline.test.ts
+- done: On a `survive` or `defend` board the enemy AI closes to contact and attacks instead of standing on its deployment tiles, so the objective is decided by play; the measured table in `docs/BALANCE.md` shows casualties on both sides for every survive/defend posting.
+
+Measured on the **opening** company (level 2, three soldiers) with the shipped field
+AI on both sides, eight seeds: `crossed-sabres` (chapter 2, `survive 6`, recommended
+level 2) ends `companyVictory` in exactly 6 turns with **0–0 casualties on all eight
+seeds** — the two sides deploy six tiles apart on a level junction and the hostile
+company never advances, so the board resolves without a shot. `open-the-crossroads`
+and `sweep-the-ridge` are the same shape.
+
+The suspect is the policy, not the numbers: the utility AI scores a turn by damage
+and positioning and has no notion of the *board's* objective, so on a board where
+the enemy owes the attack it holds position. Check `src/ai/utility.ts` (and the
+`AGGRESSIVE_FIELD_AI` overlay in `src/app/battleRunner.ts`) for an advance-on-
+stalemate rule, and only then retune the authored `turns`/deployment.
+
+### T217 — Retune the chapter-2 annihilation board
+- status: todo
+- deps: [T208, T209]
+- files: src/data/maps/battleMaps.ts, src/data/enemies/, docs/BALANCE.md, tests/unit/campaignBaseline.test.ts
+- verify: npm run test -- --run tests/unit/campaignBaseline.test.ts
+- done: `take-the-mill` (chapter 2, `annihilation`, recommended level 4) is a winnable action for a company at the level D38 says it will have reached by chapter 2 (4–5), and the baseline table records the measured split; if the answer is that it is meant to be a hard posting, the Mess says so instead of posting it as ordinary work.
+
+Measured on the **opening** company (level 2) with the shipped field AI on both
+sides, eight seeds: `take-the-mill` ends `companyDefeat` on all eight, 20–26 turns,
+with the enemy losing **zero** soldiers while the company loses all three. At
+recommended level 4 the same board resolves (`campaignBaseline`), so either the
+garrison is tuned for a company the curve does not produce by chapter 2, or the
+`recommendedLevel` is not the level the gate should compare.
+
+This is the "tune the baseline" question the research list has carried since
+Phase 18, narrowed to the one posting that measurably fails the curve.
 
 ---
 

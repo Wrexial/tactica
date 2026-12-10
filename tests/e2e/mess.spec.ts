@@ -203,3 +203,30 @@ test("shows each combat contract's recommended level (T169)", async ({ page }) =
   await expect(page.getByTestId("contract-hold-the-churchyard-under-level")).toBeVisible();
   await expect(page.getByTestId("contract-break-the-bridge-under-level")).toHaveCount(0);
 });
+
+test("marches to a posting's region the theatre had not charted yet (T215)", async ({ page }) => {
+  // *Clear the Green Valley* is a pacification posted in `the-green-valley`. That
+  // region used to be **posted but not charted**: the Campaign Map's hand-authored
+  // marker table covered five regions, the board posted work in seven, and the
+  // march button led to a `travelCompany` throw — a dead posting. T215 projects the
+  // marker table from the authored locations and charts a region on the march.
+  await page.getByTestId("mess-filter-pacification").click();
+
+  const march = page.getByTestId("contract-clear-the-green-valley-march");
+  await expect(page.getByTestId("contract-clear-the-green-valley-away")).toContainText(
+    "the-green-valley",
+  );
+  await expect(march).toHaveCount(1);
+  await march.click();
+
+  // The company arrives on **newly charted** ground rather than failing, and the
+  // posting is now in reach (its own chapter gate still applies).
+  await expect(page.getByTestId("mess-theatre")).toContainText("the-green-valley");
+  await expect(page.getByTestId("contract-clear-the-green-valley-away")).toHaveCount(0);
+
+  // And the map really grew: the march charted the valley, so the Campaign Map
+  // now carries two regions (the home bridge and the new ground).
+  await openCamp(page, "campaign-map");
+  await expect(page.getByTestId("campaign-map-company-region")).toContainText("the-green-valley");
+  await expect(page.getByTestId("campaign-map-placed-count")).not.toContainText("1 /");
+});

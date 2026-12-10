@@ -66,6 +66,7 @@ import {
   placeMarker,
   placementAt,
   placementBlockers,
+  placementForRegion,
   travelCompany,
   type CampaignMarker,
   type CampaignMarkerInit,
@@ -88,7 +89,7 @@ import {
   sellKit,
   type Depot as CampaignDepot,
 } from "../engine/depot";
-import { coord, type Coord } from "../engine/grid";
+import { coord, iterateCoords, type Coord } from "../engine/grid";
 import {
   asAbilityId,
   asCompanyId,
@@ -130,6 +131,7 @@ import {
 } from "./campaign";
 import { asContractId } from "../engine/ids";
 import { contractsForChapter } from "../data/contracts";
+import { THEATRE_REGION_MARKERS } from "../data/maps";
 import type { ContractDef } from "../data/schema";
 import { findUnit, type BattleState } from "../engine/battle";
 import { commanderKoEndsCampaign, resolveAftermath } from "../engine/rules/noMansLand";
@@ -298,52 +300,78 @@ export function createDemoCompany(level = DEMO_COMPANY_LEVEL): Company {
 }
 
 /**
+ * Every region the authored theatre charts, as a campaign marker (T215).
+ *
+ * The table is **projected from the authored locations**
+ * (`src/data/maps/locations.ts` → {@link import("../data/maps").THEATRE_REGION_MARKERS})
+ * rather than hand-authored here. That is what fixes the dead postings: the
+ * marker table used to live in `src/ui/CampaignMap.tsx` and covered five regions
+ * while the contract board posted work in seven, so *Sweep the Ridge* and
+ * *Clear the Green Valley* offered a march to a region the map did not have and
+ * `travelCompany` threw `region … is not on the campaign map`.
+ *
+ * A region is charted by exactly one marker, so the **region id is the marker
+ * id** — the stable token handle the engine wants.
+ */
+export const THEATRE_MARKERS: readonly CampaignMarkerInit[] = THEATRE_REGION_MARKERS.map(
+  (region) => ({
+    id: asMapTokenId(region.regionId),
+    name: region.name,
+    terrain: region.terrain,
+    regionId: asRegionId(region.regionId),
+    treasure: region.treasure,
+  }),
+);
+
+/** The charted marker for `regionId`, or `undefined` when the theatre lacks it. */
+export function theatreMarker(regionId: string): CampaignMarkerInit | undefined {
+  return THEATRE_MARKERS.find((marker) => marker.regionId === regionId);
+}
+
+/** The company's home: the region the campaign opens on. */
+export const DEMO_HOME_REGION = "sainte-colombe";
+
+/** Side of the square the demonstration theatre is laid out on. */
+const DEMO_THEATRE_SIDE = 3;
+
+/**
+ * The campaign's **opening** theatre: the company's home slot, plus the region
+ * every contract it can post from the first chapter is fought in.
+ *
+ * FFTA grows its world map one area token at a time, so the campaign does not
+ * open with the whole war charted (T073/T215). It opens with the ground the
+ * **opening Chapter-1 board** names, which is what makes the first postings
+ * reachable without turning the Campaign Map into a solved puzzle. Every other
+ * region is charted on the march (see {@link marchToRegion}), so the map still
+ * grows.
+ */
+function openingTheatre(): readonly CampaignMarkerInit[] {
+  const opening = new Set<string>([DEMO_HOME_REGION]);
+  for (const contract of contractsForChapter(1)) {
+    if (contract.regionId !== undefined) opening.add(contract.regionId);
+  }
+  const home = theatreMarker(DEMO_HOME_REGION);
+  const rest = [...opening]
+    .filter((regionId) => regionId !== DEMO_HOME_REGION)
+    .sort()
+    .map((regionId) => theatreMarker(regionId))
+    .filter((marker): marker is CampaignMarkerInit => marker !== undefined);
+  return home === undefined ? rest : [home, ...rest];
+}
+
+/**
  * The deterministic demonstration {@link CampaignSave} the app opens with: The
  * Greycoats on day 12 at Sainte-Colombe, a small Theatre map and no active
  * posting. Fixed seed, day and roster, so every reload and test is identical.
  */
-/**
- * The theatre the demonstration campaign opens on: one placed region for each
- * place the authored contracts are posted in (T204), so the company can march to
- * any of them and the Mess can show where the work is.
- */
-const DEMO_THEATRE: readonly CampaignMarkerInit[] = [
-  {
-    id: asMapTokenId("start"),
-    name: "Sainte-Colombe",
-    terrain: "bridge",
-    regionId: asRegionId("sainte-colombe"),
-  },
-  {
-    id: asMapTokenId("blackwood"),
-    name: "The Blackwood",
-    terrain: "wood",
-    regionId: asRegionId("blackwood"),
-  },
-  {
-    id: asMapTokenId("crossroads"),
-    name: "The Crossroads",
-    terrain: "road",
-    regionId: asRegionId("crossroads"),
-  },
-  {
-    id: asMapTokenId("highlands"),
-    name: "The Highlands",
-    terrain: "hill",
-    regionId: asRegionId("the-highlands"),
-  },
-];
-
 export function createDemoCampaign(): CampaignSave {
   const company = createDemoCompany();
-  // T204/T206 — the opening map carries the whole theatre, not just the starting
-  // bridge: a contract is fought where it is posted, so the company has to be
-  // able to march to every region the authored contracts name.
+  const ordered = openingTheatre();
   const map = createCampaignMap({
-    width: 4,
-    height: 4,
-    placements: DEMO_THEATRE.map((entry, index) => ({
-      slot: coord(index % 4, Math.floor(index / 4)),
+    width: DEMO_THEATRE_SIDE,
+    height: Math.max(1, Math.ceil(ordered.length / DEMO_THEATRE_SIDE)),
+    placements: ordered.map((entry, index) => ({
+      slot: coord(index % DEMO_THEATRE_SIDE, Math.floor(index / DEMO_THEATRE_SIDE)),
       marker: entry,
     })),
   });
@@ -849,16 +877,52 @@ export function placeCampaignMarker(
  * the campaign clock forward by the plan's days.
  */
 export function marchToRegion(state: CampaignState, regionId: RegionId): CampaignState {
-  const { company } = travelCompany(state.save.company, state.save.map, regionId);
-  const days = Math.max(0, company.theatre.day - state.save.company.theatre.day);
+  const charted = chartRegion(state, regionId);
+  const { company } = travelCompany(charted.save.company, charted.save.map, regionId);
+  const days = Math.max(0, company.theatre.day - charted.save.company.theatre.day);
+  // A march to the ground the company already stands on costs no day, and
+  // `advanceCampaignDay` requires a positive count — so there is nothing to
+  // advance. (The company still moves: `travelCompany` may have arrived it.)
+  if (days === 0) return { ...charted, save: { ...charted.save, company } };
   return {
-    ...state,
+    ...charted,
     save: {
-      ...state.save,
+      ...charted.save,
       company,
-      calendar: advanceCampaignDay({ ...state.save, company: state.save.company }, days).calendar,
+      calendar: advanceCampaignDay({ ...charted.save, company: charted.save.company }, days)
+        .calendar,
     },
   };
+}
+
+/**
+ * Chart an authored region on the campaign map if it is not placed yet (T215).
+ *
+ * The theatre's map **grows** (T073) — it does not open fully drawn — so a march
+ * to a region the theatre knows of but the map has not placed charts it first,
+ * into the first free slot. That keeps both promises: the Campaign Map is still
+ * built up token by token, and a posting can never be unreachable because the
+ * marker for its region has not been awarded yet.
+ *
+ * A region the **locations do not author** is left alone, so `travelCompany`
+ * still throws its loud `region … is not on the campaign map` — the difference
+ * between "not charted yet" and "not in the theatre" is deliberate.
+ */
+export function chartRegion(state: CampaignState, regionId: RegionId): CampaignState {
+  if (placementForRegion(state.save.map, regionId) !== undefined) return state;
+  const marker = theatreMarker(regionId);
+  if (marker === undefined) return state;
+
+  for (const at of iterateCoords(state.save.map.grid)) {
+    if (placementBlockers(state.save.map, marker as CampaignMarker, at).length > 0) continue;
+    return {
+      ...state,
+      save: { ...state.save, map: placeMarker(state.save.map, marker as CampaignMarker, at) },
+    };
+  }
+  // A full theatre: the region is authored but has no ground left. Leave the map
+  // alone so the caller's travel throws rather than claiming a place it cannot.
+  return state;
 }
 
 /**

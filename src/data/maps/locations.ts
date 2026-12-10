@@ -39,7 +39,7 @@
 
 import type { z } from "zod";
 
-import { LocationDefSchema, type LocationDef } from "./schema";
+import { LocationDefSchema, type LocationDef, type TerrainKey } from "./schema";
 
 /* --------------------------------------------------------------------------
  * The table
@@ -271,6 +271,68 @@ export function getLocation(id: LocationKey): LocationDef {
 /** Every location that establishes `regionId`, in canonical order. */
 export function locationsForRegion(regionId: string): readonly LocationDef[] {
   return LOCATION_LIST.filter((location) => location.regionId === regionId);
+}
+
+/**
+ * The location that **names** a region on the Campaign Map, or `undefined` when
+ * the region is not part of the authored theatre.
+ *
+ * A region is a campaign-map node; a location is a place in it, and several
+ * locations share one region (`the-pay-chest-road` and `the-coast-road` are both
+ * `the-coast-road`). The marker for a region therefore takes the **first**
+ * location authored for it, in {@link LOCATION_KEYS} order, which is the
+ * canonical name and terrain for that ground.
+ *
+ * This is the single lookup the Campaign Map's marker table uses, so a region can
+ * never be posted by a contract (`ContractDef.regionId`) or fought over by a
+ * battle map (`LocationDef.regionId`) without there being a place to march to.
+ *
+ * ```ts
+ * regionLocation("the-ridge")?.name;   // "The Ridge"
+ * regionLocation("koringwood");        // undefined — not authored
+ * ```
+ */
+export function regionLocation(regionId: string): LocationDef | undefined {
+  return LOCATION_LIST.find((location) => location.regionId === regionId);
+}
+
+/**
+ * Every distinct region the authored theatre establishes, in canonical order of
+ * its first location. This is the set a Campaign Marker table must cover.
+ */
+export function theatreRegions(): readonly RegionDef[] {
+  const seen = new Set<string>();
+  const regions: RegionDef[] = [];
+  for (const location of LOCATION_LIST) {
+    if (seen.has(location.regionId)) continue;
+    seen.add(location.regionId);
+    regions.push({
+      regionId: location.regionId,
+      name: location.name,
+      terrain: location.terrain,
+      isNoMansLand: location.isNoMansLand,
+    });
+  }
+  return regions;
+}
+
+/**
+ * The campaign-map shape of one region: the stable id, the name and terrain of
+ * its canonical location, and whether it is lawless ground (mapping §9).
+ *
+ * A region carries **no engine marker** — `src/data/` is the bottom of the
+ * dependency graph — so this is a plain authored value the campaign layer turns
+ * into a placed {@link import("../../engine/campaignMap").CampaignMarker}.
+ */
+export interface RegionDef {
+  /** The stable region handle (`the-ridge`), shared with contracts and maps. */
+  readonly regionId: string;
+  /** Display name, from the region's canonical location. */
+  readonly name: string;
+  /** Dominant terrain, from the region's canonical location. */
+  readonly terrain: TerrainKey;
+  /** `true` on lawless ground (FFTA Jagd): no Provost, no Articles (T065). */
+  readonly isNoMansLand: boolean;
 }
 
 /** The locations the story has unlocked at `chapter` (T077). */

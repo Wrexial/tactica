@@ -31,8 +31,8 @@
  *   travel and hunts all go through the engine module.
  * - **Deterministic.** No randomness, no clock, no I/O. The same map, company
  *   and clicks always render the same screen.
- * - **Data-driven.** Marker names, terrains and treasure rules are authored as
- *   plain values below; T074 owns the finished content.
+ * - **Data-driven.** Marker names, terrains and treasure rules come from the
+ *   authored theatre (`src/data/maps/markers.ts`); none are written here.
  *
  * Reference: mapping §10 (world map + area tokens → Campaign Map + Markers,
  * "place tiles, shape the theatre, treasure hunts") and
@@ -43,6 +43,7 @@
 import { useMemo, useState } from "react";
 
 import { getEquipment, isEquipmentKey } from "../data/equipment";
+import { THEATRE_REGION_MARKERS } from "../data/maps";
 import {
   CAMPAIGN_MAP_DEFAULT_DIMENSION,
   canPlaceMarker,
@@ -73,69 +74,31 @@ import { getTerrainDef } from "../engine/terrain";
 import { useTranslation, type Translator } from "../i18n";
 
 /* --------------------------------------------------------------------------
- * Authored campaign markers (prototype scaffolding until T074/T077)
+ * Authored campaign markers (T215)
  * ------------------------------------------------------------------------ */
 
-/** The company's home: the one location that starts on the map. */
-const SAINTE_COLOMBE = createCampaignMarker({
-  id: asMapTokenId("sainte-colombe"),
-  name: "Sainte-Colombe",
-  terrain: "bridge",
-  regionId: asRegionId("sainte-colombe"),
-  treasure: [{ itemId: "powder-flask" }, { itemId: "water-canteen", nearTerrain: "river" }],
-});
+/**
+ * Every region the authored theatre charts, as a placeable marker.
+ *
+ * The table lives in `src/data/maps/markers.ts` and is **projected from the
+ * authored locations**, so the palette and the campaign's opening theatre cannot
+ * disagree with the contract board about which regions exist (T215). This screen
+ * only brands the data layer's plain ids into engine ids.
+ */
+const CAMPAIGN_MARKERS: readonly CampaignMarker[] = THEATRE_REGION_MARKERS.map((region) =>
+  createCampaignMarker({
+    id: asMapTokenId(region.regionId),
+    name: region.name,
+    terrain: region.terrain,
+    regionId: asRegionId(region.regionId),
+    treasure: region.treasure,
+  }),
+);
 
-/** A wood that pays out a bow when planted beside more woodland. */
-const BLACKWOOD = createCampaignMarker({
-  id: asMapTokenId("blackwood"),
-  name: "The Blackwood",
-  terrain: "wood",
-  regionId: asRegionId("blackwood"),
-  treasure: [
-    { itemId: "water-canteen" },
-    { itemId: "forester-bow", nearTerrain: "wood" },
-    { itemId: "spyglass", nearTerrain: "hill" },
-  ],
-});
-
-/** A road junction whose treasure improves beside a village. */
-const CROSSROADS = createCampaignMarker({
-  id: asMapTokenId("crossroads"),
-  name: "The Crossroads",
-  terrain: "road",
-  regionId: asRegionId("crossroads"),
-  treasure: [{ itemId: "cavalry-sabre" }, { itemId: "horse-pistol", nearTerrain: "village" }],
-});
-
-/** A coastal road that hides rockets near an earthwork. */
-const COAST_ROAD = createCampaignMarker({
-  id: asMapTokenId("the-coast-road"),
-  name: "The Coast Road",
-  terrain: "road",
-  regionId: asRegionId("the-coast-road"),
-  treasure: [{ itemId: "water-canteen" }, { itemId: "congreve-rocket", nearTerrain: "redoubt" }],
-});
-
-/** Rising ground that rewards a gun battery when the heights cluster. */
-const HIGHLANDS = createCampaignMarker({
-  id: asMapTokenId("the-highlands"),
-  name: "The Highlands",
-  terrain: "hill",
-  regionId: asRegionId("the-highlands"),
-  treasure: [
-    { itemId: "spyglass", nearTerrain: "wood" },
-    { itemId: "six-pounder", nearTerrain: "hill", count: 2 },
-  ],
-});
-
-/** Every marker the prototype can award (T074 completes this table). */
-const CAMPAIGN_MARKERS: readonly CampaignMarker[] = [
-  SAINTE_COLOMBE,
-  BLACKWOOD,
-  CROSSROADS,
-  COAST_ROAD,
-  HIGHLANDS,
-];
+/** The company's home: the region the campaign opens in. */
+const SAINTE_COLOMBE = CAMPAIGN_MARKERS.find(
+  (marker) => marker.regionId === asRegionId("sainte-colombe"),
+) as CampaignMarker;
 
 /* --------------------------------------------------------------------------
  * Demo state

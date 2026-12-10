@@ -14,4 +14,5 @@
 export * from "./schema";
 export * from "./layout";
 export * from "./locations";
+export * from "./markers";
 export * from "./battleMaps";
