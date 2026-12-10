@@ -384,7 +384,13 @@ export function battleReportFromState(
   };
 }
 
-/** Patch every casualty on the roster back to full health and Élan (pure). */
+/**
+ * Patch every casualty on the roster back to full health and Élan (pure).
+ *
+ * "Full" is the block stored on the unit; the camp keeps that block equal to the
+ * soldier's derived stat line (`deriveMemberStats`, T221), so a recovered
+ * soldier is whole rather than permanently wounded.
+ */
 function recoverCasualties(company: Company, casualtyIds: readonly UnitId[]): Company {
   if (casualtyIds.length === 0) return company;
   const wanted = new Set<string>(casualtyIds);

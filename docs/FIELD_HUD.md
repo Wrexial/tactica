@@ -1,10 +1,11 @@
-# The field HUD contract
+# The field & camp UI contract
 
-This is the layout and interaction contract for the battle screen's HUD. It is a
-**contract, not a tutorial**: like `docs/COMBAT_LOOP.md` it exists so a future
-change cannot quietly put a bar over the board again. The implementation lives in
-`src/ui/App.tsx`, `src/ui/Tooltip.tsx`, `src/ui/TileCard.tsx`,
-`src/ui/TempoTray.tsx` and `src/ui/styles.css`; the camera framing lives in
+This is the layout and interaction contract for the battle screen's HUD and the
+camp screens. It is a **contract, not a tutorial**: like `docs/COMBAT_LOOP.md` it
+exists so a future change cannot quietly put a bar over the board, or a panel off
+the screen, again. The implementation lives in `src/ui/App.tsx`,
+`src/ui/Tooltip.tsx`, `src/ui/TileCard.tsx`, `src/ui/TempoTray.tsx`,
+`src/ui/Mess.tsx` and `src/ui/styles.css`; the camera framing lives in
 `src/render/scene.ts` / `src/render/tiles.ts`.
 
 The `data-testid`s are the stable contract. Pixel positions are not.
@@ -81,6 +82,30 @@ The `data-testid`s are the stable contract. Pixel positions are not.
 - Bubbles are measured and **clamped into the viewport** before they are shown,
   so a hint near an edge is never half off-screen. Bubbles do not scroll: keep
   hint copy short and put long reference text in a disclosure instead.
+
+## The camp screens
+
+The same rules apply to the camp, where the cost of getting them wrong is a panel
+that renders *outside* the screen:
+
+- **A panel has a position.** The campaign briefing is the game's home screen; it
+  had no CSS at all and rendered in normal flow below a canvas that fills the
+  stage, so it was clipped away while `toBeVisible()` passed. Every floating
+  panel shares one rule set (`.campaign-action, .campaign-briefing`) and the spec
+  asserts its box is inside `.stage`.
+- **One panel per corner.** While the drill square is open it supersedes the
+  campaign's order card rather than stacking on top of it.
+- **Two golds.** `--gold-soft` is an accent for the navy field; the cream panels
+  take `--gold-ink`, or the kickers above each heading vanish.
+- **Badges own a row.** A contract's kind, chapter and level note sit in
+  `.contract__badges`, so a long name cannot wrap one chip while another stays
+  beside the title.
+- **Gates live next to the button.** Every reason a posting cannot be taken is in
+  one ordered list directly above the disabled control (story → theatre →
+  purse), not scattered between sections.
+- **The camera fits the board.** `fitZoom` frames the whole map into the visible
+  field on first layout, capped at 1.35× so a tiny board does not fill the screen
+  with four tiles; the player's own pan/zoom is never overridden.
 
 ## Verifying a change
 

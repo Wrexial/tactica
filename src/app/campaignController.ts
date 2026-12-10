@@ -131,6 +131,7 @@ import {
 } from "./campaign";
 import { asContractId } from "../engine/ids";
 import { contractsForChapter } from "../data/contracts";
+import { deriveMemberStats } from "../engine/progression/posts";
 import { THEATRE_REGION_MARKERS } from "../data/maps";
 import type { ContractDef } from "../data/schema";
 import { findUnit, type BattleState } from "../engine/battle";
@@ -261,7 +262,10 @@ function makeDemoMember(spec: DemoRecruit, level: number) {
   const equipment = Object.fromEntries(
     Object.entries(spec.equipment).map(([slot, id]) => [slot, asEquipmentId(id as string)]),
   ) as Partial<Record<EquipSlot, EquipmentId>>;
-  const unit = createUnit({
+  // T221 — derive the stat line **with the soldier's kit**, the same way the
+  // barracks and deployment do. Deriving without it stored a block the field
+  // never used, so the camp read 46/46 HP for a soldier who fights with 56.
+  const equipped = createUnit({
     id: asUnitId(spec.id),
     name: spec.name,
     power: spec.power,
@@ -280,6 +284,11 @@ function makeDemoMember(spec: DemoRecruit, level: number) {
           })),
         }),
   });
+
+  // Re-derive the stored block from the equipment just equipped, so the roster's
+  // health, Élan and stat line match what the battlefield will field.
+  const stats = deriveMemberStats({ unit: equipped, assignment });
+  const unit = createUnit({ ...equipped, stats, hp: stats.hp, mp: stats.mp });
   return { unit, assignment };
 }
 
@@ -814,7 +823,18 @@ export function dismissCampaignResult(state: CampaignState): CampaignState {
  * Pure: a new {@link CampaignState} is returned.
  */
 export function updateRosterMember(state: CampaignState, member: RosterMemberInit): CampaignState {
-  const company = withRosterMember(state.save.company, member);
+  // T221 — a kit or post change moves the soldier's stat line, so the stored
+  // block is re-derived here. Without this the camp showed the old numbers
+  // until the next battle re-derived them (and the roster's HP could exceed the
+  // stored maximum).
+  const derived = deriveMemberStats({ unit: member.unit, assignment: member.assignment });
+  const wasFull = member.unit.hp >= member.unit.stats.hp;
+  const unit = {
+    ...member.unit,
+    stats: derived,
+    hp: wasFull ? derived.hp : Math.min(member.unit.hp, derived.hp),
+  };
+  const company = withRosterMember(state.save.company, { ...member, unit });
   if (company === state.save.company) return state;
   return { ...state, save: { ...state.save, company } };
 }

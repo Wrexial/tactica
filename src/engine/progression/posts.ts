@@ -58,6 +58,8 @@
  * and equipment), mapping §3 (posts) and §6 (A/R/S/C abilities).
  */
 
+import { EQUIP_SLOTS } from "../../data/schema";
+import { isEquipmentKey, statsOf } from "../../data/equipment";
 import {
   canTakePost,
   getPost,
@@ -357,6 +359,70 @@ export function derivePostStats(input: PostStatInput): StatBlock {
     growth: primaryPostGrowth(input.assignment),
     postMods: input.postMods,
     equipment: input.equipment,
+  });
+}
+
+/**
+ * Movement rates a soldier fields with when its stored block carries none.
+ *
+ * FFTA's job pages list Move and Jump as **fixed rates**, not growth columns
+ * (`src/engine/stats.ts`), and the post roster does not author them per post, so
+ * a soldier needs a baseline. It lives here — beside the derivation every layer
+ * shares — rather than in one caller, which is how the camp ended up showing
+ * Move 0 / Climb 0 while the battlefield moved the same soldier four tiles
+ * (T221).
+ */
+export const DEFAULT_MOVE_RATE = 4;
+export const DEFAULT_JUMP_RATE = 2;
+
+/** What {@link deriveMemberStats} needs from a roster member. */
+export interface RosterStatsInput {
+  /** The soldier as the campaign stores it (level, kit, movement rates). */
+  readonly unit: Unit;
+  /** Their progression record: the primary post is the stat authority. */
+  readonly assignment: PostAssignment;
+}
+
+/**
+ * The stat block a **roster soldier** actually fields with: post growth plus the
+ * soldier's kit, with its movement rates.
+ *
+ * One function, called by the camp (roster rows, the detail panel) and by
+ * deployment (`src/app/battleSetup.ts`), so the numbers a player reads in the
+ * barracks are the numbers the battle uses. Before this, the detail panel added
+ * the kit and the field did not: a Charleville musket and a line uniform showed
+ * as +10 HP and +8 Steel in the camp and were discarded at deployment (T221).
+ *
+ * Pure: reads the member, returns a fresh {@link StatBlock}.
+ */
+export function deriveMemberStats(member: RosterStatsInput): StatBlock {
+  return deriveAssignmentStats(member, member.assignment);
+}
+
+/**
+ * The stat block a soldier would field on a **different** assignment — the
+ * barracks preview. Growth comes from `assignment`; the kit and movement rates
+ * come from the soldier, because a post change does not change what they carry.
+ */
+export function deriveAssignmentStats(
+  member: RosterStatsInput,
+  assignment: PostAssignment,
+): StatBlock {
+  const { unit } = member;
+  const equipment: StatModifiers[] = [];
+  for (const slot of EQUIP_SLOTS) {
+    const itemId = unit.equipment[slot];
+    if (itemId === null || !isEquipmentKey(itemId)) continue;
+    equipment.push(statsOf(itemId));
+  }
+  return derivePostStats({
+    level: unit.level,
+    assignment,
+    postMods: {
+      move: unit.stats.move > 0 ? unit.stats.move : DEFAULT_MOVE_RATE,
+      jump: unit.stats.jump > 0 ? unit.stats.jump : DEFAULT_JUMP_RATE,
+    },
+    equipment,
   });
 }
 

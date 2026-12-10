@@ -136,11 +136,12 @@ test("offers the Drill Square on the first campaign action, once", async ({ page
 
   // Take the opening posting the briefing offers: the campaign's own board.
   await page.getByTestId("briefing-take-opening").click();
-  await expect(page.getByTestId("campaign-battle")).toBeVisible();
 
-  // The first run is offered, over the company's own action, and is dismissed
-  // into the campaign rather than a sandbox.
+  // The first run is offered **instead of** the company's order card: the drill
+  // square is the current task, and T221 stopped the two panels stacking in the
+  // same corner with the campaign's card showing through behind the exercise.
   await expect(page.getByTestId("tutorial-panel")).toBeVisible();
+  await expect(page.getByTestId("campaign-battle")).toHaveCount(0);
   // A first run leaves the exercise rather than grinding it: the campaign is the
   // point, and the Drill Square stays available from the camp's Scenarios.
   await page.getByTestId("tutorial-close").click({ timeout: 5_000 });

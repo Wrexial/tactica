@@ -47,11 +47,13 @@ import {
 } from "../data/posts";
 import type { PowerKey, PostDef } from "../data/schema";
 import { asPostId, asSkillsetId, type SkillsetId } from "../engine/ids";
+import type { Unit } from "../engine/unit";
 import {
   assignActionSkillset,
   attachedPostOf,
   availableSkillsets,
   createPostAssignment,
+  deriveAssignmentStats,
   derivePostStats,
   primaryPostOf,
   type PostAssignment,
@@ -94,6 +96,13 @@ export interface PostScreenSoldier {
   readonly assignment: PostAssignment;
   readonly mastered: MasteredByPost;
   readonly drill: readonly DrillProgress[];
+  /**
+   * The soldier's fielded unit, when the caller has one. Its equipment and
+   * movement rates feed the stat preview (T221), so a post change shows the
+   * numbers `deriveMemberStats` will field — kit included — rather than the
+   * bare post growth.
+   */
+  readonly unit?: Unit;
 }
 
 /** Props for {@link PostScreen}. */
@@ -261,8 +270,11 @@ export function PostScreen({ soldier = DEMO_SOLDIER, onAssignmentChange }: PostS
     [assignment, soldier.mastered],
   );
   const stats = useMemo(
-    () => derivePostStats({ level: soldier.level, assignment }),
-    [soldier.level, assignment],
+    () =>
+      soldier.unit === undefined
+        ? derivePostStats({ level: soldier.level, assignment })
+        : deriveAssignmentStats({ unit: soldier.unit, assignment: soldier.assignment }, assignment),
+    [soldier.unit, soldier.level, soldier.assignment, assignment],
   );
 
   /** Apply a legal assignment and notify the caller. */

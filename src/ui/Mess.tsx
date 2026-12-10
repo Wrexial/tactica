@@ -285,21 +285,30 @@ export function Mess({
           <h2>{t("mess.title")}</h2>
           <p className="muted">{t("mess.blurb")}</p>
         </div>
-        <p className="mess-screen__chapter" data-testid="mess-theatre">
-          {companyRegionId == null
-            ? t("mess.theatreOnTheRoad")
-            : t("mess.theatre", { region: companyRegionId })}
-        </p>
-        <p className="mess-screen__chapter" data-testid="mess-chapter">
-          {t("mess.chapterLine", {
-            chapter,
-            name: storyChapterByNumber(chapter)?.name ?? t("mess.chapter"),
-          })}
-        </p>
+        {/* T222 — the theatre and the chapter are part of "where the company
+            stands", so they sit in the same summary as its strength instead of
+            floating beside the title as two stray gold lines. */}
         <dl className="mess-screen__company" data-testid="mess-company">
           <div>
             <dt>{t("common.company")}</dt>
             <dd data-testid="mess-company-name">{company.name}</dd>
+          </div>
+          <div>
+            <dt>{t("common.region")}</dt>
+            <dd data-testid="mess-theatre">
+              {companyRegionId == null
+                ? t("mess.theatreOnTheRoad")
+                : t("mess.theatre", { region: companyRegionId })}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("mess.chapter")}</dt>
+            <dd data-testid="mess-chapter">
+              {t("mess.chapterLine", {
+                chapter,
+                name: storyChapterByNumber(chapter)?.name ?? t("mess.chapter"),
+              })}
+            </dd>
           </div>
           <div>
             <dt>{t("common.crowns")}</dt>
@@ -379,26 +388,35 @@ export function Mess({
               data-testid={`contract-${contract.id}`}
             >
               <div className="contract__head">
-                <div className="contract__title">
-                  <span className="contract__name">{contract.name}</span>
-                  <span
-                    className={`contract-kind contract-kind--${contract.kind}`}
-                    data-testid={`contract-${contract.id}-kind`}
-                  >
-                    {t(KIND_LABEL_KEYS[contract.kind])}
-                  </span>
-                  {!chapterOpen && (
-                    <span
-                      className="contract-badge"
-                      data-testid={`contract-${contract.id}-chapter`}
-                    >
-                      {t("mess.chapterBadge", { chapter: contract.chapter ?? 0 })}
-                    </span>
-                  )}
-                </div>
+                <span className="contract__name">{contract.name}</span>
                 <div className="contract__fee" data-testid={`contract-${contract.id}-fee`}>
                   {crownsLabel(contract.fee, t)}
                 </div>
+              </div>
+
+              {/* T222 — the badges own a row of their own, so a long name cannot
+                  wrap one of them onto the next line while its neighbour stays
+                  up top. */}
+              <div className="contract__badges">
+                <span
+                  className={`contract-kind contract-kind--${contract.kind}`}
+                  data-testid={`contract-${contract.id}-kind`}
+                >
+                  {t(KIND_LABEL_KEYS[contract.kind])}
+                </span>
+                {contract.chapter !== undefined && (
+                  <span className="contract-badge" data-testid={`contract-${contract.id}-chapter`}>
+                    {t("mess.chapterBadge", { chapter: contract.chapter })}
+                  </span>
+                )}
+                {underLevel && recommendedLevel !== null && (
+                  <span
+                    className="contract-badge contract-badge--warn"
+                    data-testid={`contract-${contract.id}-under-level`}
+                  >
+                    {t("mess.underLevelBadge", { level: companyLevelOf(company) })}
+                  </span>
+                )}
               </div>
 
               <p className="contract__desc">{contract.description}</p>
@@ -420,18 +438,10 @@ export function Mess({
                   </div>
                 )}
                 {recommendedLevel !== null && (
-                  <div className={underLevel ? "contract-level is-under" : "contract-level"}>
+                  <div className="contract-level">
                     <dt>{t("mess.recommendedLevel")}</dt>
                     <dd data-testid={`contract-${contract.id}-level`}>
                       {t("mess.levelValue", { level: recommendedLevel })}
-                      {underLevel && (
-                        <span
-                          className="contract-level__warning"
-                          data-testid={`contract-${contract.id}-under-level`}
-                        >
-                          {t("mess.underLevel", { level: companyLevelOf(company) })}
-                        </span>
-                      )}
                     </dd>
                   </div>
                 )}
@@ -470,30 +480,6 @@ export function Mess({
                 )}
               </section>
 
-              {/* T209 — a posting the story has not opened yet says **which**
-                  chapter opens it, so the board shows a path rather than a wall. */}
-              {!chapterOpen && contract.chapter !== undefined && (
-                <p className="contract__gated" data-testid={`contract-${contract.id}-gated`}>
-                  {t("mess.chapterLocked", { chapter: contract.chapter })}
-                </p>
-              )}
-
-              {!reachable && contract.regionId !== undefined && (
-                <p className="contract__away" data-testid={`contract-${contract.id}-away`}>
-                  {t("mess.wrongRegion", { region: contract.regionId })}
-                  {onMarch !== undefined && (
-                    <button
-                      type="button"
-                      className="button button--ghost"
-                      data-testid={`contract-${contract.id}-march`}
-                      onClick={() => onMarch(asRegionId(contract.regionId as string))}
-                    >
-                      {t("mess.marchThere", { region: contract.regionId })}
-                    </button>
-                  )}
-                </p>
-              )}
-
               <section className="contract__reward" aria-label={t("mess.reward")}>
                 <h4>{t("mess.reward")}</h4>
                 <ul className="reward-list" data-testid={`contract-${contract.id}-reward`}>
@@ -528,10 +514,42 @@ export function Mess({
               </section>
 
               <div className="contract__actions">
-                {!affordable && requirementsMet && chapterOpen && !isPosted && (
-                  <p className="contract__blocker" data-testid={`contract-${contract.id}-blocker`}>
-                    {t("mess.insufficientCrowns", { fee: crownsLabel(contract.fee, t) })}
-                  </p>
+                {/* T222 — every reason the posting cannot be taken lives in one
+                    place, in one order (story → theatre → purse), immediately
+                    above the button it disables. Before, the chapter and region
+                    gates appeared between different sections, so a card could
+                    say two different things about why it was greyed. */}
+                {blocked && !isPosted && (
+                  <ul
+                    className="contract__blockers"
+                    data-testid={`contract-${contract.id}-blockers`}
+                  >
+                    {!chapterOpen && contract.chapter !== undefined && (
+                      <li data-testid={`contract-${contract.id}-gated`}>
+                        {t("mess.chapterLocked", { chapter: contract.chapter })}
+                      </li>
+                    )}
+                    {!reachable && contract.regionId !== undefined && (
+                      <li data-testid={`contract-${contract.id}-away`}>
+                        {t("mess.wrongRegion", { region: contract.regionId })}
+                        {onMarch !== undefined && (
+                          <button
+                            type="button"
+                            className="button button--ghost"
+                            data-testid={`contract-${contract.id}-march`}
+                            onClick={() => onMarch(asRegionId(contract.regionId as string))}
+                          >
+                            {t("mess.marchThere", { region: contract.regionId })}
+                          </button>
+                        )}
+                      </li>
+                    )}
+                    {!affordable && (
+                      <li data-testid={`contract-${contract.id}-blocker`}>
+                        {t("mess.insufficientCrowns", { fee: crownsLabel(contract.fee, t) })}
+                      </li>
+                    )}
+                  </ul>
                 )}
                 <button
                   type="button"

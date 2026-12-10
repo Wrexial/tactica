@@ -81,7 +81,7 @@ import { createBattle, type BattleState } from "../engine/battle";
 import type { Company, RosterMember } from "../engine/company";
 import { coord, type Coord, type Facing } from "../engine/grid";
 import { asAbilityId, asConditionId, asUnitId } from "../engine/ids";
-import { deriveUnitPostStats } from "../engine/progression/posts";
+import { deriveMemberStats } from "../engine/progression/posts";
 import type { Seed } from "../engine/rng";
 import { createUnit, type Unit } from "../engine/unit";
 import {
@@ -108,22 +108,6 @@ import type { Commissions } from "../engine/rules/articles";
 import { asGuardSortieId, asRegionId, type GuardSortieId, type UnitId } from "../engine/ids";
 import { inBounds } from "../engine/grid";
 import { isPassableAt } from "../engine/terrain";
-
-/* --------------------------------------------------------------------------
- * Tunables (Phase 13 owns the final balance pass)
- * ------------------------------------------------------------------------ */
-
-/**
- * Fallback movement in tiles for a deployed soldier when its stored stat block
- * carries no Move rate. FFTA job tables list Move/Jump as fixed rates rather
- * than growth columns (`src/engine/stats.ts`), so the value has to come from
- * somewhere; the roster snapshot supplies it when present, and this is the
- * conservative default when it does not.
- */
-export const DEFAULT_MOVE_RATE = 4;
-
-/** Fallback Climb (Jump) rate; see {@link DEFAULT_MOVE_RATE}. */
-export const DEFAULT_JUMP_RATE = 2;
 
 /**
  * The soldier id the deployed Provost Marshal carries (T173). It is a stable
@@ -287,12 +271,6 @@ interface CompanyDeployment {
 }
 
 /** Movement is not a growth stat; carry the soldier's stored rate into the derive. */
-function movementMods(member: RosterMember): { readonly move: number; readonly jump: number } {
-  const move = member.unit.stats.move > 0 ? member.unit.stats.move : DEFAULT_MOVE_RATE;
-  const jump = member.unit.stats.jump > 0 ? member.unit.stats.jump : DEFAULT_JUMP_RATE;
-  return { move, jump };
-}
-
 /**
  * Deploy the company onto its tiles. Up to one soldier per `company` tile takes
  * the field, in roster order; any surplus waits in reserve. Each unit is rebuilt
@@ -310,9 +288,11 @@ function deployCompany(company: Company, tiles: readonly Coord[], focus: Coord):
   const fielded = company.roster.slice(0, tiles.length);
   const units = fielded.map((member, index) => {
     const at = tiles[index] as Coord;
-    const stats = deriveUnitPostStats(member.unit, member.assignment, {
-      postMods: movementMods(member),
-    });
+    // T221 — the same derivation the camp shows: post growth, the soldier's
+    // kit and their movement rates. Deployment used to drop the kit, so a
+    // musket and uniform that read as +Steel/+HP in the barracks were discarded
+    // the moment the soldier took the field.
+    const stats = deriveMemberStats(member);
     return createUnit({
       ...member.unit,
       // T196 — the soldier takes the field in the post the camp shows them in.

@@ -745,6 +745,38 @@ contract list (every posted region is charted, every charted region is authored,
 every spoils item is authored equipment), so a contract in a new region without a
 location fails the suite instead of stranding the player.
 
+## D41 — One derivation for a soldier's stat line (T221)
+
+`deriveStats` (T018) composes a soldier from three layers: the level-1 baseline,
+post growth and flat modifiers. Two of those layers are **not** in the growth
+table — the kit's stat mods and the movement rates — so someone has to add them,
+and that "someone" had drifted into three places that disagreed:
+
+| Caller | Post growth | Kit | Movement |
+| --- | --- | --- | --- |
+| Barracks (company detail) | yes | **yes** | no |
+| Barracks (post preview) | yes | no | no |
+| Deployment (`battleSetup`) | yes | **no** | yes (fallback) |
+| Demo roster (`createDemoCompany`) | yes | no | no |
+
+The visible results: the camp read **46/46 HP** for a soldier who fights with 56,
+the post screen showed **Move 0 / Climb 0** for a soldier who walks four tiles,
+and a musket and uniform that read `+8 Steel, +10 HP` in the barracks were
+discarded the moment the soldier took the field.
+
+`deriveMemberStats` (and its preview sibling `deriveAssignmentStats`) is now the
+single derivation, and the camp, the barracks preview, the post change, roster
+recovery and deployment all call it. The movement baselines it fills in are
+`DEFAULT_MOVE_RATE = 4` and `DEFAULT_JUMP_RATE = 2` (FFTA lists Move/Jump as fixed
+rates, not growth, so they are authored defaults rather than per-post columns).
+
+Two invariants follow, and `tests/unit/battleSetup.test.ts` pins both:
+
+- the block **stored** on a roster soldier equals what deployment derives, so
+  `unit.hp <= unit.stats.hp` stays true and a recovered casualty is whole;
+- a kit or post change **re-derives** the stored block (`updateRosterMember`),
+  so the camp cannot drift from the field between battles.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,

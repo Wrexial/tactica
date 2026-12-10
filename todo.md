@@ -2774,6 +2774,57 @@ explicit, which is also what let the ten-trigger readout be replaced by one.
 
 ---
 
+## Phase 40 — The screens were there all along
+
+A second pass over the redesigned HUD, this time walking every screen a player
+actually sees. Three of the problems were not styling: the campaign's home
+screen was off the page, the camp and the battlefield disagreed about what a
+soldier is, and the barracks promised numbers the field never used.
+
+### T221 — The home screen, and the soldier the camp promises
+- status: done
+- deps: []
+- files: src/ui/styles.css, src/ui/App.tsx, src/engine/progression/posts.ts, src/app/battleSetup.ts, src/app/campaign.ts, src/app/campaignController.ts, src/ui/Menus.tsx, src/ui/PostScreen.tsx, src/render/scene.ts, src/render/tiles.ts, tests/unit/battleSetup.test.ts, tests/e2e/singleGame.spec.ts, docs/BALANCE.md, docs/FIELD_HUD.md
+- verify: npm run test -- --run tests/unit/battleSetup.test.ts && npm run test:e2e -- tests/e2e/singleGame.spec.ts
+- done: The campaign briefing has a position and a spec that asserts its box sits inside the stage; one `deriveMemberStats` (post growth + kit + movement) is the stat line the camp, the barracks preview, a post change, roster recovery and deployment all use, so the numbers a player reads are the numbers the battle fields; a kit or post change re-derives the stored block; and the camera fits the board into the visible field instead of framing it at a fixed 1×.
+
+`.campaign-briefing` had no CSS whatsoever: it rendered after a canvas that fills
+the stage, so the company, the day's standing orders and the one next step were
+clipped off the bottom of the screen. `toBeVisible()` passed because Playwright
+does not require an element to be in the viewport, and nothing asserted geometry.
+
+The stat line had drifted into four callers that each added a different subset of
+the layers: the camp read 46/46 HP for a soldier who fights with 56, the post
+screen showed Move 0 / Climb 0 for a soldier who walks four tiles, and the musket
+and uniform that read `+8 Steel, +10 HP` in the barracks were dropped at
+deployment. `deriveMemberStats` is now the only derivation, and `D41` records it.
+
+The camera framed every board at 1×: a small map was stranded in the middle of a
+large field. `fitZoom` shows the whole board, capped so a skirmish does not become
+four enormous tiles, and never overrides a view the player has panned or zoomed.
+
+### T222 — The Mess reads as one board
+- status: done
+- deps: [T221]
+- files: src/ui/Mess.tsx, src/ui/styles.css, src/i18n/index.ts, tests/e2e/mess.spec.ts
+- verify: npm run test:e2e -- tests/e2e/mess.spec.ts
+- done: The Mess header holds the company's strength, its theatre and the chapter in one summary; a contract's badges (kind, chapter, level) own a row under the title; every reason a posting cannot be taken is one ordered list directly above the disabled button; and the kickers on cream panels use a readable gold.
+
+A card could say two different things about why it was greyed — "Not yet posted:
+the story opens this at chapter 3" appeared between the requirements and the
+reward, while "Posted in blackwood: the company must march there" appeared after
+it. The level warning was buried in the meta row, and the badges wrapped
+unpredictably with a long contract name.
+
+### T223 — The camp screens say one thing each
+- status: done
+- deps: [T222]
+- files: src/ui/styles.css, src/ui/App.tsx, tests/e2e/tutorial.spec.ts
+- verify: npm run test:e2e -- tests/e2e/tutorial.spec.ts
+- done: The drill square supersedes the campaign's order card while it is open (they no longer stack in the same corner), the battle log is a compact corner pill on a phone instead of a full-width bar colliding with the action card, and the cream panels' kickers use `--gold-ink`.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

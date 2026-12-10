@@ -5,6 +5,10 @@
   --card: #fffaf0;
   --gold: #b8891f;
   --gold-soft: #d9b95c;
+  /* T221 — a readable gold for the **cream** panels. `--gold-soft` is tuned for
+     the navy field; on parchment it reads at about 2:1 and the small uppercase
+     kickers above each heading disappeared. */
+  --gold-ink: #7d5f14;
   --line: #d8cba6;
   --navy: #141b28;
   --navy-2: #22304a;
@@ -142,6 +146,20 @@ body {
   letter-spacing: 0.28em;
   font-size: 11px;
   color: var(--gold-soft);
+}
+
+/* The cream panels take the darker gold (T221). */
+.menu-suite .kicker,
+.menu-main .kicker,
+.mess-screen .kicker,
+.depot-screen .kicker,
+.post-screen .kicker,
+.tutorial .kicker,
+.campaign-action .kicker,
+.campaign-briefing .kicker,
+.campaign-result .kicker,
+.saves-screen .kicker {
+  color: var(--gold-ink);
 }
 
 .badge {
@@ -1670,20 +1688,12 @@ body {
   color: var(--ink-soft, #5b4a33);
 }
 
-.contract-level.is-under dt,
-.contract-level.is-under dd {
-  color: #8a3a1d;
-}
-
-.contract-level__warning {
-  display: inline-block;
-  margin-left: 8px;
-  padding: 1px 6px;
-  border: 1px solid #b06a3a;
-  border-radius: 3px;
-  font-size: 0.7rem;
-  letter-spacing: 0.04em;
-  text-transform: uppercase;
+/* A posting above the company's level reads as a badge beside the kind and
+   chapter, not as a warning buried in the meta row. */
+.contract-badge--warn {
+  color: #7c2f16;
+  background: rgba(176, 106, 58, 0.16);
+  border-color: rgba(176, 106, 58, 0.55);
 }
 
 .campaign-concluded {
@@ -1812,17 +1822,19 @@ body {
 
 .contract__head {
   display: flex;
-  align-items: flex-start;
+  align-items: baseline;
   justify-content: space-between;
   gap: 12px;
 }
 
-.contract__title {
+/* T222 — badges get their own row, so a long contract name never pushes one
+   badge onto the next line while its neighbour stays beside the title. */
+.contract__badges {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 8px;
-  min-width: 0;
+  gap: 6px;
+  margin-top: -2px;
 }
 
 .contract__name {
@@ -1989,11 +2001,28 @@ body {
   padding-top: 6px;
 }
 
-.contract__blocker {
+/* T222 — one grouped list of reasons, immediately above the button it disables. */
+.contract__blockers {
+  display: grid;
+  gap: 4px;
   margin: 0 0 8px;
+  padding: 0;
+  list-style: none;
   font-size: 12px;
   color: #7a2418;
   font-weight: 600;
+}
+
+.contract__blockers li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.contract__blockers .button {
+  font-size: 11.5px;
+  padding: 3px 9px;
 }
 
 @media (max-width: 760px) {
@@ -4038,12 +4067,24 @@ body {
  * Campaign loop (T121) — active contract orders & after-action report
  * --------------------------------------------------------------------- */
 
-.campaign-action {
+/* The field's floating cards: the live action's order card, and the campaign
+   briefing that stands in its place when nothing is being fought.
+
+   T221 — the briefing had **no rule at all**, so it rendered in normal flow
+   below a canvas that fills the stage: the campaign's home screen — the company,
+   the day's standing orders and the one next step — was clipped off-screen.
+   `toBeVisible()` passed because Playwright does not require an element to be in
+   the viewport, so nothing caught it. `.campaign-briefing` is now the same
+   panel with the same placement. */
+.campaign-action,
+.campaign-briefing {
   position: absolute;
   top: 18px;
   left: 18px;
   z-index: 7;
   width: min(320px, 46vw);
+  max-height: calc(100% - 36px);
+  overflow-y: auto;
   padding: 12px 14px 14px;
   color: var(--ink);
   background: rgba(255, 250, 240, 0.97);
@@ -4051,6 +4092,21 @@ body {
   border-top: 4px solid var(--a11y-company);
   border-radius: 10px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+}
+
+.campaign-briefing {
+  border-top-color: var(--gold);
+}
+
+.campaign-briefing h2 {
+  margin: 2px 0 6px;
+  font-family: Georgia, serif;
+  font-size: 19px;
+}
+
+.campaign-briefing .muted {
+  margin: 0 0 6px;
+  line-height: 1.4;
 }
 
 .campaign-action h2 {

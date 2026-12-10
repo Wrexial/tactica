@@ -56,7 +56,6 @@ import {
   equipmentForSlot,
   getEquipment,
   isEquipmentKey,
-  statsOf,
   type EquipmentKey,
 } from "../data/equipment";
 import { getPost, isPostKey, type MasteredByPost, type PostKey } from "../data/posts";
@@ -91,6 +90,7 @@ import {
   attachedPostOf,
   canEquipItem,
   createPostAssignment,
+  deriveMemberStats,
   derivePostStats,
   primaryPostOf,
   type AbilitySlot,
@@ -495,19 +495,15 @@ function kitFor(unit: Unit, slot: EquipSlot): readonly EquipmentDef[] {
   return equipmentForSlot(slot).filter((item) => canEquip(unit, item));
 }
 
-/** The stat block a soldier fields with its current kit, for menu previews. */
+/**
+ * The stat block a soldier fields with, for menu previews.
+ *
+ * T221 — this is the **same** derivation deployment uses
+ * (`deriveMemberStats`), so the barracks cannot promise numbers the battle does
+ * not honour. It used to add the kit here and nowhere else.
+ */
 function statsWithKit(soldier: MenuSoldier): StatBlock {
-  const mods = [];
-  for (const slot of EQUIP_SLOTS) {
-    const itemId = soldier.unit.equipment[slot];
-    if (itemId === null || !isEquipmentKey(itemId)) continue;
-    mods.push(statsOf(itemId));
-  }
-  return derivePostStats({
-    level: soldier.unit.level,
-    assignment: soldier.assignment,
-    equipment: mods,
-  });
+  return deriveMemberStats({ unit: soldier.unit, assignment: soldier.assignment });
 }
 
 /** A short stat-modifier summary for one item (`+8 Steel, +2 Speed`). */
@@ -1271,5 +1267,8 @@ function toPostScreenSoldier(soldier: MenuSoldier): PostScreenSoldier {
     assignment: soldier.assignment,
     mastered: soldier.mastered,
     drill: soldier.drill,
+    // T221 — the barracks previews with the soldier's kit and movement, so a
+    // post change shows what the camp and the field will actually use.
+    unit: soldier.unit,
   };
 }

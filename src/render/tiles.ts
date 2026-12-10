@@ -579,6 +579,36 @@ export function visibleViewport(
 /** Floor for the framed viewport height, so a short window still frames the map. */
 export const MIN_VISIBLE_HEIGHT = 160;
 
+/**
+ * The zoom at which `bounds` fills a `viewWidth × viewHeight` viewport.
+ *
+ * The camera used to open at a fixed 1× on every board, which left a small map
+ * stranded in the middle of a large field and a large map hanging off the edges
+ * (T221). Fitting picks the scale that shows the **whole** board with a small
+ * margin, never above {@link FIT_MAX_ZOOM} (so an 8×6 skirmish does not become
+ * four enormous tiles) and never below the camera's own zoom floor.
+ *
+ * Pure: the same bounds and viewport always give the same scale, so a re-frame
+ * is reproducible and tests can pin it.
+ */
+export function fitZoom(
+  bounds: Bounds,
+  viewWidth: number,
+  viewHeight: number,
+  margin: number = FIT_MARGIN,
+): number {
+  const boundsWidth = Math.max(1, bounds.maxX - bounds.minX);
+  const boundsHeight = Math.max(1, bounds.maxY - bounds.minY);
+  const fit = Math.min(viewWidth / boundsWidth, viewHeight / boundsHeight) * margin;
+  return clampZoom(Math.min(fit, FIT_MAX_ZOOM));
+}
+
+/** How much of the fitted viewport the board leaves free, as a fraction. */
+export const FIT_MARGIN = 0.9;
+
+/** Ceiling for {@link fitZoom}: a tiny board must not fill the screen with four tiles. */
+export const FIT_MAX_ZOOM = 1.35;
+
 /* --------------------------------------------------------------------------
  * Screen ↔ world and tile picking
  * ------------------------------------------------------------------------ */

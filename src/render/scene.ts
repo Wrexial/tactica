@@ -54,6 +54,7 @@ import {
   terrainStyle,
   terrainVariant,
   tileDecorations,
+  fitZoom,
   visibleViewport,
   zoomCameraAt,
   type Bounds,
@@ -274,15 +275,20 @@ export function createScene(canvas: HTMLCanvasElement, map: TerrainMap = createD
    */
   let viewAdjustedByPlayer = false;
 
-  const centerCamera = (): void => {
+  /**
+   * Frame the board into the visible field.
+   *
+   * `fit` picks the zoom that shows the whole board ({@link fitZoom}); without
+   * it the current zoom is kept and only the centre moves. Until the player pans
+   * or zooms, every re-frame fits — first layout, the HUD's first measurement —
+   * so what they see is the board, not a board plus a margin of empty stage
+   * (T221).
+   */
+  const centerCamera = (fit = false): void => {
+    const bounds = projectedBounds();
     const view = visibleViewport(app.screen.width, app.screen.height, hudInset);
-    camera = centerCameraOnBounds(
-      projectedBounds(),
-      view.width,
-      view.height,
-      camera.scale,
-      view.offsetY,
-    );
+    const scale = fit ? fitZoom(bounds, view.width, view.height) : camera.scale;
+    camera = centerCameraOnBounds(bounds, view.width, view.height, scale, view.offsetY);
     applyCamera();
   };
 
@@ -496,8 +502,10 @@ export function createScene(canvas: HTMLCanvasElement, map: TerrainMap = createD
     app.renderer.resize(width, height);
     if (!appInitialised) {
       appInitialised = true;
-      centerCamera();
     }
+    // Fit the board into the field on every layout that the player has not
+    // overridden: a resize is a new field to fill.
+    if (!viewAdjustedByPlayer) centerCamera(true);
   };
 
   const observer = new ResizeObserver(resize);
@@ -612,7 +620,7 @@ export function createScene(canvas: HTMLCanvasElement, map: TerrainMap = createD
       hudInset = { top, bottom };
       // Re-frame into the newly visible field — but never over a view the player
       // has already set for themselves.
-      if (appInitialised && !viewAdjustedByPlayer) centerCamera();
+      if (appInitialised && !viewAdjustedByPlayer) centerCamera(true);
     },
     playAnimations(animations: readonly BattleAnimation[]): void {
       if (!appReady || animations.length === 0) return;

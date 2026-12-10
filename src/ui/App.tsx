@@ -1554,44 +1554,50 @@ export function App() {
           />
         )}
 
-        {view === "battle" && campaign.contractId !== null && campaign.result === null && (
-          <section
-            className="campaign-action"
-            data-testid="campaign-battle"
-            aria-label={t("contract.battle.label")}
-          >
-            <p className="kicker">{t("contract.battle.label")}</p>
-            <h2 data-testid="campaign-contract">{activeContractName(campaign)}</h2>
-            <p className="muted" data-testid="campaign-objective">
-              {t("contract.battle.objectiveLabel")}:{" "}
-              {objectiveLabel(controller.battle.objective?.objective, t)}
-            </p>
-            <div className="campaign-action__buttons">
-              <button
-                type="button"
-                className="button"
-                data-testid="campaign-hold"
-                disabled={actor === null || actor.side !== "company" || isOutOfAction(actor)}
-                onClick={() => {
-                  const current = controllerRef.current;
-                  const actorId = current.battle.currentActorId;
-                  if (actorId === null) return;
-                  applyController(holdOrder(selectUnit(current, actorId)));
-                }}
-              >
-                {t("contract.battle.hold")}
-              </button>
-              <button
-                type="button"
-                className="button button--ghost"
-                data-testid="campaign-resolve"
-                onClick={resolveCampaign}
-              >
-                {t("contract.battle.resolve")}
-              </button>
-            </div>
-          </section>
-        )}
+        {/* T221 — the drill square is the current task while it is open, so the
+            campaign's own order card steps behind it rather than showing through
+            from the same corner. */}
+        {view === "battle" &&
+          campaign.contractId !== null &&
+          campaign.result === null &&
+          !tutorialActive && (
+            <section
+              className="campaign-action"
+              data-testid="campaign-battle"
+              aria-label={t("contract.battle.label")}
+            >
+              <p className="kicker">{t("contract.battle.label")}</p>
+              <h2 data-testid="campaign-contract">{activeContractName(campaign)}</h2>
+              <p className="muted" data-testid="campaign-objective">
+                {t("contract.battle.objectiveLabel")}:{" "}
+                {objectiveLabel(controller.battle.objective?.objective, t)}
+              </p>
+              <div className="campaign-action__buttons">
+                <button
+                  type="button"
+                  className="button"
+                  data-testid="campaign-hold"
+                  disabled={actor === null || actor.side !== "company" || isOutOfAction(actor)}
+                  onClick={() => {
+                    const current = controllerRef.current;
+                    const actorId = current.battle.currentActorId;
+                    if (actorId === null) return;
+                    applyController(holdOrder(selectUnit(current, actorId)));
+                  }}
+                >
+                  {t("contract.battle.hold")}
+                </button>
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  data-testid="campaign-resolve"
+                  onClick={resolveCampaign}
+                >
+                  {t("contract.battle.resolve")}
+                </button>
+              </div>
+            </section>
+          )}
 
         {campaign.result !== null && (
           <section
@@ -1667,7 +1673,7 @@ export function App() {
         {/* T193 — the campaign's home screen: what the company is, what the day
             demands, and the one next step. Shown whenever no action is live, so
             the Field is never a commandable board with nothing behind it. */}
-        {view === "battle" && !hasLiveAction && (
+        {view === "battle" && !hasLiveAction && !tutorialActive && (
           <section
             className="campaign-briefing"
             data-testid="campaign-briefing"

@@ -30,6 +30,8 @@ import {
 import { ARTICLE_LIST } from "../../src/data/articles";
 import { isProvostUnit } from "../../src/engine/provost";
 import { createCompany, type Company, type RosterMemberInit } from "../../src/engine/company";
+import { deriveMemberStats } from "../../src/engine/progression/posts";
+import { createDemoCompany } from "../../src/app/campaignController";
 import { coord } from "../../src/engine/grid";
 import {
   asAbilityId,
@@ -685,6 +687,40 @@ describe("elevation range bonus (T182)", () => {
     for (const ability of Object.values(ABILITIES)) {
       if (ability.range > 1) continue;
       expect(ability.elevationBonus, ability.id).toBe(false);
+    }
+  });
+});
+
+describe("deployment fields the soldier the camp shows (T221)", () => {
+  it("derives every deployed soldier's block with their kit", () => {
+    // The barracks adds the kit to the stat line; the field used to re-derive
+    // from post growth alone, so a musket and a uniform that read as +Steel and
+    // +HP in the camp were discarded at deployment.
+    const company = createDemoCompany();
+    const contract = CONTRACT_LIST.find((entry) => entry.id === "break-the-bridge");
+    expect(contract).toBeDefined();
+    const map = battleMapFor(contract as never);
+    expect(map).not.toBeNull();
+
+    const battle = buildBattleFromContract("t221", company, contract as never, map as never);
+    const fielded = battle.units.filter((unit) => unit.side === "company");
+    expect(fielded.length).toBeGreaterThan(0);
+
+    for (const unit of fielded) {
+      const member = company.roster.find((entry) => entry.unit.id === unit.id);
+      expect(member, `${unit.id} must come from the roster`).toBeDefined();
+      if (member === undefined) continue;
+      expect(unit.stats).toEqual(deriveMemberStats(member));
+      expect(unit.hp).toBe(unit.stats.hp);
+    }
+  });
+
+  it("stores a stat line whose movement rates are not zero", () => {
+    for (const member of createDemoCompany().roster) {
+      expect(member.unit.stats.move).toBeGreaterThan(0);
+      expect(member.unit.stats.jump).toBeGreaterThan(0);
+      expect(member.unit.stats).toEqual(deriveMemberStats(member));
+      expect(member.unit.hp).toBe(member.unit.stats.hp);
     }
   });
 });

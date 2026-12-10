@@ -115,3 +115,30 @@ test("begins a new campaign from the briefing, behind a confirmation", async ({ 
   await expect(page.getByTestId("briefing-standing")).toContainText("Day 12");
   await expect(page.getByTestId("briefing-standing")).toContainText("900 Crowns");
 });
+
+test("the campaign briefing is on screen, not clipped below the canvas (T221)", async ({
+  page,
+}) => {
+  // The briefing is the game's home screen: the company, the day's standing
+  // orders and the one next step. It had no CSS of its own, so it rendered in
+  // normal flow *below* a canvas that fills the stage and was clipped away — and
+  // `toBeVisible()` passed, because Playwright does not require an element to be
+  // inside the viewport. Its box must now sit inside the stage.
+  await openBattlefield(page);
+  const briefing = page.getByTestId("campaign-briefing");
+  await expect(briefing).toBeVisible();
+
+  const box = await briefing.boundingBox();
+  const stage = await page.locator(".stage").boundingBox();
+  expect(box).not.toBeNull();
+  expect(stage).not.toBeNull();
+  if (box === null || stage === null) return;
+
+  expect(box.y).toBeGreaterThanOrEqual(stage.y);
+  expect(box.y + box.height).toBeLessThanOrEqual(stage.y + stage.height);
+  expect(box.x).toBeGreaterThanOrEqual(stage.x);
+
+  // And it really is the home screen: the company and its next step are readable.
+  await expect(page.getByTestId("briefing-company")).toHaveText("The Greycoats");
+  await expect(page.getByTestId("briefing-take-opening")).toBeVisible();
+});
