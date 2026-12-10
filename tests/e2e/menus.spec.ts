@@ -19,8 +19,10 @@ test.beforeEach(async ({ page }) => {
   await expect(page.getByTestId("menus")).toBeVisible();
 });
 
-test("opens on the main hub with the company's war chest", async ({ page }) => {
-  await expect(page.getByTestId("menu-main")).toBeVisible();
+test("opens on the company roll with the war chest in the header", async ({ page }) => {
+  // T224 — the camp's home is the company roll, not a menu of menus: the
+  // sidebar carries the destinations and the header carries the ledger.
+  await expect(page.getByTestId("company-screen")).toBeVisible();
   // T187 — the camp now reads the **campaign** company, so the treasury here is
   // the one the Mess spends (the demo campaign opens on 900 Crowns).
   await expect(page.getByTestId("menu-summary-crowns")).toHaveText("900 Crowns");
@@ -30,7 +32,6 @@ test("opens on the main hub with the company's war chest", async ({ page }) => {
 });
 
 test("the company roll lists every soldier and opens a service record", async ({ page }) => {
-  await page.getByTestId("menu-nav-company").click();
   await expect(page.getByTestId("company-screen")).toBeVisible();
 
   // T208 — the company opens small: three soldiers are raised, the rest are
@@ -45,7 +46,8 @@ test("the company roll lists every soldier and opens a service record", async ({
 });
 
 test("the barracks screen gates posts by mastery and shows Drill", async ({ page }) => {
-  await page.getByTestId("menu-nav-post").click();
+  // T224 — the post tree is the **first tab of the soldier's sheet**.
+  await page.getByTestId("soldier-tab-post").click();
   await expect(page.getByTestId("post-screen")).toBeVisible();
 
   // T208 — the roll is a **newly raised** company: nothing is mastered yet, so
@@ -57,7 +59,7 @@ test("the barracks screen gates posts by mastery and shows Drill", async ({ page
 });
 
 test("the equipment screen swaps kit and changes the fielded stats", async ({ page }) => {
-  await page.getByTestId("menu-nav-equipment").click();
+  await page.getByTestId("soldier-tab-equipment").click();
   await expect(page.getByTestId("equipment-screen")).toBeVisible();
 
   await expect(page.getByTestId("equipment-item-weapon")).toHaveText("Charleville Musket");
@@ -82,7 +84,7 @@ test("the equipment screen swaps kit and changes the fielded stats", async ({ pa
 });
 
 test("the ability ledger shows Drill progress and kit instruction", async ({ page }) => {
-  await page.getByTestId("menu-nav-abilities").click();
+  await page.getByTestId("soldier-tab-abilities").click();
   await expect(page.getByTestId("abilities-screen")).toBeVisible();
 
   await expect(page.getByTestId("ability-volley-fire-progress")).toHaveText("40 / 100 Drill");
@@ -120,7 +122,6 @@ test("awards a Commission in camp and spends a Regimental Honour", async ({ page
   await page.getByTestId("menu-nav-company").click();
   await expect(page.getByTestId("company-screen")).toBeVisible();
 
-  await expect(page.getByTestId("menu-summary-honours")).toHaveCount(0); // the hub, not the roll
   const award = page.getByTestId("company-commission-award");
   await expect(award).toBeVisible();
   await expect(page.getByTestId("company-commission")).toContainText("Regimental Honour");

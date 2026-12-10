@@ -117,92 +117,68 @@ import { PostScreen, type DrillProgress, type PostScreenSoldier } from "./PostSc
  * Screen model
  * ------------------------------------------------------------------------ */
 
-/** Every camp menu in the suite, in sidebar order. */
+/**
+ * The **soldier sheet** tabs: everything that belongs to one soldier.
+ *
+ * Post, kit and drill are the same question — "who is this soldier and what do
+ * they carry?" — so they share one sheet instead of three top-level screens a
+ * player has to re-select a soldier in (T224).
+ */
+const SOLDIER_TABS = ["post", "equipment", "abilities"] as const;
+export type SoldierTab = (typeof SOLDIER_TABS)[number];
+
+/** Every camp destination. Soldier tabs are addressable but live in the sheet. */
 const MENU_SCREENS = [
-  "main",
+  ...SOLDIER_TABS,
   "company",
-  "post",
-  "equipment",
-  "abilities",
-  "depot",
   "mess",
   "campaign-map",
-  "scenarios",
+  "depot",
   "saves",
+  "scenarios",
 ] as const;
 export type MenuScreen = (typeof MENU_SCREENS)[number];
 
-/** One sidebar entry: the screen it opens and the catalog keys it carries. */
-interface MenuEntry {
-  readonly screen: MenuScreen;
-  readonly labelKey: MessageKey;
-  readonly kickerKey: MessageKey;
-  readonly blurbKey: MessageKey;
+/** `true` for a tab of the soldier sheet. */
+function isSoldierTab(screen: string): screen is SoldierTab {
+  return (SOLDIER_TABS as readonly string[]).includes(screen);
 }
 
-/** The suite's navigation, shared by the sidebar and the main-menu tiles. */
-const MENU_ENTRIES: readonly MenuEntry[] = [
+/**
+ * The camp's navigation, in the order a player needs it:
+ *
+ * - **Company** — the roster, and one soldier's sheet inside it. Character
+ *   business stays character-shaped.
+ * - **The War** — the garrison's work: contracts, the theatre, the stores.
+ * - **Ledger** — housekeeping: saves, and the development sandbox.
+ */
+interface NavGroup {
+  readonly labelKey: MessageKey;
+  readonly entries: readonly { readonly screen: MenuScreen; readonly labelKey: MessageKey }[];
+}
+
+const NAV_GROUPS: readonly NavGroup[] = [
   {
-    screen: "main",
-    labelKey: "menu.orders.label",
-    kickerKey: "menu.orders.kicker",
-    blurbKey: "menu.orders.blurb",
+    labelKey: "menu.group.company",
+    entries: [{ screen: "company", labelKey: "menu.company.label" }],
   },
   {
-    screen: "company",
-    labelKey: "menu.company.label",
-    kickerKey: "menu.company.kicker",
-    blurbKey: "menu.company.blurb",
+    labelKey: "menu.group.war",
+    entries: [
+      { screen: "mess", labelKey: "menu.mess.label" },
+      { screen: "campaign-map", labelKey: "menu.map.label" },
+      { screen: "depot", labelKey: "menu.depot.label" },
+    ],
   },
   {
-    screen: "post",
-    labelKey: "menu.barracks.label",
-    kickerKey: "menu.barracks.kicker",
-    blurbKey: "menu.barracks.blurb",
+    labelKey: "menu.group.ledger",
+    entries: [{ screen: "saves", labelKey: "menu.saves.label" }],
   },
+  // Development scenes are not part of the game; they sit last, under their own
+  // heading, so nobody mistakes them for a campaign screen.
   {
-    screen: "equipment",
-    labelKey: "menu.kit.label",
-    kickerKey: "menu.kit.kicker",
-    blurbKey: "menu.kit.blurb",
-  },
-  {
-    screen: "abilities",
-    labelKey: "menu.drill.label",
-    kickerKey: "menu.drill.kicker",
-    blurbKey: "menu.drill.blurb",
-  },
-  {
-    screen: "depot",
-    labelKey: "menu.depot.label",
-    kickerKey: "menu.depot.kicker",
-    blurbKey: "menu.depot.blurb",
-  },
-  {
-    screen: "mess",
-    labelKey: "menu.mess.label",
-    kickerKey: "menu.mess.kicker",
-    blurbKey: "menu.mess.blurb",
-  },
-  {
-    screen: "campaign-map",
-    labelKey: "menu.map.label",
-    kickerKey: "menu.map.kicker",
-    blurbKey: "menu.map.blurb",
-  },
-  // T194 — the sandbox scenes and the save manager live in the camp, not in the
-  // game's top navigation: they are for development and housekeeping, not play.
-  {
-    screen: "saves",
-    labelKey: "menu.saves.label",
-    kickerKey: "menu.saves.kicker",
-    blurbKey: "menu.saves.blurb",
-  },
-  {
-    screen: "scenarios",
-    labelKey: "menu.scenarios.label",
-    kickerKey: "menu.scenarios.kicker",
-    blurbKey: "menu.scenarios.blurb",
+    labelKey: "menu.group.dev",
+    entries: [{ screen: "scenarios", labelKey: "menu.scenarios.label" }],
   },
 ];
 
@@ -591,24 +567,30 @@ function MenuSidebar({
   readonly onClose?: (() => void) | undefined;
 }) {
   const { t } = useTranslation();
+  /** The sheet tabs belong to Company, so Company stays lit while they are open. */
+  const active = isSoldierTab(screen) ? "company" : screen;
   return (
     <nav className="menu-sidebar" aria-label={t("menu.sidebarLabel")}>
-      <ul>
-        {MENU_ENTRIES.map((entry) => (
-          <li key={entry.screen}>
-            <button
-              type="button"
-              className={screen === entry.screen ? "menu-nav is-active" : "menu-nav"}
-              data-testid={`menu-nav-${entry.screen}`}
-              aria-current={screen === entry.screen ? "page" : undefined}
-              onClick={() => onNavigate(entry.screen)}
-            >
-              <span className="menu-nav__kicker">{t(entry.kickerKey)}</span>
-              <span className="menu-nav__label">{t(entry.labelKey)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
+      {NAV_GROUPS.map((group) => (
+        <div key={group.labelKey} className="menu-sidebar__group">
+          <p className="menu-sidebar__label">{t(group.labelKey)}</p>
+          <ul>
+            {group.entries.map((entry) => (
+              <li key={entry.screen}>
+                <button
+                  type="button"
+                  className={active === entry.screen ? "menu-nav is-active" : "menu-nav"}
+                  data-testid={`menu-nav-${entry.screen}`}
+                  aria-current={active === entry.screen ? "page" : undefined}
+                  onClick={() => onNavigate(entry.screen)}
+                >
+                  <span className="menu-nav__label">{t(entry.labelKey)}</span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      ))}
       {onClose !== undefined && (
         <button
           type="button"
@@ -624,82 +606,32 @@ function MenuSidebar({
   );
 }
 
-/** The camp hub: tiles for every menu plus the company's war chest. */
-function MainMenu({
-  company,
-  soldierCount,
-  onNavigate,
-}: {
-  readonly company: Company;
-  readonly soldierCount: number;
-  readonly onNavigate: (screen: MenuScreen) => void;
-}) {
-  const tiles = MENU_ENTRIES.filter((entry) => entry.screen !== "main");
-  const { t } = useTranslation();
-  return (
-    <section className="menu-main" data-testid="menu-main" aria-label={t("screen.campOrders")}>
-      <header className="menu-panel__header">
-        <p className="kicker">{t("menu.kicker")}</p>
-        <h2>{company.name}</h2>
-        <p className="muted">{t("menu.blurb")}</p>
-      </header>
-
-      <dl className="menu-summary" data-testid="menu-summary">
-        <div>
-          <dt>{t("common.crowns")}</dt>
-          <dd data-testid="menu-summary-crowns">{crownsLabel(company.crowns, t)}</dd>
-        </div>
-        <div>
-          <dt>{t("common.honours")}</dt>
-          <dd data-testid="menu-summary-honours">{company.honours}</dd>
-        </div>
-        <div>
-          <dt>{t("common.roster")}</dt>
-          <dd data-testid="menu-summary-roster">{t("common.soldiers", { count: soldierCount })}</dd>
-        </div>
-        <div>
-          <dt>{t("common.day")}</dt>
-          <dd data-testid="menu-summary-day">{company.theatre.day}</dd>
-        </div>
-      </dl>
-
-      <ul className="menu-grid">
-        {tiles.map((entry) => (
-          <li key={entry.screen}>
-            <button
-              type="button"
-              className="menu-tile"
-              data-testid={`menu-tile-${entry.screen}`}
-              onClick={() => onNavigate(entry.screen)}
-            >
-              <span className="menu-tile__kicker">{t(entry.kickerKey)}</span>
-              <span className="menu-tile__label">{t(entry.labelKey)}</span>
-              <span className="menu-tile__blurb">{t(entry.blurbKey)}</span>
-            </button>
-          </li>
-        ))}
-      </ul>
-    </section>
-  );
-}
-
 /** The company roll: the roster and the selected soldier's service record. */
 function CompanyMenu({
   company,
   soldiers,
   selectedUnitId,
+  tab,
   onSelect,
+  onTab,
   onCommission,
+  onAssignmentChange,
+  onEquip,
 }: {
   readonly company: Company;
   readonly soldiers: readonly MenuSoldier[];
   readonly selectedUnitId: UnitId | null;
+  /** Which sheet tab is open: post, kit or drill. */
+  readonly tab: SoldierTab;
   readonly onSelect: (unitId: UnitId) => void;
+  readonly onTab: (tab: SoldierTab) => void;
   /**
    * Award a **Commission** (T183). Omitted in the read-only preview, where the
    * camp has no campaign save to spend an Honour from.
    */
   readonly onCommission?: (unitId: UnitId) => void;
+  readonly onAssignmentChange: (assignment: PostAssignment) => void;
+  readonly onEquip: (slot: EquipSlot, itemId: EquipmentId | null) => void;
 }) {
   const { t } = useTranslation();
   const selected = soldiers.find((soldier) => soldier.unit.id === selectedUnitId) ?? soldiers[0];
@@ -714,13 +646,26 @@ function CompanyMenu({
       <header className="menu-panel__header">
         <p className="kicker">{t("menu.companyRoll")}</p>
         <h2>{company.name}</h2>
-        <p className="muted">
-          {t("menu.companySummary", {
-            soldiers: soldiers.length,
-            crowns: crownsLabel(company.crowns, t),
-            honours: company.honours,
-          })}
-        </p>
+        <dl className="menu-summary" data-testid="menu-summary">
+          <div>
+            <dt>{t("common.crowns")}</dt>
+            <dd data-testid="menu-summary-crowns">{crownsLabel(company.crowns, t)}</dd>
+          </div>
+          <div>
+            <dt>{t("common.honours")}</dt>
+            <dd data-testid="menu-summary-honours">{company.honours}</dd>
+          </div>
+          <div>
+            <dt>{t("common.roster")}</dt>
+            <dd data-testid="menu-summary-roster">
+              {t("common.soldiers", { count: soldiers.length })}
+            </dd>
+          </div>
+          <div>
+            <dt>{t("common.day")}</dt>
+            <dd data-testid="menu-summary-day">{company.theatre.day}</dd>
+          </div>
+        </dl>
       </header>
 
       <div className="company-layout">
@@ -763,15 +708,25 @@ function CompanyMenu({
         </ul>
 
         {selected !== undefined && stats !== null && (
-          <aside className="company-detail" data-testid="company-detail">
-            <h3 data-testid="company-selected-name">{selected.unit.name}</h3>
-            <p className="muted">
-              {t(POWER_LABEL_KEYS[selected.unit.power])} · {t("posts.primary")}{" "}
-              {primaryPostOf(selected.assignment).name}
-              {attachedPostOf(selected.assignment) !== null
-                ? ` · ${t("posts.attached")} ${attachedPostOf(selected.assignment)?.name ?? ""}`
-                : ""}
-            </p>
+          <div className="company-sheet" data-testid="company-detail">
+            <header className="company-sheet__head">
+              <div>
+                <h3 data-testid="company-selected-name">{selected.unit.name}</h3>
+                <p className="muted">
+                  {t(POWER_LABEL_KEYS[selected.unit.power])} ·{" "}
+                  {primaryPostOf(selected.assignment).name} {t("common.level")}{" "}
+                  {selected.unit.level}
+                  {attachedPostOf(selected.assignment) !== null
+                    ? ` · ${t("posts.attached")} ${attachedPostOf(selected.assignment)?.name ?? ""}`
+                    : ""}
+                </p>
+              </div>
+              {isCommissioned(company, selected.unit.id) && (
+                <span className="company-sheet__medal" data-testid="company-commissioned">
+                  {t("menu.commissioned")}
+                </span>
+              )}
+            </header>
 
             <dl className="company-stats" data-testid="company-stats">
               {STAT_COLUMNS.map((key) => (
@@ -782,28 +737,8 @@ function CompanyMenu({
               ))}
             </dl>
 
-            {/* T183 — the hero medal: one Regimental Honour buys a soldier
-                immunity from the Red Card for the rest of the campaign. */}
-            <p className="muted" data-testid="company-commission">
-              {isCommissioned(company, selected.unit.id)
-                ? t("menu.commissionHeld")
-                : t("menu.commissionNote", { cost: COMMISSION_HONOUR_COST })}
-            </p>
-            {onCommission !== undefined && !isCommissioned(company, selected.unit.id) && (
-              <button
-                type="button"
-                className="button button--ghost"
-                data-testid="company-commission-award"
-                disabled={company.honours < COMMISSION_HONOUR_COST}
-                onClick={() => onCommission(selected.unit.id)}
-              >
-                {company.honours < COMMISSION_HONOUR_COST
-                  ? t("menu.commissionShort")
-                  : t("menu.commissionAward")}
-              </button>
-            )}
-
-            <h4>{t("menu.kitHeading")}</h4>
+            {/* A one-line kit summary: what they carry, at a glance, before the
+                Kit tab is opened. */}
             <ul className="company-kit" data-testid="company-kit">
               {EQUIP_SLOTS.map((slot) => {
                 const itemId = selected.unit.equipment[slot];
@@ -817,7 +752,70 @@ function CompanyMenu({
                 );
               })}
             </ul>
-          </aside>
+
+            {/* T224 — the sheet's tabs: the same soldier seen as post, kit and
+                drill. They used to be three top-level camp screens, each of
+                which began by asking the player to pick a soldier again. */}
+            <div className="company-sheet__tabs" role="tablist" aria-label={t("menu.sheet.label")}>
+              {SOLDIER_TABS.map((entry) => (
+                <button
+                  key={entry}
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === entry}
+                  className={tab === entry ? "company-sheet__tab is-active" : "company-sheet__tab"}
+                  data-testid={`soldier-tab-${entry}`}
+                  onClick={() => onTab(entry)}
+                >
+                  {t(
+                    entry === "post"
+                      ? "menu.sheet.tabPost"
+                      : entry === "equipment"
+                        ? "menu.sheet.tabKit"
+                        : "menu.sheet.tabDrill",
+                  )}
+                </button>
+              ))}
+            </div>
+
+            <div className="company-sheet__body" role="tabpanel">
+              {tab === "post" && (
+                <PostScreen
+                  key={selected.unit.id}
+                  embedded
+                  soldier={toPostScreenSoldier(selected)}
+                  onAssignmentChange={onAssignmentChange}
+                />
+              )}
+              {tab === "equipment" && (
+                <EquipmentMenu embedded soldier={selected} onEquip={onEquip} />
+              )}
+              {tab === "abilities" && <AbilitiesMenu embedded soldier={selected} />}
+            </div>
+
+            {/* T183 — the hero medal: one Regimental Honour buys a soldier
+                immunity from the Red Card for the rest of the campaign. */}
+            <footer className="company-sheet__foot">
+              <p className="muted" data-testid="company-commission">
+                {isCommissioned(company, selected.unit.id)
+                  ? t("menu.commissionHeld")
+                  : t("menu.commissionNote", { cost: COMMISSION_HONOUR_COST })}
+              </p>
+              {onCommission !== undefined && !isCommissioned(company, selected.unit.id) && (
+                <button
+                  type="button"
+                  className="button button--ghost"
+                  data-testid="company-commission-award"
+                  disabled={company.honours < COMMISSION_HONOUR_COST}
+                  onClick={() => onCommission(selected.unit.id)}
+                >
+                  {company.honours < COMMISSION_HONOUR_COST
+                    ? t("menu.commissionShort")
+                    : t("menu.commissionAward")}
+                </button>
+              )}
+            </footer>
+          </div>
         )}
       </div>
     </section>
@@ -828,9 +826,12 @@ function CompanyMenu({
 function EquipmentMenu({
   soldier,
   onEquip,
+  embedded = false,
 }: {
   readonly soldier: MenuSoldier;
   readonly onEquip: (slot: EquipSlot, itemId: EquipmentId | null) => void;
+  /** Inside the soldier sheet, the sheet's own header already names them. */
+  readonly embedded?: boolean;
 }) {
   const { t } = useTranslation();
   const [openSlot, setOpenSlot] = useState<EquipSlot>("weapon");
@@ -844,9 +845,8 @@ function EquipmentMenu({
       data-testid="equipment-screen"
       aria-label={t("menu.kit.label")}
     >
-      <header className="menu-panel__header">
-        <p className="kicker">{t("menu.equipment")}</p>
-        <h2>{soldier.unit.name}</h2>
+      <header className={embedded ? "menu-panel__header is-embedded" : "menu-panel__header"}>
+        {!embedded && <h2>{soldier.unit.name}</h2>}
         <p className="muted">
           {primaryPostOf(soldier.assignment).name} {t("menu.mayFill")}{" "}
           {unitPost(soldier.unit).equipSlots.length} {t("menu.slots")}. {t("menu.drillNote")}
@@ -961,7 +961,14 @@ function EquipmentMenu({
 }
 
 /** The ability ledger: Drill progress, kit instruction and the equipped slots. */
-function AbilitiesMenu({ soldier }: { readonly soldier: MenuSoldier }) {
+function AbilitiesMenu({
+  soldier,
+  embedded = false,
+}: {
+  readonly soldier: MenuSoldier;
+  /** Inside the soldier sheet, the sheet's own header already names them. */
+  readonly embedded?: boolean;
+}) {
   const { t } = useTranslation();
   const equipped: EquipmentKey[] = [];
   for (const slot of EQUIP_SLOTS) {
@@ -976,9 +983,8 @@ function AbilitiesMenu({ soldier }: { readonly soldier: MenuSoldier }) {
       data-testid="abilities-screen"
       aria-label={t("menu.drill.label")}
     >
-      <header className="menu-panel__header">
-        <p className="kicker">{t("menu.abilities")}</p>
-        <h2>{soldier.unit.name}</h2>
+      <header className={embedded ? "menu-panel__header is-embedded" : "menu-panel__header"}>
+        {!embedded && <h2>{soldier.unit.name}</h2>}
         <p className="muted">{t("menu.abilitiesNote")}</p>
       </header>
 
@@ -1081,7 +1087,7 @@ function AbilitiesMenu({ soldier }: { readonly soldier: MenuSoldier }) {
 export function Menus({
   company = DEMO_COMPANY,
   soldiers: soldiersProp,
-  initialScreen = "main",
+  initialScreen = "company",
   onClose,
   onCommission,
   onRosterChange,
@@ -1138,54 +1144,33 @@ export function Menus({
       <MenuSidebar screen={screen} onNavigate={open} onClose={onClose} />
 
       <div className="menu-content">
-        {screen === "main" && (
-          <MainMenu company={company} soldierCount={soldiers.length} onNavigate={open} />
-        )}
-
-        {screen === "company" && (
+        {/* T224 — one destination for the soldier. The sheet's tabs (post, kit,
+            drill) are the same character seen from three angles, so they live
+            inside one screen instead of three the player must re-select a
+            soldier in. A deep link such as `menu-nav-post` lands on the sheet
+            with that tab open. */}
+        {(screen === "company" || isSoldierTab(screen)) && (
           <CompanyMenu
             company={company}
             soldiers={soldiers}
             selectedUnitId={selectedUnitId}
+            tab={isSoldierTab(screen) ? screen : "post"}
             onSelect={(unitId) => setSelectedUnitId(unitId)}
+            onTab={open}
             {...(onCommission === undefined ? {} : { onCommission })}
+            onAssignmentChange={(assignment) => {
+              if (selected === undefined) return;
+              updateSoldier(selected.unit.id, (soldier) => ({ ...soldier, assignment }));
+            }}
+            onEquip={(slot, itemId) => {
+              if (selected === undefined) return;
+              updateSoldier(selected.unit.id, (soldier) => ({
+                ...soldier,
+                unit: withEquipment(soldier.unit, slot, itemId),
+              }));
+            }}
           />
         )}
-
-        {screen === "post" &&
-          (selected === undefined ? (
-            <p className="muted">{t("menu.noSoldiers")}</p>
-          ) : (
-            <PostScreen
-              key={selected.unit.id}
-              soldier={toPostScreenSoldier(selected)}
-              onAssignmentChange={(assignment) =>
-                updateSoldier(selected.unit.id, (soldier) => ({ ...soldier, assignment }))
-              }
-            />
-          ))}
-
-        {screen === "equipment" &&
-          (selected === undefined ? (
-            <p className="muted">{t("menu.noSoldiers")}</p>
-          ) : (
-            <EquipmentMenu
-              soldier={selected}
-              onEquip={(slot, itemId) =>
-                updateSoldier(selected.unit.id, (soldier) => ({
-                  ...soldier,
-                  unit: withEquipment(soldier.unit, slot, itemId),
-                }))
-              }
-            />
-          ))}
-
-        {screen === "abilities" &&
-          (selected === undefined ? (
-            <p className="muted">{t("menu.noSoldiers")}</p>
-          ) : (
-            <AbilitiesMenu soldier={selected} />
-          ))}
 
         {screen === "depot" && (
           <Depot

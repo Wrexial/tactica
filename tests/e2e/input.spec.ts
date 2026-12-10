@@ -239,18 +239,20 @@ test("keyboard navigates the camp menus and returns to the field", async ({ page
   await page.getByTestId("nav-menu").click();
   await expect(page.getByTestId("menus")).toBeVisible();
 
-  // Focus the Orders sidebar entry; ArrowDown steps to the next camp screen.
-  await page.getByTestId("menu-nav-main").focus();
-  await page.keyboard.press("ArrowDown");
+  // T224 — the camp opens on the company roll. Focus its sidebar entry and step
+  // down: the sidebar is a plain list of buttons, so native Tab/arrow order is
+  // the navigation.
+  await expect(page.getByTestId("company-screen")).toBeVisible();
+  await page.getByTestId("menu-nav-company").focus();
+  await page.keyboard.press("Tab");
   const focusedTestId = await page.evaluate(() =>
     document.activeElement?.getAttribute("data-testid"),
   );
-  expect(focusedTestId).toBeTruthy();
-  expect(focusedTestId).not.toBe("menu-nav-main");
+  expect(focusedTestId).toBe("menu-nav-mess");
 
   // Enter activates the focused screen button.
   await page.keyboard.press("Enter");
-  await expect(page.getByTestId("company-screen")).toBeVisible();
+  await expect(page.getByTestId("mess-screen")).toBeVisible();
 
   // Escape leaves the camp for the battlefield and hands the grid control back.
   await page.keyboard.press("Escape");

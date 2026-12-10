@@ -2825,6 +2825,31 @@ unpredictably with a long contract name.
 
 ---
 
+## Phase 41 — The camp, organised like a person thinks
+
+The camp had ten flat destinations in one sidebar, so a soldier was split across
+four of them — the roll, the barracks, the equipment ledger and the drill
+ledger — and each one asked the player to pick a soldier again. Contracts, the
+theatre, the stores and the save files sat beside them as if they were the same
+kind of thing.
+
+### T224 — One company, one soldier sheet, one war
+- status: done
+- deps: [T222, T223]
+- files: src/ui/Menus.tsx, src/ui/PostScreen.tsx, src/ui/styles.css, src/ui/App.tsx, src/i18n/index.ts, tests/e2e/helpers.ts, tests/e2e/menus.spec.ts, tests/e2e/input.spec.ts, docs/FIELD_HUD.md
+- verify: npm run test:e2e -- tests/e2e/menus.spec.ts tests/e2e/input.spec.ts
+- done: The camp is three destinations plus development — **Company** (the roll and a per-soldier sheet with Post / Kit / Drill tabs), **The War** (Mess, Campaign Map, Quartermaster) and **Ledger** (Saves) — the camp opens on the roll rather than a menu of menus, a deep link still lands on the right tab, and on a phone the sidebar is one wrapping row.
+
+The old sidebar was a list of *systems* (`main`, `company`, `post`, `equipment`,
+`abilities`, `depot`, `mess`, `campaign-map`, `saves`, `scenarios`), which is the
+data model's shape rather than a player's. Post, kit and drill are one question —
+"who is this soldier and what do they carry?" — so they are now one screen with
+three tabs, and the selected soldier persists across them. Contracts, the theatre
+and the stores are the garrison's work, so they share a **War** group; saves are
+housekeeping; the sandbox is labelled as development and sits last.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

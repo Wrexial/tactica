@@ -38,11 +38,23 @@ export async function openCamp(
     | "mess"
     | "campaign-map"
     | "saves"
-    | "scenarios" = "main",
+    | "scenarios" = "company",
 ): Promise<void> {
   await page.getByTestId("nav-menu").click();
   await expect(page.getByTestId("menus")).toBeVisible();
-  if (screen === "main") return;
+
+  // T224 — the camp opens on the company roll. Post, kit and drill are **tabs of
+  // one soldier's sheet**, so a spec that wants one of them selects the soldier
+  // and then the tab, exactly as a player does.
+  if (screen === "post" || screen === "equipment" || screen === "abilities") {
+    await page.getByTestId(`soldier-tab-${screen}`).click();
+    await expect(page.getByTestId("company-screen")).toBeVisible();
+    return;
+  }
+
+  // "main" is the pre-T224 hub; the roll is the camp's home now.
+  if (screen === "main" || screen === "company") return;
+
   await page.getByTestId(`menu-nav-${screen}`).click();
   await expect(page.getByTestId("menus")).toBeVisible();
 }

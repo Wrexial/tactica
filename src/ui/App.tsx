@@ -235,9 +235,12 @@ export function App() {
 
   // T194 — which camp screen the suite opens on. The camp is one screen with a
   // sidebar, so the app shell only passes the entry point.
-  const [campScreen, setCampScreen] = useState<CampScreen>("main");
+  // T224 — the camp opens on its **most-used** destination: the company roll,
+  // where the player's soldiers and their sheets live. The old "Orders" hub was
+  // a menu of menus; the sidebar does that job now.
+  const [campScreen, setCampScreen] = useState<CampScreen>("company");
   /** Open the camp, optionally on a named screen (Mess from the briefing, …). */
-  const openCamp = useCallback((screen: CampScreen = "main") => {
+  const openCamp = useCallback((screen: CampScreen = "company") => {
     setCampScreen(screen);
     setView("menus");
   }, []);
@@ -961,7 +964,7 @@ export function App() {
           className={view === "menus" ? "viewnav__button is-active" : "viewnav__button"}
           data-testid="nav-menu"
           aria-pressed={view === "menus"}
-          onClick={() => openCamp("main")}
+          onClick={() => openCamp("company")}
         >
           {t("nav.camp")}
         </button>

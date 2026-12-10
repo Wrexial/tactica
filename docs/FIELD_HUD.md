@@ -83,6 +83,38 @@ The `data-testid`s are the stable contract. Pixel positions are not.
   so a hint near an edge is never half off-screen. Bubbles do not scroll: keep
   hint copy short and put long reference text in a disclosure instead.
 
+## The camp's information architecture (T224)
+
+The camp is organised by **who the player is thinking about**, not by which
+system happens to own the data:
+
+```
+THE COMPANY
+  Company            the roll, and one soldier's sheet:
+                       Post   — the role tree and the attached command
+                       Kit    — slots, the shelf and the fielded stats
+                       Drill  — mastered actions, kit instruction, slots
+THE WAR
+  Officers' Mess     contracts posted by the garrison
+  Campaign Map       the theatre: markers, marches, hunts
+  Quartermaster      buy and sell kit
+LEDGER
+  Saves              autosaves and slots
+DEVELOPMENT
+  Scenarios          the sandbox scenes (not part of the game)
+```
+
+- **A soldier's business lives on that soldier's sheet.** Post, kit and drill
+  used to be three top-level camp screens, each of which began by asking the
+  player to pick a soldier again. They are now tabs of one record, and a deep
+  link (`menu-nav-post`) lands on the sheet with that tab open.
+- **Campaign business lives under The War.** Contracts, the theatre and the
+  stores are the garrison's, not a soldier's, so they sit together.
+- **Housekeeping is last.** Saves are a ledger; the sandbox is development and
+  says so.
+- On a phone the sidebar becomes one wrapping row and the group headings drop,
+  because three lines of headings cost a third of the screen.
+
 ## The camp screens
 
 The same rules apply to the camp, where the cost of getting them wrong is a panel

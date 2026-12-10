@@ -2580,10 +2580,35 @@ body {
 
 .menu-sidebar ul {
   display: grid;
-  gap: 6px;
+  gap: 4px;
   margin: 0;
   padding: 0;
   list-style: none;
+}
+
+/* T224 — the sidebar is grouped by what a player is thinking about: their
+   soldiers, the war, and housekeeping. */
+.menu-sidebar__group {
+  display: grid;
+  gap: 4px;
+}
+
+.menu-sidebar__label {
+  margin: 6px 0 0;
+  padding: 0 12px;
+  color: var(--gold-soft);
+  font-size: 9.5px;
+  letter-spacing: 0.24em;
+  text-transform: uppercase;
+  opacity: 0.85;
+}
+
+.menu-sidebar__group:first-child .menu-sidebar__label {
+  margin-top: 0;
+}
+
+.menu-nav {
+  padding: 7px 12px;
 }
 
 .menu-nav {
@@ -2740,7 +2765,7 @@ body {
 }
 
 .company-layout {
-  grid-template-columns: minmax(260px, 1fr) minmax(260px, 1.2fr);
+  grid-template-columns: minmax(220px, 0.75fr) minmax(320px, 2fr);
 }
 
 .company-roster {
@@ -2781,24 +2806,147 @@ body {
   font-size: 12.5px;
 }
 
-.company-detail {
-  padding: 14px 16px;
+/* T224 — the soldier sheet: one soldier, with post / kit / drill as tabs of the
+   same record instead of three camp screens. */
+.company-sheet {
+  padding: 14px 16px 12px;
   background: var(--card);
   border: 1px solid var(--line);
   border-radius: 10px;
 }
 
-.company-detail h3 {
+.company-sheet__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.company-sheet__head h3 {
   margin: 0 0 2px;
   font-family: Georgia, "Times New Roman", serif;
 }
 
-.company-detail h4 {
-  margin: 14px 0 6px;
-  font-size: 13px;
+.company-sheet__head .muted {
+  margin: 0;
+}
+
+.company-sheet__medal {
+  flex: 0 0 auto;
+  padding: 2px 8px;
+  color: var(--navy);
+  background: var(--gold-soft);
+  border-radius: 999px;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+}
+
+.company-sheet .company-kit {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 12px;
+  margin: 8px 0 0;
+  padding: 0;
+  list-style: none;
+  font-size: 11.5px;
+}
+
+.company-sheet .company-kit__slot {
+  color: var(--ink-soft);
   text-transform: uppercase;
   letter-spacing: 0.06em;
+  font-size: 9.5px;
+  margin-right: 4px;
+}
+
+.company-sheet__tabs {
+  display: flex;
+  gap: 4px;
+  margin: 12px 0 0;
+  border-bottom: 1px solid var(--line);
+}
+
+.company-sheet__tab {
+  padding: 6px 14px;
+  font: inherit;
+  font-size: 13px;
+  font-weight: 600;
   color: var(--ink-soft);
+  background: transparent;
+  border: 1px solid transparent;
+  border-bottom: 2px solid transparent;
+  border-radius: 8px 8px 0 0;
+  cursor: pointer;
+}
+
+.company-sheet__tab:hover {
+  color: var(--ink);
+  background: rgba(184, 137, 31, 0.08);
+}
+
+.company-sheet__tab.is-active {
+  color: var(--ink);
+  border-bottom-color: var(--gold);
+  background: rgba(184, 137, 31, 0.14);
+}
+
+.company-sheet__body {
+  padding: 12px 0 4px;
+}
+
+.company-sheet__foot {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding-top: 10px;
+  border-top: 1px solid var(--line);
+}
+
+.company-sheet__foot .muted {
+  margin: 0;
+  flex: 1 1 16rem;
+}
+
+/* A screen rendered inside the sheet keeps its own test ids but not its own
+   page chrome: the sheet's header already names the soldier, and its
+   `inset: 0` overlay positioning belongs to a screen that owns the camp. */
+.company-sheet__body .post-screen {
+  position: static;
+  inset: auto;
+  z-index: auto;
+  overflow: visible;
+  padding: 0;
+  background: none;
+}
+
+.menu-panel__header.is-embedded {
+  padding-bottom: 8px;
+  border-bottom: 1px solid var(--line);
+}
+
+.menu-panel__header.is-embedded h2 {
+  display: none;
+}
+
+.post-screen__current-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  clip-path: inset(50%);
+  white-space: nowrap;
+}
+
+/* The sheet's own header carries the post line, so the embedded tree starts
+   flush. */
+.post-screen.is-embedded .post-screen__body {
+  padding-top: 0;
 }
 
 .company-stats,
@@ -2807,6 +2955,31 @@ body {
   grid-template-columns: repeat(3, minmax(0, 1fr));
   gap: 8px;
   margin: 12px 0 0;
+}
+
+/* T224 — inside the sheet the fielded stats are a strip under the two panels
+   rather than a third narrow column that squeezed the numbers into their
+   labels. */
+.company-sheet .equipment-layout {
+  grid-template-columns: minmax(170px, 0.8fr) minmax(240px, 1.8fr);
+}
+
+.company-sheet .equipment-stats {
+  grid-column: 1 / -1;
+}
+
+.company-sheet .abilities-layout {
+  grid-template-columns: minmax(240px, 1.5fr) minmax(200px, 1.1fr);
+}
+
+.company-sheet .abilities-slots {
+  grid-column: 1 / -1;
+}
+
+.company-sheet .abilities-slots dl {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 18px;
 }
 
 .company-stats div,
@@ -3009,8 +3182,21 @@ body {
 
 .ability-kit__teaches li {
   display: flex;
+  flex-wrap: wrap;
   justify-content: space-between;
-  gap: 12px;
+  gap: 2px 12px;
+}
+
+/* Inside the sheet the side panels are narrower, so the taught-ability line
+   keeps its name whole and drops the state beneath rather than wrapping
+   mid-name. */
+.company-sheet .ability-kit__teaches li span:first-child {
+  flex: 1 1 8rem;
+}
+
+.company-sheet .ability-kit__teaches li span:last-child {
+  flex: 0 0 auto;
+  white-space: nowrap;
 }
 
 .abilities-slots dl {
@@ -3050,16 +3236,39 @@ body {
     grid-template-columns: 1fr;
   }
 
+  /* T224 — on a phone the camp is one wrapping row of destinations: the group
+     headings would cost three lines of height on a 400px screen, so the groups
+     dissolve into the row. */
   .menu-sidebar {
     flex-direction: row;
     flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 12px;
     border-right: none;
     border-bottom: 3px solid var(--gold);
   }
 
+  .menu-sidebar__group,
   .menu-sidebar ul {
-    grid-auto-flow: column;
-    grid-auto-columns: max-content;
+    display: contents;
+  }
+
+  .menu-sidebar__label {
+    display: none;
+  }
+
+  .menu-sidebar ul {
+    gap: 6px;
+  }
+
+  .menu-nav {
+    width: auto;
+    padding: 6px 12px;
+  }
+
+  .menu-nav__label {
+    font-size: 13px;
   }
 
   .menu-nav--field {

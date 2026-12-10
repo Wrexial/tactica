@@ -109,6 +109,12 @@ export interface PostScreenSoldier {
 export interface PostScreenProps {
   /** The soldier to manage. Defaults to a deterministic demo recruit. */
   readonly soldier?: PostScreenSoldier;
+  /**
+   * Render inside the soldier sheet (T224). The sheet already names the soldier
+   * and shows their stats, so the screen drops its own title block and the
+   * repeated stat grid.
+   */
+  readonly embedded?: boolean;
   /** Called with the new, immutable assignment after a legal post change. */
   readonly onAssignmentChange?: (assignment: PostAssignment) => void;
 }
@@ -257,7 +263,11 @@ const DEMO_SOLDIER: PostScreenSoldier = {
  * gates each by its unlock requirements, and lets a legal choice become the
  * new primary post or attached action skillset.
  */
-export function PostScreen({ soldier = DEMO_SOLDIER, onAssignmentChange }: PostScreenProps) {
+export function PostScreen({
+  soldier = DEMO_SOLDIER,
+  embedded = false,
+  onAssignmentChange,
+}: PostScreenProps) {
   const { t } = useTranslation();
   const [assignment, setAssignment] = useState<PostAssignment>(soldier.assignment);
 
@@ -305,19 +315,17 @@ export function PostScreen({ soldier = DEMO_SOLDIER, onAssignmentChange }: PostS
   };
 
   return (
-    <section className="post-screen" data-testid="post-screen" aria-label={t("posts.label")}>
-      <header className="post-screen__header">
-        <div className="post-screen__identity">
-          <p className="kicker">{t("posts.kicker")}</p>
-          <h2>{soldier.name}</h2>
-          <p className="muted">
-            {t("posts.levelLine", {
-              power: t(POWER_LABEL_KEYS[soldier.power]),
-              level: soldier.level,
-            })}
-          </p>
-        </div>
-        <dl className="post-screen__current">
+    <section
+      className={embedded ? "post-screen is-embedded" : "post-screen"}
+      data-testid="post-screen"
+      aria-label={t("posts.label")}
+    >
+      {/* T224 — embedded in the soldier sheet, this screen is only the **role
+          tree**: the sheet's header already names the soldier, their post and
+          their kit. The current-post values stay in the document for the specs
+          and for assistive tech. */}
+      {embedded ? (
+        <dl className="post-screen__current-sr" data-testid="post-current">
           <div>
             <dt>{t("posts.primary")}</dt>
             <dd data-testid="post-current-primary">{primary.name}</dd>
@@ -327,7 +335,30 @@ export function PostScreen({ soldier = DEMO_SOLDIER, onAssignmentChange }: PostS
             <dd data-testid="post-current-attached">{attached?.name ?? t("common.none")}</dd>
           </div>
         </dl>
-      </header>
+      ) : (
+        <header className="post-screen__header">
+          <div className="post-screen__identity">
+            <p className="kicker">{t("posts.kicker")}</p>
+            <h2>{soldier.name}</h2>
+            <p className="muted">
+              {t("posts.levelLine", {
+                power: t(POWER_LABEL_KEYS[soldier.power]),
+                level: soldier.level,
+              })}
+            </p>
+          </div>
+          <dl className="post-screen__current">
+            <div>
+              <dt>{t("posts.primary")}</dt>
+              <dd data-testid="post-current-primary">{primary.name}</dd>
+            </div>
+            <div>
+              <dt>{t("posts.attached")}</dt>
+              <dd data-testid="post-current-attached">{attached?.name ?? t("common.none")}</dd>
+            </div>
+          </dl>
+        </header>
+      )}
 
       <div className="post-screen__body">
         <section className="post-screen__tree" aria-label={t("posts.roleTree")}>
