@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import {
+  cancel,
   canEndTurn,
   chooseAction,
+  confirmOrder,
   chooseGuardSortie,
   chooseOrderCard,
   chooseVolley,
@@ -94,6 +96,7 @@ import { TileCard } from "./TileCard";
 import { describeTile, tileInfoFor } from "./tileInfo";
 import { Tutorial } from "./Tutorial";
 import { UnitCard, type UnitCardRole } from "./UnitCard";
+import { abilityLabel } from "./unitLabels";
 import {
   ANIMATION_TICK_MS,
   animationDurationMs,
@@ -625,6 +628,35 @@ export function App() {
     fieldMode !== "campaign" ||
     (campaign.contractId !== null && campaign.battle !== null && campaign.result === null);
 
+  // T219/T220 — how much of the stage the bottom dock covers. The dock reports
+  // its own height so the camera can frame the board into the clear field above
+  // it, and so anchored cards never park behind a bar. The reading is monotone
+  // per field: a bar that gets shorter (aiming hides the tray) must not yank the
+  // camera mid-turn.
+  const dockRef = useRef<HTMLDivElement>(null);
+  const [dockInset, setDockInset] = useState(0);
+
+  useEffect(() => {
+    setDockInset(0);
+  }, [fieldEpoch]);
+
+  useEffect(() => {
+    const dock = dockRef.current;
+    if (view !== "battle" || dock === null) return undefined;
+    const measure = (): void => {
+      const height = Math.round(dock.getBoundingClientRect().height);
+      setDockInset((current) => Math.max(current, height));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(dock);
+    return () => observer.disconnect();
+  }, [view, hasLiveAction, fieldEpoch]);
+
+  useEffect(() => {
+    sceneRef.current?.setHudInset({ bottom: dockInset });
+  }, [dockInset, inputReady]);
+
   // Close the after-action report and return to the Mess to take the next post.
   // T193 — the Field then shows the campaign's briefing rather than a sandbox
   // board, so a finished contract is never left lying on the battlefield.
@@ -1008,15 +1040,8 @@ export function App() {
             sceneRef={sceneRef}
             canvasRef={canvasRef}
             ready={inputReady}
+            insets={{ bottom: dockInset }}
           />
-        )}
-
-        {/* T145 — the terrain inspector, anchored to the cursor through the
-            live camera projection (T133). While an order is being aimed the
-            forecast card owns the target tile, so the tile card steps aside;
-            the `hud-tile` readout still mirrors the ground under the cursor. */}
-        {view === "battle" && tileInfo !== null && forecast === null && (
-          <TileCard info={tileInfo} sceneRef={sceneRef} canvasRef={canvasRef} ready={inputReady} />
         )}
 
         {/* T135 — the field's bottom dock: the compact command band (FFT Blue's
@@ -1025,465 +1050,495 @@ export function App() {
             so it never steals a click from the field. T193 — with no live action
             there is nothing to command, so the dock steps aside for the briefing. */}
         {view === "battle" && hasLiveAction && (
-          <div className="field-dock">
-            {/* T134 — the per-character card for the inspected soldier
-                (selected, or a hovered soldier the player is looking over).
-                Docked bottom-left inside `.field-dock`, above the readout and
-                the Orders band, so it never parks over the field. */}
-            {focus !== null && <UnitCard unit={focus.unit} role={focus.role} />}
-            {/* T137 — the compact field readout: phase, cursor, reach, area,
-                danger and elevation. The surviving strip of the old side
-                panel is folded into the bottom band so the field keeps its
-                width; the `hud-*` test ids are unchanged. */}
-            <section className="field-readout" aria-label={t("hud.orders")}>
-              {/* T134 — the selected soldier is announced to assistive tech;
+          <div
+            className="field-dock"
+            ref={dockRef}
+            data-aiming={controller.phase === "target" || controller.phase === "confirm"}
+          >
+            {/* T220 — the dock is a three-column tray: **who** is in focus on
+                the left, **what you can order** in the middle, and **the ground
+                under the cursor** on the right, with the Orders Tempo rail
+                across the foot. Nothing is parked over the battlefield. */}
+            <div className="field-dock__aside field-dock__aside--left">
+              {/* T134 — the per-character card for the inspected soldier
+                  (selected, or a hovered soldier the player is looking over). */}
+              {focus !== null && <UnitCard unit={focus.unit} role={focus.role} />}
+            </div>
+            <div className="field-dock__main">
+              {/* T220 — the readout is **one line** at rest: who is acting, the
+                phase, the cursor and the ground under it. The rest of the old
+                ten-term strip folds into a "Field state" disclosure, and a
+                single `?` opens the glossary. Every `hud-*` id from the retired
+                side panel is still in the DOM, so the specs keep their contract
+                while the field gets its bottom third back. */}
+              <section className="field-readout" aria-label={t("hud.orders")}>
+                {/* T134 — the selected soldier is announced to assistive tech;
                   the visible readout lives on the docked card. */}
-              <p className="visually-hidden" data-testid="hud-selected">
-                {selected?.name ?? t("common.none")}
-              </p>
-              <p className="visually-hidden" data-testid="hud-controls">
-                {t("hud.controls")}
-              </p>
-              <dl className="field-readout__list">
-                <div>
-                  <dt>
-                    {t("hud.tempo")}{" "}
-                    <InfoTip
-                      testId="hud-help-tempo"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.tempo")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-actor">{actor?.name ?? t("common.none")}</dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.phase")}{" "}
-                    <InfoTip
-                      testId="hud-help-phase"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.phase")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-phase">{controller.phase}</dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.cursor")}{" "}
-                    <InfoTip
-                      testId="hud-help-cursor"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.cursor")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-cursor">{cursorLabel}</dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.moveRange")}{" "}
-                    <InfoTip
-                      testId="hud-help-move-range"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.moveRange")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-move-range">
-                    {t("common.tiles", { count: controller.moveRange.length })}
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.plannedMarch")}{" "}
-                    <InfoTip
-                      testId="hud-help-planned-march"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.plannedMarch")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-path">
-                    {controller.pendingPath === null
-                      ? t("common.none")
-                      : t("common.tiles", { count: controller.pendingPath.length })}
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.targetReach")}{" "}
-                    <InfoTip
-                      testId="hud-help-target-reach"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.targetReach")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-target-range">
-                    {t("common.tiles", { count: targetRangeTiles.length })}
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.area")}{" "}
-                    <InfoTip
-                      testId="hud-help-area"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.area")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-target-area">
-                    {t("common.tiles", { count: targeting.areaTiles.length })}
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.dangerZone")}{" "}
-                    <InfoTip
-                      testId="hud-help-danger-zone"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.dangerZone")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-danger-zone">
-                    {t("common.tiles", { count: targeting.danger.length })}
-                  </dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.tile")}{" "}
-                    <InfoTip
-                      testId="hud-help-tile"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.tile")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-tile">{tileSummary}</dd>
-                </div>
-                <div>
-                  <dt>
-                    {t("hud.elevation")}{" "}
-                    <InfoTip
-                      testId="hud-help-elevation"
-                      side="left"
-                      title={t("tip.moreInfo")}
-                      label={t("hud.help.elevation")}
-                    />
-                  </dt>
-                  <dd data-testid="hud-elevation">{formatElevation(targeting.elevation, t)}</dd>
-                </div>
-              </dl>
-              {controller.lastRejection !== null && (
-                <p className="rejection" data-testid="hud-rejection">
-                  {controller.lastRejection.message}
+                <p className="visually-hidden" data-testid="hud-selected">
+                  {selected?.name ?? t("common.none")}
                 </p>
-              )}
-            </section>
-            {/* T178 — the Honour commitment, shown while a Volley is aimed. It
+                <p className="visually-hidden" data-testid="hud-controls">
+                  {t("hud.controls")}
+                </p>
+
+                <dl className="field-readout__line">
+                  <div>
+                    <dt>{t("hud.tempo")}</dt>
+                    <dd data-testid="hud-actor">{actor?.name ?? t("common.none")}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("hud.phase")}</dt>
+                    <dd data-testid="hud-phase">{controller.phase}</dd>
+                  </div>
+                  <div>
+                    <dt>{t("hud.cursor")}</dt>
+                    <dd data-testid="hud-cursor">{cursorLabel}</dd>
+                  </div>
+                  <div className="field-readout__tile">
+                    <dt>{t("hud.tile")}</dt>
+                    <dd data-testid="hud-tile">{tileSummary}</dd>
+                  </div>
+                </dl>
+
+                {/* T220 — the numbers a player does not need every glance live
+                  behind one disclosure, and each carries its own one-line
+                  explanation. That replaces the ten `?` triggers the strip used
+                  to carry (a wall of question marks) and the glossary bubble
+                  they opened (a panel over the field). */}
+                <details className="field-readout__details">
+                  <summary data-testid="hud-more">{t("hud.more")}</summary>
+                  <dl className="field-readout__more">
+                    <div className="field-readout__more-row">
+                      <dt>
+                        <span>{t("hud.moveRange")}</span>
+                        <dd data-testid="hud-move-range">
+                          {t("common.tiles", { count: controller.moveRange.length })}
+                        </dd>
+                      </dt>
+                      <small data-testid="hud-help-move-range">{t("hud.help.moveRange")}</small>
+                    </div>
+                    <div className="field-readout__more-row">
+                      <dt>
+                        <span>{t("hud.plannedMarch")}</span>
+                        <dd data-testid="hud-path">
+                          {controller.pendingPath === null
+                            ? t("common.none")
+                            : t("common.tiles", { count: controller.pendingPath.length })}
+                        </dd>
+                      </dt>
+                      <small data-testid="hud-help-planned-march">
+                        {t("hud.help.plannedMarch")}
+                      </small>
+                    </div>
+                    <div className="field-readout__more-row">
+                      <dt>
+                        <span>{t("hud.targetReach")}</span>
+                        <dd data-testid="hud-target-range">
+                          {t("common.tiles", { count: targetRangeTiles.length })}
+                        </dd>
+                      </dt>
+                      <small data-testid="hud-help-target-reach">{t("hud.help.targetReach")}</small>
+                    </div>
+                    <div className="field-readout__more-row">
+                      <dt>
+                        <span>{t("hud.area")}</span>
+                        <dd data-testid="hud-target-area">
+                          {t("common.tiles", { count: targeting.areaTiles.length })}
+                        </dd>
+                      </dt>
+                      <small data-testid="hud-help-area">{t("hud.help.area")}</small>
+                    </div>
+                    <div className="field-readout__more-row">
+                      <dt>
+                        <span>{t("hud.dangerZone")}</span>
+                        <dd data-testid="hud-danger-zone">
+                          {t("common.tiles", { count: targeting.danger.length })}
+                        </dd>
+                      </dt>
+                      <small data-testid="hud-help-danger-zone">{t("hud.help.dangerZone")}</small>
+                    </div>
+                    <div className="field-readout__more-row">
+                      <dt>
+                        <span>{t("hud.elevation")}</span>
+                        <dd data-testid="hud-elevation">
+                          {formatElevation(targeting.elevation, t)}
+                        </dd>
+                      </dt>
+                      <small data-testid="hud-help-elevation">{t("hud.help.elevation")}</small>
+                    </div>
+                  </dl>
+                </details>
+
+                {/* T220 — one deliberate `?`, explaining the readout line
+                  itself. It stays short, so its bubble sits above the strip
+                  instead of over the field. */}
+                <InfoTip
+                  testId="hud-help"
+                  side="top"
+                  title={t("tip.moreInfo")}
+                  label={<p className="tip__text">{t("hud.help.line")}</p>}
+                />
+
+                {controller.lastRejection !== null && (
+                  <p className="rejection" data-testid="hud-rejection">
+                    {controller.lastRejection.message}
+                  </p>
+                )}
+              </section>
+              {/* T178 — the Honour commitment, shown while a Volley is aimed. It
                 sits outside the Orders band because aiming (`target`) hides the
                 orders list, and this is the one control the aim still needs. */}
-            {controller.pendingKind === "volley" && (
-              <section
-                className="command-band"
-                data-testid="volley-honour"
-                aria-label={t("hud.volleyHonour")}
-              >
-                <h3 className="command-band__title">{t("hud.volleyHonour")}</h3>
-                <div className="command-band__footer">
-                  <Tooltip
-                    side="top"
-                    bubbleTestId="volley-honour-help"
-                    label={t("hud.help.volleyHonour")}
-                  >
-                    <strong data-testid="volley-honour-value">{controller.pendingHonour}</strong>
-                  </Tooltip>
-                  <button
-                    type="button"
-                    className="action-menu__button"
-                    data-testid="volley-honour-less"
-                    aria-label={t("hud.volleyHonourLess")}
-                    onClick={() =>
-                      applyController(
-                        setVolleyHonour(
-                          controllerRef.current,
-                          controllerRef.current.pendingHonour - 1,
-                        ),
-                      )
-                    }
-                  >
-                    <span className="action-menu__name">−</span>
-                  </button>
-                  <button
-                    type="button"
-                    className="action-menu__button"
-                    data-testid="volley-honour-more"
-                    aria-label={t("hud.volleyHonourMore")}
-                    onClick={() =>
-                      applyController(
-                        setVolleyHonour(
-                          controllerRef.current,
-                          controllerRef.current.pendingHonour + 1,
-                        ),
-                      )
-                    }
-                  >
-                    <span className="action-menu__name">+</span>
-                  </button>
-                </div>
-              </section>
-            )}
-            {canEndTurn(controller) && (
-              <section
-                className="command-band"
-                data-testid="action-menu"
-                aria-label={t("hud.ordersLabel")}
-              >
-                <h3 className="command-band__title">{t("hud.ordersHeading")}</h3>
-                <p className="command-band__hint" data-testid="command-band-loop">
-                  {t("hud.loopHint")}
-                </p>
-                {/* T214 — one family of orders at a time. T177–T191 added four
+              {controller.pendingKind === "volley" && (
+                <section
+                  className="command-band"
+                  data-testid="volley-honour"
+                  aria-label={t("hud.volleyHonour")}
+                >
+                  <h3 className="command-band__title">{t("hud.volleyHonour")}</h3>
+                  <div className="command-band__footer">
+                    <Tooltip
+                      side="top"
+                      bubbleTestId="volley-honour-help"
+                      label={t("hud.help.volleyHonour")}
+                    >
+                      <strong data-testid="volley-honour-value">{controller.pendingHonour}</strong>
+                    </Tooltip>
+                    <button
+                      type="button"
+                      className="action-menu__button"
+                      data-testid="volley-honour-less"
+                      aria-label={t("hud.volleyHonourLess")}
+                      onClick={() =>
+                        applyController(
+                          setVolleyHonour(
+                            controllerRef.current,
+                            controllerRef.current.pendingHonour - 1,
+                          ),
+                        )
+                      }
+                    >
+                      <span className="action-menu__name">−</span>
+                    </button>
+                    <button
+                      type="button"
+                      className="action-menu__button"
+                      data-testid="volley-honour-more"
+                      aria-label={t("hud.volleyHonourMore")}
+                      onClick={() =>
+                        applyController(
+                          setVolleyHonour(
+                            controllerRef.current,
+                            controllerRef.current.pendingHonour + 1,
+                          ),
+                        )
+                      }
+                    >
+                      <span className="action-menu__name">+</span>
+                    </button>
+                  </div>
+                </section>
+              )}
+              {/* T220 — aiming has its own band. While an order is being aimed
+                  the Orders list is irrelevant (the tray is hidden too), so the
+                  band states what is being aimed and how to commit or back out.
+                  Without it the aiming state was a bare cursor and a forecast. */}
+              {(controller.phase === "target" || controller.phase === "confirm") && (
+                <section className="command-band command-band--aim" data-testid="aim-band">
+                  <h3 className="command-band__title">
+                    {t("hud.aimHeading", {
+                      ability: abilityLabel(controller.pendingActionId ?? ""),
+                    })}
+                  </h3>
+                  <p className="command-band__hint">{t("hud.aimHint")}</p>
+                  <div className="command-band__footer">
+                    <Tooltip side="top" label={t("hud.aimHint")}>
+                      <button
+                        type="button"
+                        className="action-menu__button"
+                        data-testid="aim-cancel"
+                        onClick={() => applyController(cancel(controllerRef.current))}
+                      >
+                        <span className="action-menu__name">{t("common.cancel")}</span>
+                        <span className="action-menu__cost">Esc</span>
+                      </button>
+                    </Tooltip>
+                    <Tooltip side="top" label={t("hud.aimHint")}>
+                      <button
+                        type="button"
+                        className="action-menu__button command-band__end-turn"
+                        data-testid="aim-confirm"
+                        onClick={() => applyController(confirmOrder(controllerRef.current))}
+                      >
+                        <span className="action-menu__name">{t("common.confirm")}</span>
+                        <span className="action-menu__cost">Enter</span>
+                      </button>
+                    </Tooltip>
+                  </div>
+                </section>
+              )}
+              {canEndTurn(controller) && (
+                <section
+                  className="command-band"
+                  data-testid="action-menu"
+                  aria-label={t("hud.ordersLabel")}
+                >
+                  <h3 className="command-band__title">{t("hud.ordersHeading")}</h3>
+                  <p className="command-band__hint" data-testid="command-band-loop">
+                    {t("hud.loopHint")}
+                  </p>
+                  {/* T214 — one family of orders at a time. T177–T191 added four
                     families to a band designed for one, and each arrived as
                     another stacked section; stacked, they covered the field. The
                     strip lists only the families this battle actually has, so a
                     soldier with no Volley never sees the tab. */}
-                {availableOrderTabs.length > 1 && (
-                  <div
-                    className="command-band__tabs"
-                    role="tablist"
-                    aria-label={t("hud.orderTabsLabel")}
-                    data-testid="order-tabs"
-                  >
-                    {availableOrderTabs.map((tab) => (
-                      <button
-                        key={tab.id}
-                        type="button"
-                        role="tab"
-                        className={
-                          tab.id === activeOrderTab
-                            ? "command-band__tab is-active"
-                            : "command-band__tab"
-                        }
-                        data-testid={`order-tab-${tab.id}`}
-                        aria-selected={tab.id === activeOrderTab}
-                        onClick={() => setOrderTab(tab.id)}
-                      >
-                        {t(tab.labelKey)}
-                        <span className="command-band__tab-count">{tab.count}</span>
-                      </button>
-                    ))}
-                  </div>
-                )}
-
-                <ul className="command-band__list" role="tabpanel">
-                  {activeOrderTab === "actions" &&
-                    controller.actions.map((option) => (
-                      <li key={option.id}>
-                        <Tooltip
-                          side="top"
-                          bubbleTestId={`order-info-${option.id}`}
-                          label={<AbilityInfo abilityId={option.id} spec={option.spec} />}
+                  {availableOrderTabs.length > 1 && (
+                    <div
+                      className="command-band__tabs"
+                      role="tablist"
+                      aria-label={t("hud.orderTabsLabel")}
+                      data-testid="order-tabs"
+                    >
+                      {availableOrderTabs.map((tab) => (
+                        <button
+                          key={tab.id}
+                          type="button"
+                          role="tab"
+                          className={
+                            tab.id === activeOrderTab
+                              ? "command-band__tab is-active"
+                              : "command-band__tab"
+                          }
+                          data-testid={`order-tab-${tab.id}`}
+                          aria-selected={tab.id === activeOrderTab}
+                          onClick={() => setOrderTab(tab.id)}
                         >
-                          <button
-                            type="button"
-                            className="action-menu__button"
-                            data-testid={`action-${option.id}`}
-                            data-affordable={option.affordable}
-                            disabled={!option.affordable}
-                            onMouseEnter={() => setPreviewActionId(option.id)}
-                            onMouseLeave={() =>
-                              setPreviewActionId((current) =>
-                                current === option.id ? null : current,
-                              )
-                            }
-                            onFocus={() => setPreviewActionId(option.id)}
-                            onBlur={() =>
-                              setPreviewActionId((current) =>
-                                current === option.id ? null : current,
-                              )
-                            }
-                            onClick={() =>
-                              applyController(chooseAction(controllerRef.current, option.id))
-                            }
-                          >
-                            <span className="action-menu__name">
-                              {findAbility(option.id)?.name ?? option.id}
-                            </span>
-                            <span className="action-menu__cost">
-                              {t("hud.elanCost", { amount: option.spec.mpCost })}
-                            </span>
-                          </button>
-                        </Tooltip>
-                      </li>
-                    ))}
+                          {t(tab.labelKey)}
+                          <span className="command-band__tab-count">{tab.count}</span>
+                        </button>
+                      ))}
+                    </div>
+                  )}
 
-                  {activeOrderTab === "volleys" &&
-                    controller.volleys.map((option) => (
-                      <li key={option.id}>
-                        <Tooltip
-                          side="top"
-                          bubbleTestId={`volley-info-${option.id}`}
-                          label={t("hud.help.volley")}
-                        >
-                          <button
-                            type="button"
-                            className="action-menu__button"
-                            data-testid={`volley-${option.id}`}
-                            data-affordable={option.affordable}
-                            disabled={!option.affordable}
-                            onClick={() =>
-                              applyController(chooseVolley(controllerRef.current, option.id))
-                            }
+                  <ul className="command-band__list" role="tabpanel">
+                    {activeOrderTab === "actions" &&
+                      controller.actions.map((option) => (
+                        <li key={option.id}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`order-info-${option.id}`}
+                            label={<AbilityInfo abilityId={option.id} spec={option.spec} />}
                           >
-                            <span className="action-menu__name">
-                              {findAbility(option.id)?.name ?? option.id}
-                            </span>
-                            <span className="action-menu__cost">
-                              {option.affordable
-                                ? t("hud.volleyCost", { amount: 1 })
-                                : t("hud.volleyNoHonour")}
-                            </span>
-                          </button>
-                        </Tooltip>
-                      </li>
-                    ))}
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`action-${option.id}`}
+                              data-affordable={option.affordable}
+                              disabled={!option.affordable}
+                              onMouseEnter={() => setPreviewActionId(option.id)}
+                              onMouseLeave={() =>
+                                setPreviewActionId((current) =>
+                                  current === option.id ? null : current,
+                                )
+                              }
+                              onFocus={() => setPreviewActionId(option.id)}
+                              onBlur={() =>
+                                setPreviewActionId((current) =>
+                                  current === option.id ? null : current,
+                                )
+                              }
+                              onClick={() =>
+                                applyController(chooseAction(controllerRef.current, option.id))
+                              }
+                            >
+                              <span className="action-menu__name">
+                                {findAbility(option.id)?.name ?? abilityLabel(option.id)}
+                              </span>
+                              <span className="action-menu__cost">
+                                {t("hud.elanCost", { amount: option.spec.mpCost })}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
 
-                  {activeOrderTab === "orders" &&
-                    controller.generalOrders.map((option) => (
-                      <li key={option.id}>
-                        <Tooltip
-                          side="top"
-                          bubbleTestId={`general-order-info-${option.id}`}
-                          label={<p>{option.description}</p>}
-                        >
-                          <button
-                            type="button"
-                            className="action-menu__button"
-                            data-testid={`general-order-${option.id}`}
-                            data-playable={option.refusal === null}
-                            disabled={option.refusal !== null}
-                            onClick={() =>
-                              applyController(
-                                invokeGeneralOrderById(controllerRef.current, option.id),
-                              )
-                            }
+                    {activeOrderTab === "volleys" &&
+                      controller.volleys.map((option) => (
+                        <li key={option.id}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`volley-info-${option.id}`}
+                            label={t("hud.help.volley")}
                           >
-                            <span className="action-menu__name">{option.name}</span>
-                            <span className="action-menu__cost">
-                              {option.refusal === null
-                                ? t("hud.generalOrderUses", {
-                                    remaining: option.remaining,
-                                    uses: option.uses,
-                                  })
-                                : t("hud.generalOrderRefused")}
-                            </span>
-                          </button>
-                        </Tooltip>
-                      </li>
-                    ))}
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`volley-${option.id}`}
+                              data-affordable={option.affordable}
+                              disabled={!option.affordable}
+                              onClick={() =>
+                                applyController(chooseVolley(controllerRef.current, option.id))
+                              }
+                            >
+                              <span className="action-menu__name">
+                                {findAbility(option.id)?.name ?? abilityLabel(option.id)}
+                              </span>
+                              <span className="action-menu__cost">
+                                {option.affordable
+                                  ? t("hud.volleyCost", { amount: 1 })
+                                  : t("hud.volleyNoHonour")}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
 
-                  {activeOrderTab === "cards" &&
-                    controller.orderCards.map((option) => (
-                      <li key={`${option.card.kind}-${option.index}`}>
-                        <Tooltip
-                          side="top"
-                          bubbleTestId={`order-card-info-${option.index}`}
-                          label={<p>{option.description}</p>}
-                        >
-                          <button
-                            type="button"
-                            className="action-menu__button"
-                            data-testid={`order-card-${option.index}`}
-                            data-kind={option.card.kind}
-                            data-playable={option.refusal === null}
-                            disabled={option.refusal !== null}
-                            onClick={() =>
-                              applyController(chooseOrderCard(controllerRef.current, option.index))
-                            }
+                    {activeOrderTab === "orders" &&
+                      controller.generalOrders.map((option) => (
+                        <li key={option.id}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`general-order-info-${option.id}`}
+                            label={<p>{option.description}</p>}
                           >
-                            <span className="action-menu__name">{option.name}</span>
-                            <span className="action-menu__cost">
-                              {option.refusal === null
-                                ? t(
-                                    option.card.kind === "standingOrder"
-                                      ? "hud.orderCardPosts"
-                                      : "hud.orderCardStrikes",
-                                  )
-                                : t("hud.orderCardRefused")}
-                            </span>
-                          </button>
-                        </Tooltip>
-                      </li>
-                    ))}
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`general-order-${option.id}`}
+                              data-playable={option.refusal === null}
+                              disabled={option.refusal !== null}
+                              onClick={() =>
+                                applyController(
+                                  invokeGeneralOrderById(controllerRef.current, option.id),
+                                )
+                              }
+                            >
+                              <span className="action-menu__name">{option.name}</span>
+                              <span className="action-menu__cost">
+                                {option.refusal === null
+                                  ? t("hud.generalOrderUses", {
+                                      remaining: option.remaining,
+                                      uses: option.uses,
+                                    })
+                                  : t("hud.generalOrderRefused")}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
 
-                  {activeOrderTab === "sortie" &&
-                    controller.guardSorties.map((option) => (
-                      <li key={option.id}>
-                        <Tooltip
-                          side="top"
-                          bubbleTestId={`guard-sortie-info-${option.id}`}
-                          label={t("hud.help.guardSortie")}
-                        >
-                          <button
-                            type="button"
-                            className="action-menu__button"
-                            data-testid={`guard-sortie-${option.id}`}
-                            data-affordable={option.affordable && option.unlocked}
-                            disabled={!option.affordable || !option.unlocked}
-                            onClick={() =>
-                              applyController(chooseGuardSortie(controllerRef.current, option.id))
-                            }
+                    {activeOrderTab === "cards" &&
+                      controller.orderCards.map((option) => (
+                        <li key={`${option.card.kind}-${option.index}`}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`order-card-info-${option.index}`}
+                            label={<p>{option.description}</p>}
                           >
-                            <span className="action-menu__name">{option.name}</span>
-                            <span className="action-menu__cost">
-                              {!option.unlocked
-                                ? t("hud.guardSortieLocked")
-                                : option.affordable
-                                  ? t("hud.guardSortieCost", { amount: GUARD_SORTIE_COST })
-                                  : t("hud.guardSortieShort", {
-                                      amount: GUARD_SORTIE_COST - option.honourHave,
-                                    })}
-                            </span>
-                          </button>
-                        </Tooltip>
-                      </li>
-                    ))}
-                </ul>
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`order-card-${option.index}`}
+                              data-kind={option.card.kind}
+                              data-playable={option.refusal === null}
+                              disabled={option.refusal !== null}
+                              onClick={() =>
+                                applyController(
+                                  chooseOrderCard(controllerRef.current, option.index),
+                                )
+                              }
+                            >
+                              <span className="action-menu__name">{option.name}</span>
+                              <span className="action-menu__cost">
+                                {option.refusal === null
+                                  ? t(
+                                      option.card.kind === "standingOrder"
+                                        ? "hud.orderCardPosts"
+                                        : "hud.orderCardStrikes",
+                                    )
+                                  : t("hud.orderCardRefused")}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
 
-                {/* T140 — End Turn is an explicit `wait`, distinct from the
+                    {activeOrderTab === "sortie" &&
+                      controller.guardSorties.map((option) => (
+                        <li key={option.id}>
+                          <Tooltip
+                            side="top"
+                            bubbleTestId={`guard-sortie-info-${option.id}`}
+                            label={t("hud.help.guardSortie")}
+                          >
+                            <button
+                              type="button"
+                              className="action-menu__button"
+                              data-testid={`guard-sortie-${option.id}`}
+                              data-affordable={option.affordable && option.unlocked}
+                              disabled={!option.affordable || !option.unlocked}
+                              onClick={() =>
+                                applyController(chooseGuardSortie(controllerRef.current, option.id))
+                              }
+                            >
+                              <span className="action-menu__name">{option.name}</span>
+                              <span className="action-menu__cost">
+                                {!option.unlocked
+                                  ? t("hud.guardSortieLocked")
+                                  : option.affordable
+                                    ? t("hud.guardSortieCost", { amount: GUARD_SORTIE_COST })
+                                    : t("hud.guardSortieShort", {
+                                        amount: GUARD_SORTIE_COST - option.honourHave,
+                                      })}
+                              </span>
+                            </button>
+                          </Tooltip>
+                        </li>
+                      ))}
+                  </ul>
+
+                  {/* T140 — End Turn is an explicit `wait`, distinct from the
                     campaign Hold/Braced order. It stays available after a
                     march and when no action is affordable, so a soldier can
                     always pass without a synthetic move or a bundled order. */}
-                <div className="command-band__footer">
-                  <Tooltip side="top" bubbleTestId="end-turn-help" label={t("hud.help.endTurn")}>
-                    <button
-                      type="button"
-                      className="action-menu__button command-band__end-turn"
-                      data-testid="end-turn"
-                      aria-keyshortcuts="T"
-                      onClick={() => applyController(waitOrder(controllerRef.current))}
-                    >
-                      <span className="action-menu__name">{t("hud.endTurn")}</span>
-                      <span className="action-menu__cost">{t("hud.endTurnHint")}</span>
-                    </button>
-                  </Tooltip>
-                </div>
-              </section>
-            )}
-            <TempoTray
-              battle={controller.battle}
-              onSelect={(unitId) => {
-                const unit = controllerRef.current.battle.units.find((u) => u.id === unitId);
-                if (unit !== undefined) {
-                  applyController(setCursor(controllerRef.current, unit.at));
-                }
-              }}
-            />
+                  <div className="command-band__footer">
+                    <Tooltip side="top" bubbleTestId="end-turn-help" label={t("hud.help.endTurn")}>
+                      <button
+                        type="button"
+                        className="action-menu__button command-band__end-turn"
+                        data-testid="end-turn"
+                        aria-keyshortcuts="T"
+                        onClick={() => applyController(waitOrder(controllerRef.current))}
+                      >
+                        <span className="action-menu__name">{t("hud.endTurn")}</span>
+                        <span className="action-menu__cost">{t("hud.endTurnHint")}</span>
+                      </button>
+                    </Tooltip>
+                  </div>
+                </section>
+              )}
+            </div>
+
+            <div className="field-dock__aside field-dock__aside--right">
+              {/* T145/T220 — the terrain inspector, docked opposite the
+                    soldier card so it never covers the tile it describes. The
+                    long description lives in the `hud-tile` readout; the card
+                    carries the name, the numbers and the flags. While an order
+                    is being aimed the forecast owns the target, so the card
+                    steps aside. */}
+              {tileInfo !== null && forecast === null && <TileCard info={tileInfo} />}
+            </div>
+
+            <div className="field-dock__row">
+              <TempoTray
+                battle={controller.battle}
+                onSelect={(unitId) => {
+                  const unit = controllerRef.current.battle.units.find((u) => u.id === unitId);
+                  if (unit !== undefined) {
+                    applyController(setCursor(controllerRef.current, unit.at));
+                  }
+                }}
+              />
+            </div>
           </div>
         )}
 

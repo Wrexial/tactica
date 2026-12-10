@@ -2738,6 +2738,42 @@ Phase 18, narrowed to the one posting that measurably fails the curve.
 
 ---
 
+## Phase 39 — The field is not the HUD
+
+Playtesting feedback on the shipped build: *too many things overlap, combat is
+annoying because the bars stop the clicks, and the tooltips are permanently on*.
+All three were the same mistake — the HUD treated its readouts as if they were
+parts of the battlefield. These tasks keep every surface and stop any of them
+from standing between the player and the board.
+
+### T218 — Let a hint go when the player does
+- status: done
+- deps: [T213]
+- files: src/ui/Tooltip.tsx, src/ui/styles.css, tests/e2e/tooltips.spec.ts
+- verify: npm run test:e2e -- tests/e2e/tooltips.spec.ts
+- done: A hint opens on a resting pointer or on **keyboard** focus, a press pins it until a second press / Escape / a press elsewhere dismisses it, input modality is tracked so the focus left behind by a click never opens one, and every bubble is measured and clamped into the viewport before it is shown.
+
+`onPointerDown` hid the bubble and the browser then focused the trigger, whose
+`onFocus` reopened it at once — so pressing any `?` left its bubble hanging over
+the field for the rest of the turn. Pinning is now deliberate and dismissal is
+explicit, which is also what let the ten-trigger readout be replaced by one.
+
+### T219 — The field frames above the bars
+- status: done
+- deps: []
+- files: src/render/tiles.ts, src/render/scene.ts, src/ui/App.tsx, src/ui/styles.css, tests/unit/tiles.test.ts
+- verify: npm run test -- --run tests/unit/tiles.test.ts
+- done: `Scene.setHudInset` re-frames the board into the **visible** field (`visibleViewport` + `centerCameraOnBounds` offset), the App reports the dock's height (monotone per battle, so a shrinking bar never yanks the camera) and never overrides a view the player has panned or zoomed; while aiming, the rail and the side cards step aside so the aimed tiles are never under a bar.
+
+### T220 — One line, one row, one question mark
+- status: done
+- deps: [T218, T219]
+- files: src/ui/App.tsx, src/ui/TileCard.tsx, src/ui/TempoTray.tsx, src/ui/unitHud.ts, src/ui/styles.css, src/i18n/index.ts, tests/unit/unitHud.test.ts, tests/e2e/tooltips.spec.ts, tests/e2e/input.spec.ts, tests/e2e/targeting.spec.ts, docs/FIELD_HUD.md, README.md
+- verify: npm run test -- --run tests/unit/unitHud.test.ts && npm run test:e2e -- tests/e2e/tooltips.spec.ts tests/e2e/input.spec.ts
+- done: The readout is one line (actor, phase, cursor, ground) with the other six numbers behind a **Field state** disclosure that explains each one, a single `?` replaces ten, the Orders band is light text on its dark panel, aiming gets its own band with explicit Cancel/Confirm, the terrain card and soldier card dock at the edges instead of floating over the map, the rail is one compact row, and every readout is click-through; `docs/FIELD_HUD.md` states the contract.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

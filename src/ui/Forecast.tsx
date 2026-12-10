@@ -47,7 +47,8 @@ import {
   type ForecastOptions,
   type ForecastTarget,
 } from "./battleForecast";
-import { anchorFor } from "./unitHud";
+import { anchorFor, usableViewport, type HudInsets } from "./unitHud";
+import { abilityLabel } from "./unitLabels";
 
 /** Catalog keys for the front/side/rear classification (mapping §12). */
 const FACING_LABEL_KEYS: Readonly<Record<RelativeFacing, MessageKey>> = {
@@ -79,6 +80,11 @@ export interface ForecastProps {
   readonly canvasRef?: RefObject<HTMLCanvasElement | null>;
   /** Re-runs the anchor effect once Pixi has finished initialising. */
   readonly ready?: boolean;
+  /**
+   * Space the HUD covers at the stage edges (T219). The card is kept inside the
+   * clear part of the field, so aiming never parks the forecast behind a bar.
+   */
+  readonly insets?: HudInsets;
 }
 
 /**
@@ -92,6 +98,7 @@ function useAnchoredForecast(
   canvasRef: RefObject<HTMLCanvasElement | null> | undefined,
   anchorAt: Coord | null | undefined,
   ready: boolean,
+  insets: HudInsets,
 ): void {
   useLayoutEffect(() => {
     if (!ready || anchorAt === null || anchorAt === undefined) return undefined;
@@ -111,7 +118,7 @@ function useAnchoredForecast(
       if (rect.width === 0 || rect.height === 0) return;
       const anchor = anchorFor(
         scene.project(anchorAt),
-        { width: rect.width, height: rect.height },
+        usableViewport({ width: rect.width, height: rect.height }, insets),
         { width: card.offsetWidth, height: card.offsetHeight },
       );
       const key = `${anchor.left}|${anchor.top}|${anchor.side}`;
@@ -124,7 +131,7 @@ function useAnchoredForecast(
 
     place();
     return () => cancelAnimationFrame(frame);
-  }, [cardRef, sceneRef, canvasRef, anchorAt, ready]);
+  }, [cardRef, sceneRef, canvasRef, anchorAt, ready, insets]);
 }
 
 /** Format a target's HP band as `before → after`. */
@@ -238,10 +245,11 @@ export function Forecast({
   sceneRef,
   canvasRef,
   ready = false,
+  insets = {},
 }: ForecastProps) {
   const { t } = useTranslation();
   const cardRef = useRef<HTMLElement>(null);
-  useAnchoredForecast(cardRef, sceneRef, canvasRef, anchorAt, ready);
+  useAnchoredForecast(cardRef, sceneRef, canvasRef, anchorAt, ready, insets);
   const forecast = useMemo(() => {
     const attacker = battle.units.find((unit) => unit.id === actorId);
     if (attacker === undefined) return null;
@@ -272,7 +280,7 @@ export function Forecast({
       <header className="forecast__header">
         <h3>{t("forecast.title")}</h3>
         <span className="forecast__ability" data-testid="forecast-ability">
-          {findAbility(forecast.abilityId)?.name ?? forecast.abilityId}
+          {findAbility(forecast.abilityId)?.name ?? abilityLabel(forecast.abilityId)}
         </span>
       </header>
 

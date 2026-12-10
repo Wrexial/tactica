@@ -7,14 +7,18 @@
  * whether it blocks sight or counts as water. This component is the DOM face of
  * the pure {@link tileInfoFor} projection.
  *
- * ## Placement
+ * ## Placement (revised in T220)
  *
- * The card follows the cursor. It asks the live {@link Scene} to project the
- * inspected tile (`Scene.project`, T133) and the pure {@link anchorFor} helper
- * to turn that screen point into a clamped, edge-flipped `{ left, top, side }`,
- * refreshed on `requestAnimationFrame` so pan/zoom does not cost a React render
- * per frame. The card is `pointer-events: none`, so it never steals a click
- * from the field.
+ * The card used to follow the cursor, which meant a 250×200px panel sat over the
+ * middle of the board — on top of the very soldiers the player was inspecting
+ * (T145). It is now **docked at the right edge of the field dock**, opposite the
+ * soldier card and beside the Orders band: the same reasoning that moved the
+ * unit card out of the map (T134). It stays `pointer-events: none`, and it is a
+ * short card — name, three numbers, three flags, occupant — because the long
+ * terrain description is already in the `hud-tile` readout.
+ *
+ * The cursor still marks the tile on the canvas, and the card and the readout
+ * always describe the same tile, so nothing is lost by not chasing the pointer.
  *
  * ## Contract (`agents.md` §2, §7, §9)
  *
@@ -24,12 +28,8 @@
  * - **Keyed copy.** Every player-visible string goes through `t()` (T111/T116).
  */
 
-import { useLayoutEffect, useRef, type RefObject } from "react";
-
-import type { Scene } from "../render/scene";
 import { useTranslation, type MessageKey } from "../i18n";
 import type { TerrainCategory } from "../engine/terrain";
-import { anchorFor } from "./unitHud";
 import { elevationDeltaText, type TileInfo } from "./tileInfo";
 
 /** Catalog keys for the coarse terrain categories. */
@@ -45,65 +45,16 @@ const CATEGORY_KEYS: Readonly<Record<TerrainCategory, MessageKey>> = {
 export interface TileCardProps {
   /** The tile to describe. */
   readonly info: TileInfo;
-  /** The live scene, for `project`; reading `.current` keeps the anchor fresh. */
-  readonly sceneRef: RefObject<Scene | null>;
-  /** The battlefield canvas, for its viewport size. */
-  readonly canvasRef: RefObject<HTMLCanvasElement | null>;
-  /** Re-runs the anchor effect once Pixi has finished initialising. */
-  readonly ready: boolean;
 }
 
-/** Keep the tile card glued beside the cursor as the camera moves. */
-function useAnchoredTile(
-  cardRef: RefObject<HTMLElement | null>,
-  sceneRef: RefObject<Scene | null>,
-  canvasRef: RefObject<HTMLCanvasElement | null>,
-  info: TileInfo,
-  ready: boolean,
-): void {
-  useLayoutEffect(() => {
-    if (!ready) return undefined;
-    const canvas = canvasRef.current;
-    const card = cardRef.current;
-    if (canvas === null || card === null) return undefined;
-
-    let frame = 0;
-    let last = "";
-    const place = (): void => {
-      frame = requestAnimationFrame(place);
-      const scene = sceneRef.current;
-      if (scene === null) return;
-      const rect = canvas.getBoundingClientRect();
-      if (rect.width === 0 || rect.height === 0) return;
-      const anchor = anchorFor(
-        scene.project(info.at),
-        { width: rect.width, height: rect.height },
-        { width: card.offsetWidth, height: card.offsetHeight },
-      );
-      const key = `${anchor.left}|${anchor.top}|${anchor.side}`;
-      if (key === last) return;
-      last = key;
-      card.style.left = `${anchor.left}px`;
-      card.style.top = `${anchor.top}px`;
-      card.dataset.side = anchor.side;
-    };
-
-    place();
-    return () => cancelAnimationFrame(frame);
-  }, [cardRef, sceneRef, canvasRef, info, ready]);
-}
-
-/** The anchored terrain card. */
-export function TileCard({ info, sceneRef, canvasRef, ready }: TileCardProps) {
+/** The docked terrain card. */
+export function TileCard({ info }: TileCardProps) {
   const { t } = useTranslation();
-  const cardRef = useRef<HTMLElement>(null);
-  useAnchoredTile(cardRef, sceneRef, canvasRef, info, ready);
 
   const delta = elevationDeltaText(info, t);
 
   return (
     <section
-      ref={cardRef}
       className="tile-card"
       data-testid="tile-card"
       data-terrain={info.terrain}
@@ -126,8 +77,6 @@ export function TileCard({ info, sceneRef, canvasRef, ready }: TileCardProps) {
         </strong>
         <span className="tile-card__category">{t(CATEGORY_KEYS[info.category])}</span>
       </header>
-
-      <p className="tile-card__description">{info.description}</p>
 
       <dl className="tile-card__stats">
         <div>

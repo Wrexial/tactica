@@ -7,7 +7,9 @@ must preserve it. The implementation lives in `src/app/battleController.ts` and
 
 See also `agents.md` §7 (commands are the only way to mutate the world) and
 `docs/PEER_COMBAT_LESSONS.md` L3 (why the engine has a folded move clause at
-all).
+all). The **screen** that presents this loop — which surface answers which
+question, and what may take a click from the battlefield — is
+[`FIELD_HUD.md`](./FIELD_HUD.md).
 
 The canonical loop is **select → preview/commit move → action menu →
 target/confirm act → or End Turn**.

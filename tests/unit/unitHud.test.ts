@@ -1,7 +1,13 @@
 import { describe, expect, it } from "vitest";
 
 import { projectPoint, toScreen, worldToScreen } from "../../src/render/iso";
-import { HUD_GAP, HUD_MARGIN, anchorFor } from "../../src/ui/unitHud";
+import {
+  HUD_GAP,
+  HUD_MARGIN,
+  MIN_CARD_VIEWPORT_HEIGHT,
+  anchorFor,
+  usableViewport,
+} from "../../src/ui/unitHud";
 
 /* --------------------------------------------------------------------------
  * T133 — Camera-aware projection + HUD anchor helper.
@@ -104,5 +110,34 @@ describe("anchorFor", () => {
     const a = anchorFor({ x: 420, y: 260 }, viewport, size);
     const b = anchorFor({ x: 420, y: 260 }, viewport, size);
     expect(a).toEqual(b);
+  });
+});
+
+describe("usableViewport — the HUD bars are not part of the field (T219)", () => {
+  const canvas = { width: 1200, height: 800 };
+  const card = { width: 240, height: 200 };
+
+  it("subtracts the bottom dock from the anchoring height", () => {
+    const view = usableViewport(canvas, { bottom: 200 });
+    expect(view).toEqual({ width: 1200, height: 600 });
+  });
+
+  it("keeps a card above the dock instead of behind it", () => {
+    // A soldier 40px above the bottom of the canvas: anchored against the full
+    // canvas the card would sit over the dock; anchored against the clear field
+    // it is pulled up so the whole card stays visible.
+    const docked = usableViewport(canvas, { bottom: 200 });
+    const anchored = anchorFor({ x: 600, y: 760 }, docked, card);
+    expect(anchored.top + card.height).toBeLessThanOrEqual(docked.height - HUD_MARGIN);
+  });
+
+  it("treats a missing inset as no HUD at all", () => {
+    expect(usableViewport(canvas)).toEqual(canvas);
+    expect(usableViewport(canvas, {})).toEqual(canvas);
+  });
+
+  it("keeps a floor so a short window still anchors", () => {
+    const view = usableViewport({ width: 800, height: 300 }, { top: 100, bottom: 250 });
+    expect(view.height).toBe(MIN_CARD_VIEWPORT_HEIGHT);
   });
 });

@@ -45,6 +45,7 @@ import {
   TILE_WIDTH,
   blockLevelLines,
   blockSideFaces,
+  NO_HUD_INSET,
   centerCameraOnBounds,
   createCamera,
   diamondPoints,
@@ -53,9 +54,11 @@ import {
   terrainStyle,
   terrainVariant,
   tileDecorations,
+  visibleViewport,
   zoomCameraAt,
   type Bounds,
   type Camera,
+  type HudInset,
   type ScreenPoint,
 } from "./tiles";
 
@@ -91,6 +94,12 @@ export interface Scene {
    * state diff. Playback is driven by the Pixi ticker.
    */
   playAnimations(animations: readonly BattleAnimation[]): void;
+  /**
+   * Tell the scene how much of the stage the HUD covers, so the board is framed
+   * into the **visible** field instead of centred under the bottom dock (T219).
+   * Re-frames immediately when the inset changes; cheap and idempotent.
+   */
+  setHudInset(inset: Partial<HudInset>): void;
   /** Tear down the renderer, input listeners and observers. Idempotent. */
   dispose(): void;
 }
@@ -252,12 +261,27 @@ export function createScene(canvas: HTMLCanvasElement, map: TerrainMap = createD
     return { minX, minY, maxX, maxY };
   };
 
+  /**
+   * How much of the stage the HUD covers. The dock reports its own height
+   * (T219), so the board is framed into the gap above it rather than centred on
+   * the full canvas — the bottom ranks would otherwise sit behind a bar and
+   * refuse a click.
+   */
+  let hudInset: HudInset = NO_HUD_INSET;
+  /**
+   * `true` once the player has panned or zoomed. A settled view is theirs: a
+   * later HUD measurement must not yank it back to the centre (T219).
+   */
+  let viewAdjustedByPlayer = false;
+
   const centerCamera = (): void => {
+    const view = visibleViewport(app.screen.width, app.screen.height, hudInset);
     camera = centerCameraOnBounds(
       projectedBounds(),
-      app.screen.width,
-      app.screen.height,
+      view.width,
+      view.height,
       camera.scale,
+      view.offsetY,
     );
     applyCamera();
   };
@@ -490,6 +514,7 @@ export function createScene(canvas: HTMLCanvasElement, map: TerrainMap = createD
     const dx = event.clientX - lastPointer.x;
     const dy = event.clientY - lastPointer.y;
     lastPointer = { x: event.clientX, y: event.clientY };
+    viewAdjustedByPlayer = true;
     camera = panCamera(camera, dx, dy);
     applyCamera();
   };
@@ -505,6 +530,7 @@ export function createScene(canvas: HTMLCanvasElement, map: TerrainMap = createD
     const rect = canvas.getBoundingClientRect();
     const pointer = { x: event.clientX - rect.left, y: event.clientY - rect.top };
     const factor = Math.exp(-event.deltaY * 0.0015);
+    viewAdjustedByPlayer = true;
     camera = zoomCameraAt(camera, factor, pointer);
     applyCamera();
   };
@@ -578,6 +604,15 @@ export function createScene(canvas: HTMLCanvasElement, map: TerrainMap = createD
       units = next;
       orderTempo = tempo;
       drawUnits();
+    },
+    setHudInset(next: Partial<HudInset>): void {
+      const top = Math.max(0, Math.round(next.top ?? hudInset.top));
+      const bottom = Math.max(0, Math.round(next.bottom ?? hudInset.bottom));
+      if (top === hudInset.top && bottom === hudInset.bottom) return;
+      hudInset = { top, bottom };
+      // Re-frame into the newly visible field — but never over a view the player
+      // has already set for themselves.
+      if (appInitialised && !viewAdjustedByPlayer) centerCamera();
     },
     playAnimations(animations: readonly BattleAnimation[]): void {
       if (!appReady || animations.length === 0) return;

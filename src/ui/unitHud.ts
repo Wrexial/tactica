@@ -24,6 +24,14 @@ export interface ViewportSize {
   readonly height: number;
 }
 
+/** Reserved space along the viewport edges where HUD bars sit over the field. */
+export interface HudInsets {
+  /** Pixels of HUD along the top edge (e.g. the battle log). */
+  readonly top?: number;
+  /** Pixels of HUD along the bottom edge (the Orders band and tempo tray). */
+  readonly bottom?: number;
+}
+
 /** The anchored card's size in pixels. */
 export interface HudSize {
   readonly width: number;
@@ -49,6 +57,31 @@ export const HUD_MARGIN = 10;
 function clamp(value: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, value));
 }
+
+/**
+ * The part of the canvas a card may occupy once HUD bars are accounted for.
+ *
+ * The docked Orders band and the Orders Tempo tray sit **over** the bottom of
+ * the canvas, so a card anchored to a soldier near that edge was painted (partly)
+ * behind them — readable only through a bar and never clickable (T219/T220). A
+ * caller that knows the reserved height passes it here, and `anchorFor` then
+ * keeps the card in the clear part of the field, flipping it above the dock
+ * instead of under it.
+ *
+ * The result is never smaller than {@link MIN_CARD_VIEWPORT_HEIGHT}, so a short
+ * window still anchors somewhere sane instead of collapsing to zero.
+ */
+export function usableViewport(viewport: ViewportSize, insets: HudInsets = {}): ViewportSize {
+  const top = Math.max(0, insets.top ?? 0);
+  const bottom = Math.max(0, insets.bottom ?? 0);
+  return {
+    width: viewport.width,
+    height: Math.max(MIN_CARD_VIEWPORT_HEIGHT, viewport.height - top - bottom),
+  };
+}
+
+/** Floor for {@link usableViewport}'s height. */
+export const MIN_CARD_VIEWPORT_HEIGHT = 120;
 
 /**
  * Anchor a card of `size` beside the soldier at `screen` inside `viewport`.

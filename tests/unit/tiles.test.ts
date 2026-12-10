@@ -10,7 +10,9 @@ import {
   TILE_WIDTH,
   blockLevelLines,
   blockSideFaces,
+  MIN_VISIBLE_HEIGHT,
   centerCameraOnBounds,
+  visibleViewport,
   clampZoom,
   createCamera,
   diamondCorners,
@@ -98,6 +100,16 @@ describe("camera", () => {
     expect(zoomed.scale).toBe(2);
     expect(zoomed.x + worldX * zoomed.scale).toBeCloseTo(pointer.x, 6);
     expect(zoomed.y + worldY * zoomed.scale).toBeCloseTo(pointer.y, 6);
+  });
+
+  it("shifts the frame down by the HUD inset", () => {
+    // T219 — the board is framed into the clear field above the dock, not under
+    // it: the same bounds centred in a 400px viewport one 200px inset down.
+    const bounds = { minX: -100, minY: -50, maxX: 100, maxY: 50 };
+    const open = centerCameraOnBounds(bounds, 800, 400, 1);
+    const docked = centerCameraOnBounds(bounds, 800, 400, 1, 200);
+    expect(docked.x).toBe(open.x);
+    expect(docked.y - open.y).toBe(200);
   });
 
   it("centres bounds in the viewport", () => {
@@ -230,5 +242,26 @@ describe("blockLevelLines", () => {
   it("is empty for flat and single-level tiles", () => {
     expect(blockLevelLines({ x: 0, y: 0 }, 0)).toEqual([]);
     expect(blockLevelLines({ x: 0, y: 0 }, 1)).toEqual([]);
+  });
+});
+
+describe("visibleViewport — the HUD dock is not field (T219)", () => {
+  it("shrinks the framed height by the inset and offsets it", () => {
+    expect(visibleViewport(1200, 800, { top: 0, bottom: 240 })).toEqual({
+      width: 1200,
+      height: 560,
+      offsetY: 0,
+    });
+  });
+
+  it("accounts for a top inset as well", () => {
+    const view = visibleViewport(1200, 800, { top: 60, bottom: 140 });
+    expect(view.height).toBe(600);
+    expect(view.offsetY).toBe(60);
+  });
+
+  it("never collapses below the floor", () => {
+    const view = visibleViewport(800, 300, { top: 100, bottom: 300 });
+    expect(view.height).toBe(MIN_VISIBLE_HEIGHT);
   });
 });

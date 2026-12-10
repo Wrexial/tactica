@@ -36,6 +36,7 @@ import {
   useCallback,
   useEffect,
   useId,
+  useLayoutEffect,
   useRef,
   useState,
   type ReactElement,
@@ -50,7 +51,6 @@ export type TooltipSide = "top" | "bottom" | "left" | "right";
 interface Placement {
   readonly top: number;
   readonly left: number;
-  readonly transform: string;
 }
 
 /** Pixels between the trigger and its bubble. */
@@ -66,114 +66,269 @@ const GAP = 8;
  */
 export const POINTER_INTENT_DELAY_MS = 420;
 
-/** Measure where a `side` bubble should sit for a trigger bounding box. */
-function place(rect: DOMRect, side: TooltipSide): Placement {
+/** Smallest gap a bubble keeps from the viewport edge, in pixels. */
+const VIEWPORT_MARGIN = 8;
+
+/**
+ * Place a bubble of a **known** size beside its trigger, clamped into the
+ * viewport.
+ *
+ * The bubble is measured first and positioned from that measurement rather than
+ * from a CSS transform: a glossary or a rich ability card can be far taller than
+ * the space above its trigger, and a transform-based placement pushed it off the
+ * top of the screen where half the text was unreachable (T220). Clamping both
+ * axes keeps every bubble whole and on screen, whichever side it opens from.
+ */
+function place(
+  rect: DOMRect,
+  side: TooltipSide,
+  size: { readonly width: number; readonly height: number },
+): { readonly top: number; readonly left: number } {
+  const viewportWidth = typeof window === "undefined" ? 1024 : window.innerWidth;
+  const viewportHeight = typeof window === "undefined" ? 768 : window.innerHeight;
+
+  let left: number;
+  let top: number;
   switch (side) {
     case "left":
-      return {
-        top: rect.top + rect.height / 2,
-        left: rect.left - GAP,
-        transform: "translate(-100%, -50%)",
-      };
+      left = rect.left - GAP - size.width;
+      top = rect.top + rect.height / 2 - size.height / 2;
+      break;
     case "right":
-      return {
-        top: rect.top + rect.height / 2,
-        left: rect.right + GAP,
-        transform: "translate(0, -50%)",
-      };
+      left = rect.right + GAP;
+      top = rect.top + rect.height / 2 - size.height / 2;
+      break;
     case "bottom":
-      return {
-        top: rect.bottom + GAP,
-        left: rect.left + rect.width / 2,
-        transform: "translate(-50%, 0)",
-      };
+      left = rect.left + rect.width / 2 - size.width / 2;
+      top = rect.bottom + GAP;
+      break;
     case "top":
     default:
-      return {
-        top: rect.top - GAP,
-        left: rect.left + rect.width / 2,
-        transform: "translate(-50%, -100%)",
-      };
+      left = rect.left + rect.width / 2 - size.width / 2;
+      top = rect.top - GAP - size.height;
+      break;
   }
+
+  return {
+    left: clamp(left, VIEWPORT_MARGIN, viewportWidth - size.width - VIEWPORT_MARGIN),
+    top: clamp(top, VIEWPORT_MARGIN, viewportHeight - size.height - VIEWPORT_MARGIN),
+  };
+}
+
+/** Clamp `value` into `[min, max]`, preferring `min` when the range is empty. */
+function clamp(value: number, min: number, max: number): number {
+  return Math.max(min, Math.min(max, value));
+}
+
+/**
+ * Whether the player's **last** input was a pointer.
+ *
+ * The difference between "the player rested a mouse on this" and "the player is
+ * driving with the keyboard" decides whether focus should open a bubble. A real
+ * click leaves focus on the trigger too, so opening on *any* focus left a bubble
+ * hanging over the field after every press (T218) — the tooltip looked
+ * permanently on. Tracking the input modality is the honest signal: focus is
+ * deliberate when it comes from a key, and incidental when it follows a click.
+ *
+ * Bound once, in capture phase, so it always runs before a trigger's handlers.
+ */
+let lastInputWasPointer = false;
+let modalityBound = false;
+
+function bindInputModality(): void {
+  if (modalityBound || typeof document === "undefined") return;
+  modalityBound = true;
+  document.addEventListener(
+    "pointerdown",
+    () => {
+      lastInputWasPointer = true;
+    },
+    true,
+  );
+  document.addEventListener(
+    "keydown",
+    () => {
+      lastInputWasPointer = false;
+    },
+    true,
+  );
 }
 
 /** Shared open/close + placement state for a trigger element. */
-function useTooltipAnchor(side: TooltipSide) {
+function useTooltipAnchor() {
   const anchorRef = useRef<HTMLSpanElement>(null);
-  const [placement, setPlacement] = useState<Placement | null>(null);
+  const [anchor, setAnchor] = useState<{ readonly rect: DOMRect } | null>(null);
   const timerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
+  /**
+   * A **pinned** bubble was opened by a press and stays until the player
+   * dismisses it (press again, Escape, or a press anywhere else). An unpinned one
+   * is a peek: it belongs to the pointer or the key that opened it and closes
+   * when that leaves.
+   */
+  const pinnedRef = useRef(false);
+
+  useEffect(() => {
+    bindInputModality();
+  }, []);
+
+  const clearTimer = useCallback((): void => {
+    if (timerRef.current !== null) {
+      clearTimeout(timerRef.current);
+      timerRef.current = null;
+    }
+  }, []);
 
   /** Open the bubble now, measuring the trigger afresh. */
   const showNow = useCallback((): void => {
     const el = anchorRef.current;
     if (el === null) return;
-    setPlacement(place(el.getBoundingClientRect(), side));
-  }, [side]);
+    setAnchor({ rect: el.getBoundingClientRect() });
+  }, []);
 
   /** Drop any pending intent and close the bubble at once. */
   const hide = useCallback((): void => {
-    if (timerRef.current !== null) {
-      clearTimeout(timerRef.current);
-      timerRef.current = null;
-    }
-    setPlacement(null);
-  }, []);
+    clearTimer();
+    setAnchor(null);
+  }, [clearTimer]);
+
+  /** Close and unpin (Escape, a press elsewhere, a second press on the trigger). */
+  const dismiss = useCallback((): void => {
+    pinnedRef.current = false;
+    hide();
+  }, [hide]);
 
   /**
    * Pointer entry **arms** the bubble rather than opening it: a resting pointer
    * opens it after {@link POINTER_INTENT_DELAY_MS}, a passing one cancels on
-   * leave. Pressing a trigger also cancels, so ordering never leaves a bubble
-   * hanging over the field.
+   * leave (T213). A pinned bubble ignores both.
    */
   const onPointerEnter = useCallback((): void => {
-    if (timerRef.current !== null) clearTimeout(timerRef.current);
+    if (pinnedRef.current) return;
+    clearTimer();
     timerRef.current = setTimeout(() => {
       timerRef.current = null;
       showNow();
     }, POINTER_INTENT_DELAY_MS);
+  }, [clearTimer, showNow]);
+
+  const onPointerLeave = useCallback((): void => {
+    if (pinnedRef.current) return;
+    hide();
+  }, [hide]);
+
+  /**
+   * A **press toggles**. One press pins the bubble open so a dense card can be
+   * read without holding the pointer still; a second press closes it. This is
+   * also the only thing a pointer-click does — it never leaves a bubble behind
+   * after the player has moved on.
+   */
+  const onPress = useCallback((): void => {
+    clearTimer();
+    if (pinnedRef.current) {
+      dismiss();
+      return;
+    }
+    pinnedRef.current = true;
+    showNow();
+  }, [clearTimer, dismiss, showNow]);
+
+  /** Keyboard focus opens at once — but only focus that came from the keyboard. */
+  const onFocus = useCallback((): void => {
+    if (lastInputWasPointer) return;
+    showNow();
   }, [showNow]);
 
+  const onBlur = useCallback((): void => {
+    if (pinnedRef.current) return;
+    hide();
+  }, [hide]);
+
+  // A pinned bubble is dismissed by Escape and by a press anywhere else. Bound
+  // only while open, so a closed trigger costs nothing.
+  const open = anchor !== null;
+  useEffect(() => {
+    if (!open) return undefined;
+    const onKeyDown = (event: KeyboardEvent): void => {
+      if (event.key === "Escape") dismiss();
+    };
+    const onPointerDown = (event: PointerEvent): void => {
+      const target = event.target;
+      if (!(target instanceof Element)) return;
+      if (anchorRef.current?.contains(target) === true) return;
+      if (target.closest('[data-tooltip-bubble="true"]') !== null) return;
+      dismiss();
+    };
+    document.addEventListener("keydown", onKeyDown, true);
+    document.addEventListener("pointerdown", onPointerDown, true);
+    return () => {
+      document.removeEventListener("keydown", onKeyDown, true);
+      document.removeEventListener("pointerdown", onPointerDown, true);
+    };
+  }, [open, dismiss]);
+
   // A trigger that unmounts mid-intent must not fire into a dead component.
-  useEffect(
-    () => () => {
-      if (timerRef.current !== null) clearTimeout(timerRef.current);
-    },
-    [],
-  );
+  useEffect(() => () => clearTimer(), [clearTimer]);
 
   const handlers = {
     onPointerEnter,
-    onPointerLeave: hide,
-    onPointerDown: hide,
-    // Keyboard focus is deliberate, so it opens at once.
-    onFocus: () => showNow(),
-    onBlur: hide,
+    onPointerLeave,
+    onClick: onPress,
+    onFocus,
+    onBlur,
   } satisfies {
     onPointerEnter: () => void;
     onPointerLeave: () => void;
-    onPointerDown: () => void;
+    onClick: () => void;
     onFocus: () => void;
     onBlur: () => void;
   };
 
-  return { anchorRef, placement, handlers };
+  return { anchorRef, anchor, open, handlers };
 }
 
-/** The portalled bubble, or `null` while closed. */
+/**
+ * The portalled bubble: render, measure, then place — clamped into the viewport.
+ *
+ * It is rendered invisible for the first frame so nothing flashes at a wrong
+ * position, then positioned from its real size. A bubble that changes content
+ * while open (a different soldier's stat line) re-measures on the new label.
+ */
 function Bubble({
   id,
   label,
-  placement,
+  rect,
+  side,
   testId,
 }: {
   readonly id: string;
   readonly label: ReactNode;
-  readonly placement: Placement;
+  readonly rect: DOMRect;
+  readonly side: TooltipSide;
   readonly testId?: string;
 }) {
+  const ref = useRef<HTMLSpanElement>(null);
+  const [placement, setPlacement] = useState<Placement | null>(null);
+
+  useLayoutEffect(() => {
+    const el = ref.current;
+    if (el === null) return;
+    setPlacement(place(rect, side, { width: el.offsetWidth, height: el.offsetHeight }));
+  }, [rect, side, label]);
+
   if (typeof document === "undefined") return null;
   return createPortal(
-    <span className="tip__bubble" role="tooltip" id={id} data-testid={testId} style={placement}>
+    <span
+      ref={ref}
+      className="tip__bubble"
+      role="tooltip"
+      id={id}
+      data-testid={testId}
+      data-tooltip-bubble="true"
+      style={{
+        ...(placement ?? { top: 0, left: 0 }),
+        visibility: placement === null ? "hidden" : "visible",
+      }}
+    >
       {label}
     </span>,
     document.body,
@@ -199,7 +354,7 @@ export interface TooltipProps {
  */
 export function Tooltip({ label, side = "top", bubbleTestId, children }: TooltipProps) {
   const id = useId();
-  const { anchorRef, placement, handlers } = useTooltipAnchor(side);
+  const { anchorRef, anchor, handlers } = useTooltipAnchor();
   const described = isValidElement(children)
     ? cloneElement(children as ReactElement<{ "aria-describedby"?: string }>, {
         "aria-describedby": id,
@@ -211,8 +366,8 @@ export function Tooltip({ label, side = "top", bubbleTestId, children }: Tooltip
       <span className="tip" ref={anchorRef} {...handlers}>
         {described}
       </span>
-      {placement !== null && (
-        <Bubble id={id} label={label} placement={placement} testId={bubbleTestId} />
+      {anchor !== null && (
+        <Bubble id={id} label={label} rect={anchor.rect} side={side} testId={bubbleTestId} />
       )}
     </>
   );
@@ -236,7 +391,7 @@ export interface InfoTipProps {
  */
 export function InfoTip({ label, title, side = "top", testId }: InfoTipProps) {
   const id = useId();
-  const { anchorRef, placement, handlers } = useTooltipAnchor(side);
+  const { anchorRef, anchor, open, handlers } = useTooltipAnchor();
 
   return (
     <>
@@ -246,16 +401,18 @@ export function InfoTip({ label, title, side = "top", testId }: InfoTipProps) {
           className="tip__trigger"
           aria-label={title}
           aria-describedby={id}
+          aria-expanded={open}
           data-testid={testId}
         >
           ?
         </button>
       </span>
-      {placement !== null && (
+      {anchor !== null && (
         <Bubble
           id={id}
           label={label}
-          placement={placement}
+          rect={anchor.rect}
+          side={side}
           testId={testId === undefined ? undefined : `${testId}-bubble`}
         />
       )}

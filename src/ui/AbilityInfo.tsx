@@ -16,6 +16,7 @@ import { ELEMENTS } from "../data/elements";
 import type { AbilityClass, AbilityTarget } from "../data/schema";
 import type { ActionSpec } from "../engine/actions/resolve";
 import { useTranslation, type MessageKey } from "../i18n";
+import { abilityLabel } from "./unitLabels";
 
 /** Catalog keys for the five target affiliations. */
 const TARGET_KEYS: Readonly<Record<AbilityTarget, MessageKey>> = {
@@ -61,7 +62,7 @@ export function AbilityInfo({ abilityId, spec }: AbilityInfoProps) {
 
   return (
     <span className="tip__content">
-      <strong className="tip__title">{ability?.name ?? abilityId}</strong>
+      <strong className="tip__title">{ability?.name ?? abilityLabel(abilityId)}</strong>
       {ability !== undefined && <span className="tip__text">{ability.description}</span>}
       {ability !== undefined && <span className="tip__flavour">{ability.flavour}</span>}
       <dl className="tip__stats">

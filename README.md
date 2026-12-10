@@ -166,6 +166,8 @@ address players use.
 | [`todo.md`](todo.md) | Task board — parsed by the runner |
 | [`docs/NAPOLEONIC_MAPPING.md`](docs/NAPOLEONIC_MAPPING.md) | Full FFTA → Napoleonic mapping (decisions D0–D15 locked) |
 | [`docs/BALANCE.md`](docs/BALANCE.md) | Authored balance decisions D16–D40, reference status, retune notes and the measured baseline |
+| [`docs/COMBAT_LOOP.md`](docs/COMBAT_LOOP.md) | The canonical select → march → order → End Turn loop, as a contract |
+| [`docs/FIELD_HUD.md`](docs/FIELD_HUD.md) | Battle-screen HUD layout and pointer/tooltip contract |
 | [`site/index.html`](site/index.html) | Single-file visual reference of the mapping |
 | [`docs/wiki/INDEX.md`](docs/wiki/INDEX.md) | Scraped FFTA reference mirror |
 | [`tools/README.md`](tools/README.md) | Task-board format + runner usage |

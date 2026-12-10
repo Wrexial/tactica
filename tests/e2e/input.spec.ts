@@ -101,8 +101,9 @@ test("docks the focused soldier's card bottom-left above the Orders band", async
   await expect(card).toContainText("Sgt. Aubry");
   await expect(card.getByTestId("hud-chips")).toBeVisible();
 
-  // T134 — the card lives in the bottom-left of the field, stacked above the
-  // Orders band (and its readout strip) so it never covers the battlefield.
+  // T134/T220 — the card is the dock's **left column**: it sits in the
+  // bottom-left of the field, beside the Orders band rather than stacked over
+  // it, so neither surface pushes the other up the battlefield.
   const cardBox = await card.boundingBox();
   const ordersBox = await page.getByTestId("action-menu").boundingBox();
   const stageBox = await page.locator(".stage").boundingBox();
@@ -111,12 +112,13 @@ test("docks the focused soldier's card bottom-left above the Orders band", async
   expect(stageBox).not.toBeNull();
   if (cardBox === null || ordersBox === null || stageBox === null) return;
 
-  // Hugs the left edge (the dock's 18px gutter) rather than centring in it.
+  // Hugs the left edge of the stage.
   expect(cardBox.x - stageBox.x).toBeGreaterThanOrEqual(0);
   expect(cardBox.x - stageBox.x).toBeLessThan(60);
-  // Sits entirely above the Orders band, inside the field.
-  expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(ordersBox.y);
+  // Beside the band, not over it, and inside the field.
+  expect(cardBox.x + cardBox.width).toBeLessThanOrEqual(ordersBox.x);
   expect(cardBox.y - stageBox.y).toBeGreaterThanOrEqual(0);
+  expect(cardBox.y + cardBox.height).toBeLessThanOrEqual(stageBox.y + stageBox.height);
 });
 
 test("the opening Field runs its hostile phase after the player passes", async ({ page }) => {

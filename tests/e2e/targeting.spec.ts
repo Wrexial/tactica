@@ -64,7 +64,8 @@ test("previews an order's reach on hover before it is chosen", async ({ page }) 
   await page.getByTestId("action-musket-fire").hover();
   await expect(page.getByTestId("hud-target-range")).not.toHaveText("0 tiles");
 
-  // Moving off the order clears the preview.
-  await page.getByTestId("hud-actor").hover();
+  // Moving off the order clears the preview. The readout is click-through (T220),
+  // so the pointer leaves for the **field** rather than a HUD label.
+  await page.mouse.move(40, 320);
   await expect(page.getByTestId("hud-target-range")).toHaveText("0 tiles");
 });

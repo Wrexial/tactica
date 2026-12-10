@@ -176,37 +176,65 @@ body {
  * reach, area, danger and elevation. It lives in the bottom band
  * (`.field-dock`) so the battlefield keeps its full width, and every `hud-*`
  * test id from the old column is preserved here.
+ *
+ * T220 — one line at rest, not ten. The strip carries the four things a player
+ * reads constantly (who is acting, the phase, the cursor, the ground); the rest
+ * folds into "Field state" and a single `?` opens the glossary. The strip is
+ * `pointer-events: none` — it is a readout, so a click that lands on it belongs
+ * to the battlefield underneath — and only its own controls take presses back.
  * --------------------------------------------------------------------- */
 
 .field-readout {
   display: flex;
-  flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 4px 14px;
+  gap: 6px;
   max-width: min(1100px, calc(100vw - 36px));
-  padding: 5px 16px;
+  padding: 4px 12px;
   color: var(--parchment);
   background: rgba(20, 27, 40, 0.84);
   border: 1px solid rgba(217, 185, 92, 0.32);
   border-radius: 999px;
   box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+  pointer-events: none;
 }
 
-.field-readout__list {
+.field-readout > button,
+.field-readout summary,
+.field-readout .tip {
+  pointer-events: auto;
+}
+
+.field-readout__line,
+.field-readout__more {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   justify-content: center;
-  gap: 3px 14px;
+  gap: 2px 14px;
   margin: 0;
+  padding: 0;
 }
 
-.field-readout__list div {
+.field-readout__line div,
+.field-readout__more div {
   display: flex;
   align-items: baseline;
   gap: 5px;
   font-size: 12px;
+}
+
+/* The ground under the cursor is a sentence, not a number: let it truncate
+   before the line wraps and pushes the Orders band up the field. */
+.field-readout__tile {
+  max-width: 44ch;
+  overflow: hidden;
+}
+
+.field-readout__tile dd {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .field-readout dt {
@@ -214,12 +242,86 @@ body {
   font-size: 9.5px;
   letter-spacing: 0.06em;
   text-transform: uppercase;
+  white-space: nowrap;
 }
 
 .field-readout dd {
   margin: 0;
   font-weight: 600;
   font-variant-numeric: tabular-nums;
+}
+
+/* The disclosure that holds the remaining numbers. It opens **upward** so the
+   panel never pushes the strip above the Orders band. */
+.field-readout__details {
+  position: relative;
+  font-size: 11px;
+}
+
+.field-readout__details > summary {
+  padding: 2px 8px;
+  color: var(--gold-soft);
+  font-size: 10px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border: 1px solid rgba(217, 185, 92, 0.3);
+  border-radius: 999px;
+  list-style: none;
+}
+
+.field-readout__details > summary::-webkit-details-marker {
+  display: none;
+}
+
+.field-readout__details[open] > summary {
+  color: var(--parchment);
+  border-color: var(--gold-soft);
+}
+
+.field-readout__details[open] .field-readout__more {
+  position: absolute;
+  bottom: calc(100% + 8px);
+  left: 50%;
+  z-index: 8;
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(13rem, 1fr));
+  gap: 6px 16px;
+  width: max-content;
+  max-width: min(640px, calc(100vw - 48px));
+  padding: 9px 12px 10px;
+  background: rgba(20, 27, 40, 0.97);
+  border: 1px solid rgba(217, 185, 92, 0.45);
+  border-radius: 10px;
+  box-shadow: 0 12px 30px rgba(0, 0, 0, 0.45);
+  transform: translateX(-50%);
+}
+
+.field-readout__more-row {
+  display: grid;
+  gap: 1px;
+}
+
+.field-readout__more-row dt {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-readout__more-row dd {
+  color: var(--parchment);
+}
+
+.field-readout__more-row small {
+  color: rgba(245, 236, 210, 0.62);
+  font-size: 10px;
+  line-height: 1.3;
+}
+
+/* The one `?` in the strip: a 16px marker, not a row of them. */
+.field-readout .tip__trigger {
+  margin-left: 2px;
 }
 
 .field-readout .rejection {
@@ -333,10 +435,8 @@ body {
  * --------------------------------------------------------------------- */
 
 .unit-card {
-  align-self: flex-start;
   width: min(230px, calc(100vw - 36px));
-  margin-left: 18px;
-  padding: 10px 12px 12px;
+  padding: 9px 11px 10px;
   color: var(--ink);
   background: rgba(255, 250, 240, 0.97);
   border: 1px solid var(--line);
@@ -447,16 +547,30 @@ body {
  * pointer events, so a band over the field never swallows a map click.
  * --------------------------------------------------------------------- */
 
+/* T220 — the dock is a three-column tray with the Orders Tempo rail across the
+   foot:
+
+       ┌ soldier ─┐ ┌─ readout ─ band ─┐ ┌ terrain ┐
+       └──────────┘ └──────────────────┘ └─────────┘
+       ┌──────────── Orders Tempo rail ────────────┐
+
+   It is only as tall as its contents and every surface inside it is either a
+   control or a click-through readout, so the field beneath is never covered by
+   a bar that also eats the click (T219/T220). */
 .field-dock {
   position: absolute;
   left: 0;
   right: 0;
   bottom: 0;
   z-index: 4;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 8px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  grid-template-areas:
+    "left main right"
+    "tray tray tray";
+  align-items: end;
+  gap: 8px 12px;
+  padding: 0 18px 12px;
   pointer-events: none;
 }
 
@@ -464,17 +578,128 @@ body {
   pointer-events: auto;
 }
 
+.field-dock__aside {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+  /* A readout column is click-through; the cards inside it are readouts too. */
+  pointer-events: none;
+}
+
+.field-dock__aside--left {
+  grid-area: left;
+  align-items: flex-start;
+}
+
+.field-dock__aside--right {
+  grid-area: right;
+  align-items: flex-end;
+  justify-content: flex-end;
+}
+
+.field-dock__main {
+  grid-area: main;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.field-dock__row {
+  grid-area: tray;
+  min-width: 0;
+  pointer-events: none;
+}
+
 /* The soldier card is a readout, not a control: clicks pass through to the
    field beneath it. */
-.field-dock > .unit-card {
+.field-dock > .unit-card,
+.field-dock .unit-card {
   pointer-events: none;
 }
 
 /* The tray keeps its look but is laid out by the dock rather than pinned. */
 .field-dock .tempo-tray {
   position: static;
-  width: calc(100% - 36px);
-  margin: 0 18px 18px;
+  width: 100%;
+  margin: 0;
+}
+
+/* T220 — a phone has no room for three columns. The trades stack: the Orders
+   band and the readout in the middle, the rail across the foot, and the two
+   readout cards (soldier, tile) step aside entirely — on a 400px field a card is
+   the field. Their numbers are still in the readout and the Orders band. */
+@media (max-width: 900px) {
+  .field-dock {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      "main"
+      "tray";
+    gap: 6px;
+    padding: 0 10px 10px;
+  }
+
+  .field-dock__aside {
+    display: none;
+  }
+
+  .field-dock__main {
+    width: 100%;
+  }
+
+  .field-dock .tempo-tray {
+    width: 100%;
+  }
+
+  /* The field-state disclosure opens upward out of a short strip, so it needs a
+     narrower wrap on a phone. */
+  .field-readout__details[open] .field-readout__more {
+    max-width: calc(100vw - 24px);
+  }
+
+  /* The battle log keeps its count and drops its label, so it never collides
+     with the action card in the corner. */
+  .battle-log {
+    top: 10px;
+    right: 10px;
+    width: auto;
+  }
+
+  .battle-log__toggle {
+    gap: 6px;
+    padding: 5px 9px;
+  }
+
+  .battle-log__title {
+    display: none;
+  }
+}
+
+/* T220 — aiming owns the dock. The Orders Tempo rail and the soldier card step
+   aside so the aimed tiles are never under a bar; the aim band and the readout
+   (reach, area, danger zone) are what the player needs, and the forecast card
+   carries the target's numbers. */
+.field-dock[data-aiming="true"] .tempo-tray,
+.field-dock[data-aiming="true"] .unit-card,
+.field-dock[data-aiming="true"] .tile-card {
+  display: none;
+}
+
+.command-band--aim {
+  gap: 4px;
+  padding: 7px 14px 9px;
+  max-height: none;
+}
+
+.command-band--aim .command-band__footer {
+  gap: 8px;
+  padding-top: 5px;
+}
+
+.command-band--aim .action-menu__button {
+  min-width: 108px;
 }
 
 .command-band {
@@ -574,6 +799,9 @@ body {
   display: flex;
 }
 
+/* T220 — the band is dark, so its buttons must be light. They inherited
+   `--ink` (near-black) from the old light menu panel and read as disabled
+   ghosts: an affordable order and an unaffordable one looked alike. */
 .command-band .action-menu__button {
   width: auto;
   min-width: 96px;
@@ -582,6 +810,24 @@ body {
   justify-content: center;
   gap: 2px;
   text-align: center;
+  color: var(--parchment);
+  background: rgba(217, 185, 92, 0.12);
+  border-color: rgba(217, 185, 92, 0.38);
+}
+
+.command-band .action-menu__button:hover:not(:disabled) {
+  background: rgba(217, 185, 92, 0.26);
+  border-color: rgba(217, 185, 92, 0.7);
+}
+
+.command-band .action-menu__cost {
+  color: rgba(245, 236, 210, 0.72);
+}
+
+/* An order the soldier cannot pay for is dimmed, but still legible: the cost
+   line is the reason it is dimmed, so it must stay readable. */
+.command-band .action-menu__button:disabled {
+  opacity: 0.45;
 }
 
 /* T140 — End Turn sits apart from the Orders list: it is the explicit `wait`,
@@ -808,22 +1054,17 @@ body {
 }
 
 /* ------------------------------------------------------------------------
- * Tile inspector (T145)
+ * Tile inspector (T145, docked in T220)
  *
- * Anchored to the cursor via T133's projector, like the forecast card. It is
- * a passive readout (`pointer-events: none`) so aiming and marching still
- * receive every click; the forecast steps in front of it while an order is
- * being aimed.
+ * Docked at the right edge of the field dock, opposite the soldier card, so it
+ * never sits over the board. It is a passive readout (`pointer-events: none`)
+ * and a short one: name, three numbers, three flags, occupant. The long terrain
+ * description is in the `hud-tile` readout, so the card does not repeat it.
  * --------------------------------------------------------------------- */
 
 .tile-card {
-  position: absolute;
-  z-index: 5;
-  top: 0;
-  left: 0;
-  width: 236px;
-  max-width: calc(100vw - 24px);
-  padding: 9px 11px 10px;
+  width: min(224px, calc(100vw - 36px));
+  padding: 8px 10px 9px;
   color: var(--ink);
   background: rgba(255, 250, 240, 0.96);
   border: 1px solid var(--line);
@@ -855,32 +1096,26 @@ body {
   white-space: nowrap;
 }
 
-.tile-card__description {
-  margin: 0 0 7px;
-  color: var(--ink-soft);
-  font-size: 11px;
-  line-height: 1.35;
-}
-
 .tile-card__stats {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 4px 10px;
-  margin: 0 0 7px;
+  display: flex;
+  flex-wrap: wrap;
+  gap: 2px 10px;
+  margin: 3px 0 6px;
   font-size: 11px;
 }
 
 .tile-card__stats div {
   display: flex;
-  flex-direction: column;
-  gap: 1px;
+  align-items: baseline;
+  gap: 4px;
 }
 
 .tile-card__stats dt {
   color: var(--ink-soft);
-  font-size: 10px;
+  font-size: 9px;
   text-transform: uppercase;
-  letter-spacing: 0.08em;
+  letter-spacing: 0.06em;
+  white-space: nowrap;
 }
 
 .tile-card__stats dd {
@@ -924,39 +1159,44 @@ body {
  * Orders Tempo tray (T083)
  * --------------------------------------------------------------------- */
 
+/* T220 — one compact row across the foot of the field. The tray is a readout,
+   so its surface is click-through: only a chip takes a press, and the gaps
+   between chips belong to the battlefield underneath. */
 .tempo-tray {
   position: absolute;
   left: 18px;
   right: 18px;
   bottom: 18px;
   z-index: 4;
-  padding: 10px 14px 12px;
+  padding: 6px 10px 7px;
   color: var(--parchment);
   background: rgba(20, 27, 40, 0.88);
   border: 1px solid rgba(217, 185, 92, 0.45);
   border-radius: 12px;
   box-shadow: 0 10px 30px rgba(0, 0, 0, 0.4);
+  pointer-events: none;
 }
 
 .tempo-tray__header {
   display: flex;
   align-items: baseline;
-  gap: 10px;
-  margin-bottom: 8px;
+  gap: 8px;
+  margin: 0 0 5px;
 }
 
 .tempo-tray__header h3 {
   margin: 0;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 15px;
-  letter-spacing: 0.04em;
+  font-size: 12px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
 }
 
 .tempo-tray__header .muted {
   margin: 0;
-  font-size: 10.5px;
+  font-size: 9.5px;
   text-transform: uppercase;
-  letter-spacing: 0.18em;
+  letter-spacing: 0.16em;
   color: var(--gold-soft);
 }
 
@@ -969,10 +1209,11 @@ body {
 .tempo-order {
   list-style: none;
   display: flex;
-  gap: 8px;
+  gap: 6px;
   margin: 0;
-  padding: 0 0 4px;
+  padding: 0 0 2px;
   overflow-x: auto;
+  scrollbar-width: thin;
 }
 
 .tempo-entry {
@@ -982,10 +1223,11 @@ body {
 .tempo-entry__card {
   display: flex;
   align-items: center;
-  gap: 8px;
-  min-width: 190px;
-  max-width: 240px;
-  padding: 7px 10px;
+  gap: 6px;
+  min-width: 128px;
+  max-width: 176px;
+  padding: 4px 7px;
+  pointer-events: auto;
   font: inherit;
   color: inherit;
   text-align: left;
@@ -1007,9 +1249,9 @@ body {
 
 .tempo-entry__rank {
   flex: 0 0 auto;
-  width: 18px;
+  width: 15px;
   font-family: Georgia, "Times New Roman", serif;
-  font-size: 13px;
+  font-size: 12px;
   font-weight: 700;
   text-align: center;
   color: var(--gold-soft);
@@ -1031,7 +1273,7 @@ body {
 }
 
 .tempo-entry__name {
-  font-size: 12.5px;
+  font-size: 11.5px;
   font-weight: 600;
   white-space: nowrap;
   overflow: hidden;
@@ -1039,7 +1281,7 @@ body {
 }
 
 .tempo-entry__meta {
-  font-size: 10.5px;
+  font-size: 9.5px;
   color: rgba(245, 238, 218, 0.68);
   white-space: nowrap;
   overflow: hidden;
@@ -1397,8 +1639,10 @@ body {
 }
 
 @media (max-width: 640px) {
+  /* T220 — the log stays a compact pill in the corner rather than stretching
+     across the field: full width it collided with the action card. */
   .battle-log {
-    left: 12px;
+    left: auto;
     right: 12px;
     width: auto;
   }
@@ -2834,7 +3078,7 @@ body {
   .battle-log {
     top: 8px;
     right: 8px;
-    left: 8px;
+    left: auto;
     width: auto;
   }
 }
@@ -3907,6 +4151,14 @@ body {
 .tip__trigger:hover,
 .tip__trigger:focus-visible {
   opacity: 1;
+}
+
+/* T218 — a pressed (pinned) trigger stays lit, so the bubble on screen has a
+   visible owner instead of looking like it appeared by itself. */
+.tip__trigger[aria-expanded="true"] {
+  opacity: 1;
+  color: var(--gold);
+  border-color: var(--gold);
 }
 
 .tip__bubble {

@@ -212,8 +212,10 @@ const en = {
   "tile.category.built": "Built-up",
   "tile.category.water": "Water",
   "tile.category.fortification": "Fortification",
-  "hud.help.tile":
-    "The ground under the cursor: its terrain, absolute height, height relative to the soldier in focus, move cost and whether it blocks movement or sight.",
+  "hud.help.tile": "The ground under the cursor: terrain, height, cost, cover and sight.",
+  "hud.more": "Field state",
+  "hud.help.line":
+    "The field line: who holds the turn, the phase the field is asking for, the cursor and the ground under it. Open Field state for the rest.",
   "hud.ordersHeading": "Orders",
   "hud.orderTabsLabel": "Order families",
   "hud.tab.actions": "Actions",
@@ -222,6 +224,9 @@ const en = {
   "hud.tab.cards": "Cards",
   "hud.tab.sortie": "Sortie",
   "hud.loopHint": "March, then give an order — or choose End Turn. A march never ends the turn.",
+  "hud.aimHeading": "Aiming {ability}",
+  "hud.aimHint": "Enter confirms · Esc backs out",
+  "hud.aimNoTargets": "Nothing in the footprint yet — move the cursor onto a target.",
   "hud.endTurn": "End Turn",
   "hud.endTurnHint": "Pass",
   "hud.elanCost": "Élan {amount}",
@@ -255,24 +260,18 @@ const en = {
   "hud.battleLog": "Battle log",
   "hud.battleLogLabel": "Battle animations",
   "hud.ordersLabel": "Orders",
-  "hud.help.tempo":
-    "The soldier taking the current Orders Tempo turn. Turns are not round-robin — higher Speed acts more often.",
-  "hud.help.phase":
-    "What the field is asking of you: select a soldier, preview and commit a march, then aim an order and confirm it — or choose End Turn. A march never ends the turn.",
+  "hud.help.tempo": "Who acts now. Turns are not round-robin — higher Speed acts more often.",
+  "hud.help.phase": "What the field is asking: select, march, aim an order, or End Turn.",
   "hud.help.cursor": "The tile your movement or aim is pointed at.",
   "hud.help.selected": "The soldier you have picked. Only the acting soldier may be given orders.",
-  "hud.help.moveRange":
-    "Tiles the selected soldier can reach this turn, given their Move rate, terrain and Climb.",
-  "hud.help.plannedMarch":
-    "The march you have queued. Moving does not end the turn — commit it, then act or choose End Turn to close it.",
+  "hud.help.moveRange": "Tiles this soldier can reach this turn, by Move, terrain and Climb.",
+  "hud.help.plannedMarch": "The march you queued. Committing it does not end the turn.",
   "hud.help.endTurn":
     "Pass this soldier's turn. The Orders Tempo advances with a single wait — no march and no order.",
-  "hud.help.targetReach": "Tiles the chosen order can reach from the soldier's position.",
-  "hud.help.area": "The tiles the order's effect covers — friends and foes alike.",
-  "hud.help.dangerZone":
-    "Tiles the enemy could strike next turn. Do not leave a soldier standing in the open.",
-  "hud.help.elevation":
-    "Height difference between the soldier and the cursor. High ground helps the blow and can block line of sight.",
+  "hud.help.targetReach": "Tiles the chosen order can reach from here.",
+  "hud.help.area": "Tiles the order covers — friends and foes alike.",
+  "hud.help.dangerZone": "Tiles the enemy could strike next turn.",
+  "hud.help.elevation": "Height difference from the soldier. High ground helps the blow and sight.",
   "tip.moreInfo": "More information",
   "unit.conditions": "Conditions",
   "unit.vitals": "Vitals",

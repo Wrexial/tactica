@@ -518,12 +518,22 @@ export interface Bounds {
  * Camera transform that centres `bounds` in a `viewWidth × viewHeight` viewport
  * at the given zoom. Used to frame the battlefield on first layout and to
  * re-centre on demand.
+ *
+ * `offsetY` shifts the resulting frame **down** the viewport, which is how the
+ * field is framed into the *visible* part of the stage: the bottom HUD dock sits
+ * over the canvas, so centring on the whole height would park the nearest ranks
+ * behind it (T219). Callers pass the height of the top inset and subtract the
+ * bottom inset from `viewHeight`, so the board is centred in the gap between
+ * them rather than under the bars.
+ *
+ * Pure: same inputs, same camera.
  */
 export function centerCameraOnBounds(
   bounds: Bounds,
   viewWidth: number,
   viewHeight: number,
   scale: number = DEFAULT_ZOOM,
+  offsetY: number = 0,
 ): Camera {
   const zoom = clampZoom(scale);
   const centerX = (bounds.minX + bounds.maxX) / 2;
@@ -531,9 +541,43 @@ export function centerCameraOnBounds(
   return {
     scale: zoom,
     x: viewWidth / 2 - centerX * zoom,
-    y: viewHeight / 2 - centerY * zoom,
+    y: viewHeight / 2 - centerY * zoom + offsetY,
   };
 }
+
+/** Space reserved at the edges of the stage for HUD that sits over the field. */
+export interface HudInset {
+  /** Pixels of the stage hidden behind HUD along the top edge. */
+  readonly top: number;
+  /** Pixels of the stage hidden behind HUD along the bottom edge. */
+  readonly bottom: number;
+}
+
+/** No HUD over the field: the whole stage is visible. */
+export const NO_HUD_INSET: HudInset = { top: 0, bottom: 0 };
+
+/**
+ * The viewport the **board** is framed into once HUD surfaces are accounted for.
+ *
+ * A stage of `width × height` with `inset` reserved at the bottom is framed as a
+ * `width × (height − bottom)` viewport starting at the top edge. The result is
+ * never smaller than {@link MIN_VISIBLE_HEIGHT}, so a very short window still
+ * frames *some* of the field rather than collapsing the camera.
+ */
+export function visibleViewport(
+  width: number,
+  height: number,
+  inset: HudInset,
+): { readonly width: number; readonly height: number; readonly offsetY: number } {
+  return {
+    width: Math.max(1, width),
+    height: Math.max(MIN_VISIBLE_HEIGHT, height - inset.top - inset.bottom),
+    offsetY: inset.top,
+  };
+}
+
+/** Floor for the framed viewport height, so a short window still frames the map. */
+export const MIN_VISIBLE_HEIGHT = 160;
 
 /* --------------------------------------------------------------------------
  * Screen ↔ world and tile picking
