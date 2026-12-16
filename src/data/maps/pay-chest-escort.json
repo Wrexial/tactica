@@ -1,7 +1,7 @@
 {
   "id": "pay-chest-escort",
   "name": "Escort the Pay Chest",
-  "description": "A turnpike between dune wood and salt marsh. Get the pay chest down the road and keep it moving for six turns.",
+  "description": "A turnpike between dune wood and salt marsh. Get the pay chest down the road and keep it moving until the chest is out of the wood.",
   "flavour": "The pay chest is heavy, obvious, and the only thing the men will actually die for.",
   "locationId": "the-pay-chest-road",
   "width": 12,
@@ -42,7 +42,7 @@
       ]
     }
   ],
-  "objective": { "kind": "survive", "turns": 6 },
+  "objective": { "kind": "survive", "turns": 18 },
   "recommendedLevel": 3,
   "contractId": "escort-the-pay-chest"
 }

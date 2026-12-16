@@ -193,13 +193,13 @@ test("shows each combat contract's recommended level (T169)", async ({ page }) =
   // The board's hint comes from the map the contract is fought on.
   await expect(page.getByTestId("contract-break-the-bridge-level")).toHaveText("Lv 1");
   await expect(page.getByTestId("contract-clear-the-orchard-level")).toContainText("Lv 3");
-  await expect(page.getByTestId("contract-hold-the-churchyard-level")).toContainText("Lv 6");
+  await expect(page.getByTestId("contract-hold-the-churchyard-level")).toContainText("Lv 4");
 
   // Detachments field no board, so they carry no level.
   await expect(page.getByTestId("contract-gather-the-harvest-level")).toHaveCount(0);
 
   // T208 — the company is level 2, so the harder boards say so: the churchyard
-  // (level 6) is out of reach while the opening bridge (level 1) is not.
+  // (level 4) is out of reach while the opening bridge (level 1) is not.
   await expect(page.getByTestId("contract-hold-the-churchyard-under-level")).toBeVisible();
   await expect(page.getByTestId("contract-break-the-bridge-under-level")).toHaveCount(0);
 });

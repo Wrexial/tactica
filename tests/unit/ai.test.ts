@@ -10,9 +10,11 @@ import {
   ISOLATION_SUPPORT_RADIUS,
   OBJECTIVE_PULL_RANGE,
   exposureAt,
+  holdsTheGround,
   isolationAt,
   objectivePull,
   objectiveTileOf,
+  owesTheAttack,
   targetThreat,
   weightsFromProfile,
   type UtilityAbilitySpec,
@@ -409,6 +411,149 @@ describe("objective awareness (T160)", () => {
       weights: { ...DEFAULT_UTILITY_WEIGHTS, objective: 1000 },
     });
     expect(plan.score.objective).toBe(0);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T216 — objective roles on clocked boards
+ *
+ * A `survive` or `defend` board runs a clock: the company wins by outlasting
+ * it, so the enemy owes the attack. The scorer used to have no notion of that
+ * and let the attackers hold their deployment tiles under return fire; these
+ * tests pin the role, the press and the garrison that keep a defend tile held.
+ * ------------------------------------------------------------------------ */
+
+describe("objective roles (T216)", () => {
+  const company = makeUnit(ACTOR_ID, coord(0, 0), "company", ACTOR_STATS);
+  const enemy = makeUnit(WEAK_ID, coord(7, 0), "enemy", ENEMY_STATS);
+
+  it("names the enemy as the side that owes the attack on a clocked objective", () => {
+    const clocked = [
+      { kind: "survive" as const, turns: 12 },
+      { kind: "defend" as const, at: coord(1, 1), turns: 12 },
+    ];
+    for (const objective of clocked) {
+      const battle = createBattle(1815, { map: MAP, units: [company, enemy], objective });
+      expect(owesTheAttack(battle, enemy), objective.kind).toBe(true);
+      expect(owesTheAttack(battle, company), objective.kind).toBe(false);
+    }
+
+    const open = [
+      { kind: "annihilation" as const },
+      { kind: "rout" as const, defeated: 1 },
+      { kind: "capture" as const, at: coord(3, 3) },
+    ];
+    for (const objective of open) {
+      const battle = createBattle(1815, { map: MAP, units: [company, enemy], objective });
+      expect(owesTheAttack(battle, enemy), objective.kind).toBe(false);
+      expect(owesTheAttack(battle, company), objective.kind).toBe(false);
+    }
+    const sandbox = makeBattle([company, enemy]);
+    expect(owesTheAttack(sandbox, enemy)).toBe(false);
+  });
+
+  it("names the company as the side holding the ground on a defend board", () => {
+    const defend = createBattle(1815, {
+      map: MAP,
+      units: [company, enemy],
+      objective: { kind: "defend", at: coord(1, 1), turns: 6 },
+    });
+    expect(holdsTheGround(defend, company)).toBe(true);
+    expect(holdsTheGround(defend, enemy)).toBe(false);
+
+    const survive = createBattle(1815, {
+      map: MAP,
+      units: [company, enemy],
+      objective: { kind: "survive", turns: 6 },
+    });
+    expect(holdsTheGround(survive, company)).toBe(false);
+    expect(holdsTheGround(makeBattle([company, enemy]), company)).toBe(false);
+  });
+
+  it("presses home when the side owes the attack, dropping exposure and the brace", () => {
+    // No action in the catalogue: positioning is the only thing left to score.
+    // The company's musket still makes the destination exposed, and the brace
+    // is made enormous, so only the attacker's `press` rule can move the enemy.
+    const weights = {
+      ...DEFAULT_UTILITY_WEIGHTS,
+      damage: 0,
+      kill: 0,
+      threat: 0,
+      flank: 0,
+      elevation: 0,
+      objective: 0,
+      garrison: 0,
+      advance: 0,
+      press: 1,
+      exposure: 1000,
+      brace: 1000,
+      moveCost: 0,
+      isolation: 0,
+      cover: 0,
+    };
+    const survive = createBattle(1815, {
+      map: MAP,
+      units: [company, enemy],
+      abilities: [MUSKET],
+      objective: { kind: "survive", turns: 12 },
+    });
+    const pressing = chooseTurn({ ...survive, currentActorId: enemy.id }, enemy.id, {
+      weights,
+    });
+    expect(pressing.score.pressing).toBe(true);
+    expect(pressing.destination.x).toBeLessThan(enemy.at.x);
+
+    const annihilation = createBattle(1815, {
+      map: MAP,
+      units: [company, enemy],
+      abilities: [MUSKET],
+      objective: { kind: "annihilation" },
+    });
+    const holding = chooseTurn({ ...annihilation, currentActorId: enemy.id }, enemy.id, {
+      weights,
+    });
+    expect(holding.score.pressing).toBe(false);
+    expect(holding.destination).toEqual(enemy.at);
+  });
+
+  it("keeps a defender on the defended tile it is holding", () => {
+    const tile = coord(2, 2);
+    const holder = makeUnit(ACTOR_ID, tile, "company", ACTOR_STATS);
+    const foe = makeUnit(WEAK_ID, coord(7, 5), "enemy", ENEMY_STATS);
+    const weights = {
+      ...DEFAULT_UTILITY_WEIGHTS,
+      garrison: 10_000,
+      exposure: 0,
+      advance: 0,
+      isolation: 0,
+      moveCost: 0,
+      cover: 0,
+      brace: 0,
+    };
+    const defend = createBattle(1815, {
+      map: MAP,
+      units: [holder, foe],
+      abilities: [MUSKET],
+      objective: { kind: "defend", at: tile, turns: 20 },
+    });
+    const garrisoned = chooseTurn({ ...defend, currentActorId: holder.id }, holder.id, {
+      weights,
+    });
+    expect(garrisoned.destination).toEqual(tile);
+    expect(garrisoned.score.garrison).toBe(1);
+
+    // Without the defended tile, the same soldier takes the offered shot.
+    const annihilation = createBattle(1815, {
+      map: MAP,
+      units: [holder, foe],
+      abilities: [MUSKET],
+      objective: { kind: "annihilation" },
+    });
+    const chasing = chooseTurn({ ...annihilation, currentActorId: holder.id }, holder.id, {
+      weights,
+    });
+    expect(chasing.score.garrison).toBe(0);
+    expect(chasing.destination).not.toEqual(tile);
   });
 });
 

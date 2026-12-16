@@ -862,7 +862,7 @@ describe("the Churchyard (T159)", () => {
   it("wires the contract, map, location and chapter together", () => {
     const map = getBattleMap("churchyard-stand");
     expect(map.contractId).toBe("hold-the-churchyard");
-    expect(map.objective).toEqual({ kind: "defend", at: { x: 7, y: 4 }, turns: 6 });
+    expect(map.objective).toEqual({ kind: "defend", at: { x: 7, y: 4 }, turns: 40 });
     expect(combatMapForContract("hold-the-churchyard").id).toBe("churchyard-stand");
 
     const contract = CONTRACTS["hold-the-churchyard"];

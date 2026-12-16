@@ -209,6 +209,14 @@ export interface UtilityWeights {
   /** Penalty per tile of distance from the nearest hostile (advance plans only). */
   readonly advance: number;
   /**
+   * Extra penalty per tile of distance from the nearest hostile when the
+   * soldier's side **owes the attack** on a clocked objective (T216, see
+   * {@link owesTheAttack}). The `exposure` penalty is dropped while pressing:
+   * a side that loses by waiting out a `survive`/`defend` clock cannot dig in
+   * and hope the return fire misses.
+   */
+  readonly press: number;
+  /**
    * Penalty per point of **isolation** at the destination (T154): enemies that
    * could reach the tile next turn beyond the allies that could support it.
    * Discourages a fast soldier from feeding into a held position alone.
@@ -220,6 +228,13 @@ export interface UtilityWeights {
    * take or hold the point and the enemy must contest it.
    */
   readonly objective: number;
+  /**
+   * Value paid to the **defending** side for ending its turn on a `defend`
+   * objective's tile (T216). The company loses the action the instant an enemy
+   * stands on the point, so this is authored larger than a single attack: the
+   * soldier holding the ground does not abandon it to chase a shot.
+   */
+  readonly garrison: number;
   /** Small bonus for bracing in place when no attack presents itself. */
   readonly brace: number;
 }
@@ -247,8 +262,10 @@ export const DEFAULT_UTILITY_WEIGHTS: UtilityWeights = {
   exposure: 3,
   moveCost: 1,
   advance: 3,
+  press: 6,
   isolation: 1,
   objective: 6,
+  garrison: 800,
   brace: 2,
   charge: 12,
 };
@@ -620,6 +637,37 @@ export function objectiveTileOf(state: BattleState): Coord | null {
 }
 
 /**
+ * Whether `actor`'s side **owes the attack** on the battle's objective (T216).
+ *
+ * On a `survive` or `defend` board the company wins by letting the clock run
+ * out (or by holding the defended tile), so a hostile company that holds its
+ * own ground loses without a fight. The **enemy** therefore owes the attack and
+ * the company does not. Every other objective — a sandbox (`null`),
+ * `annihilation`, `rout`, `capture` — has no clock that inaction loses, so
+ * nobody owes the attack and the ordinary scorer applies.
+ *
+ * Exported so the scorer and tests share one definition.
+ */
+export function owesTheAttack(state: BattleState, actor: Unit): boolean {
+  const objective = state.objective?.objective;
+  if (objective === undefined) return false;
+  if (objective.kind !== "survive" && objective.kind !== "defend") return false;
+  return actor.side === "enemy";
+}
+
+/**
+ * Whether `actor` is the side **holding** a `defend` objective's ground (T216):
+ * the company on a defend board. Its soldiers pay the `garrison` weight for
+ * ending the turn on the defended tile so the point is never left empty.
+ * `false` for every other objective and for the attacking enemy.
+ */
+export function holdsTheGround(state: BattleState, actor: Unit): boolean {
+  const objective = state.objective?.objective;
+  if (objective === undefined || objective.kind !== "defend") return false;
+  return actor.side === "company";
+}
+
+/**
  * The integer pull of an objective tile for a plan that moves from `from` to
  * `destination` (T160). It is the number of tiles the march closes on the point
  * (signed, clamped to ±{@link OBJECTIVE_PULL_RANGE}) plus a holding bonus of
@@ -702,6 +750,12 @@ export interface CandidateScore {
   /** Tiles to the nearest hostile (advance plans only; `0` when engaged). */
   readonly proximity: number;
   /**
+   * Whether the soldier's side owes the attack on a clocked objective (T216):
+   * `true` for the enemy on a `survive`/`defend` board, which drops the
+   * `exposure` penalty, adds the `press` term and refuses the brace bonus.
+   */
+  readonly pressing: boolean;
+  /**
    * Numerical exposure at the destination (T154): enemies that could reach it
    * next turn minus allies standing within
    * {@link ISOLATION_SUPPORT_RADIUS}, floored at zero.
@@ -714,6 +768,8 @@ export interface CandidateScore {
    * `0` for objectives that have no point to hold.
    */
   readonly objective: number;
+  /** `1` when the defending side ends its turn on a `defend` tile, else `0` (T216). */
+  readonly garrison: number;
   /** Active forbidding Articles the plan would break, in posting order. */
   readonly breaches: readonly ArticleId[];
   /** `true` when at least one active forbidding Article would be broken. */
@@ -843,10 +899,25 @@ function scoreCandidate(inputs: ScoreInputs): CandidateScore {
   const engaged =
     expectedDamage > 0 || healing > 0 || buffValue > 0 || cleanseValue > 0 || reviveValue > 0;
   const proximity = engaged ? 0 : nearestHostileDistance(state, actor, destination);
+  const pressing = owesTheAttack(state, actor);
   const isolation = isolationAt(state, actor, destination);
   const objectiveTile = objectiveTileOf(state);
   const objective =
     objectiveTile === null ? 0 : objectivePull(inputs.origin, destination, objectiveTile);
+  const garrison =
+    holdsTheGround(state, actor) &&
+    objectiveTile !== null &&
+    coordEquals(destination, objectiveTile)
+      ? 1
+      : 0;
+
+  // T216 — a side that owes the attack cannot wait out the clock: it stops
+  // paying for return fire (`exposure`), closes harder (`press`) and does not
+  // brace, so a `survive`/`defend` board is decided by play rather than by the
+  // attackers standing on their deployment tiles.
+  const exposureTerm = pressing ? 0 : weights.exposure * exposure;
+  const pressTerm = pressing ? weights.press * proximity : 0;
+  const braceTerm = intent === "hold" && !pressing ? weights.brace : 0;
 
   const total =
     weights.damage * expectedDamage +
@@ -864,12 +935,14 @@ function scoreCandidate(inputs: ScoreInputs): CandidateScore {
     weights.elevation * elevation +
     weights.flank * flank +
     weights.cover * cover -
-    weights.exposure * exposure -
+    exposureTerm -
     weights.moveCost * moveCost -
     weights.advance * proximity -
+    pressTerm -
     weights.isolation * isolation +
     weights.objective * objective +
-    (intent === "hold" ? weights.brace : 0);
+    weights.garrison * garrison +
+    braceTerm;
 
   return {
     expectedDamage,
@@ -891,8 +964,10 @@ function scoreCandidate(inputs: ScoreInputs): CandidateScore {
     exposure,
     moveCost,
     proximity,
+    pressing,
     isolation,
     objective,
+    garrison,
     breaches: breachedArticleIds(breaches),
     unlawful: breaches.length > 0,
     total,

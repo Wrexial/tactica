@@ -366,7 +366,7 @@ const BATTLE_MAP_DATA = {
         ],
       },
     ],
-    objective: { kind: "survive", turns: 6 },
+    objective: { kind: "survive", turns: 18 },
     recommendedLevel: 2,
     contractId: "crossed-sabres",
   },

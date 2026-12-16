@@ -190,7 +190,7 @@ describe("buildBattleFromContract (T118)", () => {
     expect(battle.objective?.objective).toEqual({
       kind: "defend",
       at: { x: 7, y: 4 },
-      turns: 6,
+      turns: 40,
     });
   });
 

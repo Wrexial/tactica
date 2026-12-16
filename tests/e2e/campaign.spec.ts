@@ -16,7 +16,7 @@ import { expect, test } from "@playwright/test";
  * 4. **After-action report** — the T120 reducer applies the outcome, the day
  *    advances and the Crowns change.
  *
- * The contract chosen is **Crossed Sabres**, a short `survive 6 turns`
+ * The contract chosen is **Crossed Sabres**, a short `survive 18 turns`
  * skirmish, so the action resolves deterministically and quickly. The demo
  * campaign is seeded and authored (`createDemoCampaign`), so every run is
  * byte-identical.

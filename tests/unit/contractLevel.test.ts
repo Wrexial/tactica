@@ -37,7 +37,7 @@ describe("recommendedLevelOf (T169)", () => {
   it("reads the resolved board's recommended level", () => {
     expect(recommendedLevelOf(CONTRACTS["break-the-bridge"])).toBe(1);
     expect(recommendedLevelOf(CONTRACTS["clear-the-orchard"])).toBe(3);
-    expect(recommendedLevelOf(CONTRACTS["hold-the-churchyard"])).toBe(6);
+    expect(recommendedLevelOf(CONTRACTS["hold-the-churchyard"])).toBe(4);
     expect(recommendedLevelOf(CONTRACTS["take-the-headquarters"])).toBe(7);
   });
 
@@ -60,15 +60,15 @@ describe("companyLevelOf (T169)", () => {
 });
 
 describe("isUnderLevel (T169)", () => {
-  const churchyard = CONTRACTS["hold-the-churchyard"]; // recommends level 6
+  const churchyard = CONTRACTS["hold-the-churchyard"]; // recommends level 4
 
   it("flags a company below the recommendation", () => {
+    expect(isUnderLevel(companyAt([2, 2]), churchyard)).toBe(true);
     expect(isUnderLevel(companyAt([3, 3]), churchyard)).toBe(true);
-    expect(isUnderLevel(companyAt([5, 5]), churchyard)).toBe(true);
   });
 
   it("does not flag a company at or above it", () => {
-    expect(isUnderLevel(companyAt([6, 6]), churchyard)).toBe(false);
+    expect(isUnderLevel(companyAt([4, 4]), churchyard)).toBe(false);
     expect(isUnderLevel(companyAt([7, 8]), churchyard)).toBe(false);
   });
 

@@ -2700,24 +2700,39 @@ region the theatre does not author. Pin it with a spec that walks every region a
 contract is posted in, and an e2e that marches to the valley from the Mess.
 
 ### T216 — Make a "hold this ground" board a contest
-- status: todo
+- status: done
 - deps: [T095, T181]
-- files: src/ai/utility.ts, src/app/battleRunner.ts, src/data/maps/battleMaps.ts, tests/unit/campaignBaseline.test.ts, docs/BALANCE.md
+- files: src/ai/utility.ts, src/app/battleRunner.ts, src/data/maps/battleMaps.ts, src/data/maps/redoubt-stand.json, src/data/maps/ridge-reconnaissance.json, src/data/maps/churchyard-stand.json, src/data/maps/pay-chest-escort.json, src/data/contracts/battles.ts, tests/unit/ai.test.ts, tests/unit/campaignBaseline.test.ts, tests/unit/maps.test.ts, tests/unit/battleSetup.test.ts, tests/unit/contractLevel.test.ts, docs/BALANCE.md
 - verify: npm run test -- --run tests/unit/campaignBaseline.test.ts
 - done: On a `survive` or `defend` board the enemy AI closes to contact and attacks instead of standing on its deployment tiles, so the objective is decided by play; the measured table in `docs/BALANCE.md` shows casualties on both sides for every survive/defend posting.
 
 Measured on the **opening** company (level 2, three soldiers) with the shipped field
 AI on both sides, eight seeds: `crossed-sabres` (chapter 2, `survive 6`, recommended
-level 2) ends `companyVictory` in exactly 6 turns with **0–0 casualties on all eight
-seeds** — the two sides deploy six tiles apart on a level junction and the hostile
-company never advances, so the board resolves without a shot. `open-the-crossroads`
-and `sweep-the-ridge` are the same shape.
+level 2) ended `companyVictory` in exactly 6 turns with **0–0 casualties on all eight
+seeds** — the two sides deployed six tiles apart on a level junction and the hostile
+company never got a shot in, so the board resolved without a fight.
 
-The suspect is the policy, not the numbers: the utility AI scores a turn by damage
-and positioning and has no notion of the *board's* objective, so on a board where
-the enemy owes the attack it holds position. Check `src/ai/utility.ts` (and the
-`AGGRESSIVE_FIELD_AI` overlay in `src/app/battleRunner.ts`) for an advance-on-
-stalemate rule, and only then retune the authored `turns`/deployment.
+There were two causes, and both are fixed (D42):
+
+- **The AI had no notion of the board's objective.** `owesTheAttack` now names the
+  enemy as the side that owes the attack on a `survive`/`defend` board: a pressing
+  candidate drops the `exposure` penalty, pays a `press` weight per tile closed
+  (default 6, field AI 12) and never braces. Its mirror `holdsTheGround` names the
+  company as the defender on a `defend` board, and an authored `garrison` weight
+  (800) keeps a soldier on the defended tile instead of chasing a shot off it.
+- **The clock counted the wrong unit.** `settleObjective` advances once per
+  completed Orders Tempo turn (one soldier activation), so the old 4–6 counts
+  expired inside a single round of a 7–13 actor board. Each survive/defend board
+  was re-authored in soldier-turns (`crossroads-skirmish` 6→18,
+  `pay-chest-escort` 6→18, `redoubt-stand` 5→30, `ridge-reconnaissance` 4→24,
+  `churchyard-stand` 6→40), and the two one-sided defences had their recommended
+  level lowered to where the action is a contest (`ridge` 4→3, `churchyard` 6→4).
+
+The campaign sweep now reads `1/2`, `1/1`, `1/2`, `1/1`, `1/1`, `1/1` (company/
+enemy losses) on the six survive/defend postings, and
+`tests/unit/campaignBaseline.test.ts` asserts both sides lose a soldier on every
+one of them; the opening company still wins both crossroads boards on all eight
+seeds, now at the cost of 0–1 soldiers.
 
 ### T217 — Retune the chapter-2 annihilation board
 - status: todo

@@ -139,7 +139,7 @@ export const BATTLE_CONTRACTS = parseContracts({
   "hold-the-churchyard": {
     name: "Hold the Churchyard",
     description:
-      "The column is withdrawing through the crossroads and the rearguard is coming up the hill. Hold the churchyard and the altar for six turns until the last wagon is past.",
+      "The column is withdrawing through the crossroads and the rearguard is coming up the hill. Hold the churchyard and the altar until the last wagon is past.",
     flavour:
       "The church is the only stone for a mile, and every man on the hill knows what that makes it.",
     kind: "battle",

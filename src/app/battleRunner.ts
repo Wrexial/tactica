@@ -75,6 +75,7 @@ export const AGGRESSIVE_FIELD_AI: UtilityOptions = {
     buff: 0,
     brace: -5,
     advance: 8,
+    press: 12,
     damage: 10,
     cover: 0,
   },

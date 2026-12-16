@@ -163,7 +163,7 @@ describe("campaign actions resolve (T165)", () => {
 
       const companyWins = summaries.filter((summary) => summary.winner === "A").length;
       const enemyWins = summaries.filter((summary) => summary.winner === "B").length;
-      rows.push({
+      const row: ActionRow = {
         contract: contract.id,
         map: board.id,
         level: board.recommendedLevel,
@@ -172,7 +172,17 @@ describe("campaign actions resolve (T165)", () => {
         turns: mean(summaries.map((summary) => summary.turns)),
         companyLost: mean(summaries.map((summary) => summary.unitsLost.company)),
         enemyLost: mean(summaries.map((summary) => summary.unitsLost.enemy)),
-      });
+      };
+      // T216 — a `survive` or `defend` board is a contest, not a formality: the
+      // side that owes the attack closes and both sides lose soldiers. Before
+      // the objective roles and the retuned clocks these rows all read `0/0`.
+      if (board.objective.kind === "survive" || board.objective.kind === "defend") {
+        expect(row.companyLost, `${contract.id} must cost the company a soldier`).toBeGreaterThan(
+          0,
+        );
+        expect(row.enemyLost, `${contract.id} must cost the enemy a soldier`).toBeGreaterThan(0);
+      }
+      rows.push(row);
     }
 
     // Printed for the record and for copying into docs/BALANCE.md.

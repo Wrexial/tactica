@@ -52,7 +52,7 @@
       ]
     }
   ],
-  "objective": { "kind": "defend", "at": { "x": 7, "y": 4 }, "turns": 6 },
-  "recommendedLevel": 6,
+  "objective": { "kind": "defend", "at": { "x": 7, "y": 4 }, "turns": 40 },
+  "recommendedLevel": 4,
   "contractId": "hold-the-churchyard"
 }

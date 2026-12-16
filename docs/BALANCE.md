@@ -777,20 +777,89 @@ Two invariants follow, and `tests/unit/battleSetup.test.ts` pins both:
 - a kit or post change **re-derives** the stored block (`updateRosterMember`),
   so the camp cannot drift from the field between battles.
 
+## D42 — A clocked board is a contest (T216)
+
+A `survive` or `defend` board is won by the company outlasting the clock (or
+holding the point), so the **enemy** is the side that owes the attack. The
+utility AI had no notion of the board's objective: it scored damage and
+position, and whenever closing meant eating return fire (`exposure`) it held
+its deployment tiles instead, so the boards resolved without a fight —
+`crossed-sabres`, `sweep-the-ridge` and the churchyard siege all read `0/0` in
+the campaign table, despite `AGGRESSIVE_FIELD_AI` already preferring a march.
+
+Two role helpers now sit beside `objectiveTileOf` in `src/ai/utility.ts`:
+
+- `owesTheAttack(state, actor)` — `true` for the **enemy** on a `survive` or
+  `defend` board. A pressing candidate drops the `exposure` penalty, pays an
+  extra `press` weight per tile of distance from the nearest hostile (default
+  **6**, field AI **12**) and never receives the `brace` bonus.
+- `holdsTheGround(state, actor)` — `true` for the **company** on a `defend`
+  board. A company candidate that ends the turn on the defended tile pays a
+  `garrison` weight (**800**, deliberately larger than a single attack): the
+  action is lost the instant an enemy stands on the point, and before this the
+  company AI chased a shot off the tile and handed the enemy a bloodless
+  victory.
+
+The second half is the clock. `settleObjective` advances once per **completed
+Orders Tempo turn** — one soldier activation, not one round — so on a 7–13
+actor board the old counts (4–6) expired inside a single round, before any
+fighting could happen. Each survive/defend board was re-authored in those
+units, and where the defence was measurably one-sided its recommended level:
+
+| board | objective | was | now |
+| --- | --- | --- | --- |
+| `crossroads-skirmish` | survive | 6 turns | 18 turns |
+| `pay-chest-escort` | survive | 6 turns | 18 turns |
+| `redoubt-stand` | defend | 5 turns, lvl 4 | 30 turns, lvl 4 |
+| `ridge-reconnaissance` | defend | 4 turns, lvl 4 | 24 turns, lvl 3 |
+| `churchyard-stand` | defend | 6 turns, lvl 6 | 40 turns, lvl 4 |
+
+The measured campaign table (two fixed seeds, field AI both sides), after the
+change. Every survive/defend posting is now a fight with losses on both sides,
+and `tests/unit/campaignBaseline.test.ts` asserts that:
+
+| contract                 | map                   | lvl | obj          | wins (A/B) | turns | lost (A/B) |
+| ------------------------ | --------------------- | --: | ------------ | ---------: | ----: | ---------: |
+| break-the-bridge         | sainte-colombe-bridge |   1 | capture      |        2/0 |     8 |        0/0 |
+| storm-the-farmhouse      | farmhouse-assault     |   3 | capture      |        2/0 |   100 |        3/4 |
+| hold-the-redoubt         | redoubt-stand         |   4 | defend       |        2/0 |    30 |        1/2 |
+| take-the-mill            | millford-crossing     |   4 | annihilation |        2/0 |    26 |        0/3 |
+| clear-the-orchard        | orchard-skirmish      |   3 | rout         |        2/0 |    41 |        0/4 |
+| silence-the-battery      | churchyard-stand      |   4 | defend       |        2/0 |    54 |        1/1 |
+| clear-the-sunken-lane    | sunken-lane           |   6 | rout         |        2/0 |    63 |        0/3 |
+| hold-the-churchyard      | churchyard-stand      |   4 | defend       |        2/0 |    51 |        1/2 |
+| take-the-headquarters    | headquarters-raid     |   7 | capture      |        2/0 |   138 |        0/4 |
+| carry-the-pass           | highland-pass         |   4 | rout         |        2/0 |    16 |        0/3 |
+| crossed-sabres           | crossroads-skirmish   |   2 | survive      |        2/0 |    18 |        1/1 |
+| the-rival-foragers       | orchard-skirmish      |   3 | rout         |        2/0 |    39 |        1/4 |
+| pistols-at-dawn          | duel-at-dawn          |   2 | annihilation |        2/0 |    31 |        1/3 |
+| the-roadside-ambush      | coast-road-ambush     |   3 | rout         |        1/1 |    41 |        2/3 |
+| the-deserters-camp       | guerrilla-camp        |   4 | annihilation |        2/0 |    49 |        1/4 |
+| sabres-at-the-ford       | millford-crossing     |   4 | annihilation |        2/0 |    27 |        0/3 |
+| the-foragers-quarrel     | orchard-skirmish      |   3 | rout         |        2/0 |    47 |        1/4 |
+| pacify-the-coast-road    | coast-road-ambush     |   3 | rout         |        1/1 |    38 |        2/3 |
+| clear-the-forest-bands   | blackwood-picket      |   2 | rout         |        2/0 |    37 |        0/3 |
+| break-the-guerrilla-camp | guerrilla-camp        |   4 | annihilation |        2/0 |    58 |        1/4 |
+| pacify-the-highlands     | highland-pass         |   4 | rout         |        2/0 |    13 |        0/3 |
+| clear-the-green-valley   | green-valley-forage   |   3 | capture      |        2/0 |    38 |        0/3 |
+| sweep-the-ridge          | ridge-reconnaissance  |   3 | defend       |        2/0 |    24 |        1/1 |
+| open-the-crossroads      | crossroads-skirmish   |   2 | survive      |        2/0 |    18 |        1/1 |
+
+Played with the **opening** company (level 2, three soldiers) over eight seeds,
+`crossed-sabres` and `open-the-crossroads` now run the full 18 turns: the
+company wins all sixteen runs, losing 0–1 soldiers to enemy fire while breaking
+the rival company (3 losses on every seed) — a contest instead of a walkover.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
   not a verdict; run the headless gauntlet (T130) and playtests, then record any
-  change here. Two measured failures now have their own tasks, both played with
-  the **opening** company (level 2, three soldiers) and the shipped field AI on
-  both sides over eight seeds:
-  - `crossed-sabres` (chapter 2, `survive 6`, recommended level 2) is an
-    **automatic win**: `companyVictory` in exactly six turns with 0–0 casualties
-    on all eight seeds. The sides deploy six tiles apart on a level junction and
-    the hostile company never advances — a policy gap, not a number (**T216**).
+  change here. One measured failure still has its own task, played with the
+  **opening** company (level 2, three soldiers) and the shipped field AI on both
+  sides over eight seeds:
   - `take-the-mill` (chapter 2, `annihilation`, recommended level 4) is a
-    **guaranteed defeat**: `companyDefeat` on all eight seeds in 20–26 turns with
-    the enemy losing nobody while all three company soldiers fall (**T217**).
+    **guaranteed defeat** on the opening company in 20–26 turns with the enemy
+    losing nobody while all three company soldiers fall (**T217**).
 - **FFTA's own MP regeneration is still undocumented.** `MP_(stat).md`'s FFTA
   section remains a stub, so D20 is ours; revisit if the reference expands.
 - **Content breadth.** Formula decisions do not fix the thin campaign data
