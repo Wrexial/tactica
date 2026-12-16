@@ -426,7 +426,10 @@ const BATTLE_MAP_DATA = {
     // possible; a threshold above the garrison would make the objective
     // unsatisfiable (pinned by a test).
     objective: { kind: "rout", defeated: 4 },
-    recommendedLevel: 3,
+    // T227 — the raiders' pass-sniper and guerrilla outfight a level-3 company:
+    // measured over eight seeds the baseline company loses 7/8 at level 3 and
+    // wins 8/8 at level 4, so that is where the hint belongs.
+    recommendedLevel: 4,
     contractId: "pacify-the-coast-road",
   },
 

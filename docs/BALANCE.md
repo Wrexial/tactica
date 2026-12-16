@@ -889,19 +889,39 @@ The campaign table records the recommended-level split as **2/0, 44 turns,
 have reached by chapter 2, so the Mess keeps posting it as ordinary work at its
 recommended level 4.
 
+## D44 — The coast road is a level-4 posting (T227)
+
+T168 left `pacify-the-coast-road` as the sweep's one 1–1 split and flagged it for
+a re-check. `the-roadside-ambush` shares the same `coast-road-ambush` board and
+order of battle (line deserter, blackwood guerrilla, pass sniper, town levy;
+`rout 4`), so both postings were measured over eight seeds with the
+campaign-baseline company:
+
+| company level | wins | note |
+| --- | ---: | --- |
+| 2 | 0/8 | wiped on every seed |
+| 3 (was recommended) | 1/8 | the sweep's 1–1 was two lucky fixed seeds |
+| 4 (now recommended) | 8/8 | 0–1 soldiers lost, 4 raiders broken |
+
+The raiders' pass sniper and guerrilla outfight a level-3 line, so level 3 was
+one below the contest — the rule T167 set ("`recommendedLevel` reflects the
+level at which that action is a contest"). The board now recommends **level
+4**; the campaign sweep reads **2/0, 41 turns, 0/4** for `the-roadside-ambush`
+and **2/0, 37 turns, 0/4** for `pacify-the-coast-road` at the two fixed seeds.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
   not a verdict; run the headless gauntlet (T130) and playtests, then record any
-  change here. Both measured failures from the Phase-38 sweep are resolved:
-  the clocked boards are contests (**D42**) and `take-the-mill` is retuned to
-  its recommended level (**D43**).
+  change here. Every measured defect from the Phase-38 sweep is closed: the
+  clocked boards are contests (**D42**), `take-the-mill` is retuned to its
+  recommended level (**D43**) and the coast road's hint is raised to the level
+  it is fought at (**D44**).
 - **FFTA's own MP regeneration is still undocumented.** `MP_(stat).md`'s FFTA
   section remains a stub, so D20 is ours; revisit if the reference expands.
 - **Content breadth.** Formula decisions do not fix the thin campaign data
-  (contracts, maps, enemies); that is future content work, not balance.
+  (contracts, maps, enemies); that is content work, not balance (T228).
 - **Campaign action balance.** T165's table is the "before"; T166 fixed the
-  defend orientation, T167 the stat scale and T168 the two misleading hints.
-  `pacify-the-coast-road` remains a 1–1 split; re-check it if the coastline
-  garrison changes.
+  defend orientation, T167 the stat scale, T168 the two misleading hints and
+  T227 the last 1–1 split. Re-run the sweep whenever a garrison changes.
 

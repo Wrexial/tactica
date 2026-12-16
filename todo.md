@@ -2959,6 +2959,38 @@ drifted from the build. Fixed against the shipped UI:
 
 ---
 
+## Phase 43 — The open questions
+
+Two items are left in `docs/BALANCE.md`'s research list: the coastline posting that
+still splits its seeds 1–1, and the thin late-campaign content (chapters 6–9
+field two, one, one and one contract between them).
+
+### T227 — Settle the coast road's level
+- status: done
+- deps: [T168]
+- files: src/data/maps/battleMaps.ts, docs/BALANCE.md
+- verify: npm run test -- --run tests/unit/campaignBaseline.test.ts
+- done: `the-roadside-ambush` and `pacify-the-coast-road` (shared `coast-road-ambush` board) stop splitting 1–1 at their advertised level: the board's recommended level matches the level at which the action is a contest, and the campaign table records the measured split.
+
+`docs/BALANCE.md`'s campaign-balance note flagged `pacify-the-coast-road` as the
+last 1–1 split in the sweep, and `the-roadside-ambush` shares the same board and
+garrison. Over eight seeds at the recommended level 3 it was no split at all —
+the baseline company lost **seven of eight** — while at level 4 it wins all
+eight, losing 0–1 soldiers while breaking the four raiders. The hint was one
+level below the contest, which is the rule T167 set for every map, so
+`coast-road-ambush` now recommends **level 4** (**D44**). The campaign sweep
+reads **2/0, 41 turns, 0/4** for `the-roadside-ambush` and **2/0, 37 turns,
+0/4** for `pacify-the-coast-road`.
+
+### T228 — Give the late war more work
+- status: todo
+- deps: [T227]
+- files: src/data/maps/, src/data/enemies/, src/data/contracts/, src/data/maps/battleMaps.ts, tests/unit/, docs/BALANCE.md
+- verify: npm run test -- --run tests/unit/content.test.ts tests/unit/campaignBaseline.test.ts
+- done: The late campaign is less thin: at least one new authored battle map, one or two new irregular troops, and new postings posted in chapters 5–7 (using the new board and existing ones), all validated and resolving headlessly in the campaign sweep.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**
