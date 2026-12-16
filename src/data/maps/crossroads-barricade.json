@@ -1,0 +1,54 @@
+{
+  "id": "crossroads-barricade",
+  "name": "The Barricaded Road",
+  "description": "A village street where the post road narrows between walls and stacked carts. The garrison has barricaded the eastern end and means to hold it.",
+  "flavour": "A barricade is an argument made of carts, and it is answered with powder.",
+  "locationId": "the-crossroads",
+  "width": 12,
+  "height": 8,
+  "layout": [
+    "..%%...###..",
+    "..%%..####..",
+    "......W##W..",
+    "============",
+    "......W##W..",
+    "..%%..####..",
+    "..%%...###..",
+    "............"
+  ],
+  "elevation": [
+    "000110011000",
+    "000110111100",
+    "000110011000",
+    "000000000000",
+    "000110011000",
+    "000110111100",
+    "000110011000",
+    "000000000000"
+  ],
+  "deployment": [
+    {
+      "side": "company",
+      "tiles": [
+        { "x": 0, "y": 3 },
+        { "x": 1, "y": 3 },
+        { "x": 2, "y": 3 },
+        { "x": 1, "y": 2 },
+        { "x": 1, "y": 4 }
+      ]
+    },
+    {
+      "side": "enemy",
+      "tiles": [
+        { "x": 10, "y": 3 },
+        { "x": 11, "y": 3 },
+        { "x": 9, "y": 3 },
+        { "x": 10, "y": 2 },
+        { "x": 10, "y": 4 },
+        { "x": 11, "y": 2 }
+      ]
+    }
+  ],
+  "objective": { "kind": "annihilation" },
+  "recommendedLevel": 6
+}

@@ -124,4 +124,17 @@ export const SKIRMISH_CONTRACTS = parseContracts({
     reward: { crowns: 320, ap: 20, experience: 18, itemIds: ["haversack"] },
     chapter: 2,
   },
+  "pickets-at-the-pass": {
+    mapId: "highland-pass",
+    name: "Pickets at the Pass",
+    description:
+      "Partisan pickets watch the highland track and shoot at anything that moves on it; clear them out.",
+    flavour: "In the highlands nobody is coming to help, and both sides know it.",
+    kind: "skirmish",
+    fee: 140,
+    requires: [{ kind: "unit", count: 4 }],
+    reward: { crowns: 820, ap: 45, experience: 35, honours: 1, itemIds: ["slouch-hat"] },
+    regionId: "the-highlands",
+    chapter: 5,
+  },
 });

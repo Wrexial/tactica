@@ -223,6 +223,19 @@ export const ORDERS_OF_BATTLE: Readonly<Partial<Record<BattleMapKey, OrderOfBatt
     ],
   },
 
+  /* ----- The Crossroads: the barricaded road ----------------------------- */
+
+  "crossroads-barricade": {
+    mapId: "crossroads-barricade",
+    units: [
+      { enemyId: "veteran-serjeant", level: 5, at: { x: 10, y: 3 } },
+      { enemyId: "deserter-grenadiers", level: 5, at: { x: 11, y: 3 } },
+      { enemyId: "deserter-grenadiers", level: 5, at: { x: 9, y: 3 } },
+      { enemyId: "hedgerow-pickets", level: 5, at: { x: 10, y: 2 } },
+      { enemyId: "hedgerow-pickets", level: 5, at: { x: 10, y: 4 } },
+    ],
+  },
+
   /* ----- The Millford (shared by two actions) ---------------------------- */
 
   "millford-crossing": {

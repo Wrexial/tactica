@@ -92,4 +92,25 @@ export const IRREGULARS = parseEnemies({
     exp: 20,
     ap: 6,
   },
+
+  "hedgerow-pickets": {
+    name: "Hedgerow Pickets",
+    description:
+      "Local marksmen who know every gap in the hedges and every ditch that leads behind a column.",
+    flavour: "A picket does not hold ground. It makes the ground cost more than it is worth.",
+    family: "guerrilla",
+    level: 5,
+    stats: { hp: 52, mp: 10, atk: 32, def: 20, mag: 8, res: 16, spd: 44, move: 5, jump: 2 },
+    affinities: { dark: "weak" },
+    abilities: ["ambush-fire", "concealed-approach", "slip-away"],
+    drops: [
+      { itemId: "light-carbine", weight: 2 },
+      { itemId: "slouch-hat", weight: 2 },
+      { itemId: "powder-flask", weight: 1 },
+    ],
+    capturable: true,
+    aiProfile: "skirmisher",
+    exp: 42,
+    ap: 13,
+  },
 } as const);

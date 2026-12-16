@@ -137,4 +137,20 @@ export const DETACHMENT_CONTRACTS = parseContracts({
     regionId: "the-highlands",
     chapter: 5,
   },
+  "salvage-the-wagons": {
+    name: "Salvage the Wagons",
+    description:
+      "The wrecked barricade left good timber and powder in it; a working party strips it over four days.",
+    flavour: "Nothing an army leaves behind is ever truly finished with.",
+    kind: "detachment",
+    fee: 110,
+    duration: 4,
+    requires: [
+      { kind: "post", id: "engineer" },
+      { kind: "unit", count: 3 },
+    ],
+    reward: { crowns: 620, ap: 60, experience: 40, honours: 1, itemIds: ["sappers-tools"] },
+    regionId: "crossroads",
+    chapter: 7,
+  },
 });

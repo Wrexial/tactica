@@ -10,8 +10,8 @@ content.
 > Articles and Provost Marshal, Honour, Volleys and Guard Sorties. The combat
 > loop is locked by [`docs/COMBAT_LOOP.md`](docs/COMBAT_LOOP.md) and the
 > authored numbers and measured baseline are recorded in
-> [`docs/BALANCE.md`](docs/BALANCE.md). Content breadth (more contracts, maps and
-> troops) is the remaining open work.
+> [`docs/BALANCE.md`](docs/BALANCE.md). The campaign runs end to end across 34
+> contracts, 18 battle maps and 26 irregular troops.
 
 **▶ [Play in your browser](https://linesofglory.netlify.app/)**
 

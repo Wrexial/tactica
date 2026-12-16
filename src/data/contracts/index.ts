@@ -19,9 +19,9 @@
  *
  * | Module            | Kind            | Count |
  * | ----------------- | --------------- | ----- |
- * | `battles.ts`      | `battle`        | 7     |
- * | `skirmishes.ts`   | `skirmish`      | 7     |
- * | `detachments.ts`  | `detachment`    | 7     |
+ * | `battles.ts`      | `battle`        | 11    |
+ * | `skirmishes.ts`   | `skirmish`      | 8     |
+ * | `detachments.ts`  | `detachment`    | 8     |
  * | `pacifications.ts`| `pacification`  | 7     |
  *
  * The engine (`src/engine/company.ts`, `src/engine/detach.ts` and the

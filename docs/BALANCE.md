@@ -909,6 +909,33 @@ level at which that action is a contest"). The board now recommends **level
 4**; the campaign sweep reads **2/0, 41 turns, 0/4** for `the-roadside-ambush`
 and **2/0, 37 turns, 0/4** for `pacify-the-coast-road` at the two fixed seeds.
 
+## D45 — More work for the late war (T228)
+
+Chapters 6–9 fielded two, one, one and one contract between them, so the last
+third of the campaign had almost nothing to do but the story spine. A board, two
+troops and three postings join the board:
+
+- **`crossroads-barricade`** — a 12×8 village street board in the Crossroads
+  (`annihilation`, recommended level 6), with five company deployment tiles and
+  six for the garrison.
+- **`deserter-grenadiers`** (militia, level 5) and **`hedgerow-pickets`**
+  (guerrilla, level 5) — two late-war irregulars who hold it.
+- **Storm the Barricade** — a chapter-6 battle on the new board (fee 300;
+  requires a Grenadier post and five soldiers; pays 1650 Crowns / 85 Drill /
+  60 XP / 2 Honours / a grenadier broadsword).
+- **Pickets at the Pass** — a chapter-5 skirmish on the Highland Pass (fee 140;
+  it joins the two highland postings; pays 820 Crowns / 45 Drill / 35 XP /
+  1 Honour / a slouch hat).
+- **Salvage the Wagons** — a chapter-7 four-day detachment in the Crossroads
+  (fee 110; requires an Engineer and three soldiers).
+
+Measured in the campaign sweep (two fixed seeds, field AI on both sides):
+`storm-the-barricade` resolves **2/0** in 89 turns with 0/5 losses and
+`pickets-at-the-pass` **2/0** in 13 turns with 0/3 losses. Over eight seeds the
+barricade is won 8/8 at level 4 (1–2 soldiers lost), level 5 (0–2) and level 6
+(0), and the pass 8/8 at every level from 4 to 6. The campaign now fields **34
+contracts** (26 combat, 8 detachments) across 18 boards and 26 troops.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
@@ -920,7 +947,8 @@ and **2/0, 37 turns, 0/4** for `pacify-the-coast-road` at the two fixed seeds.
 - **FFTA's own MP regeneration is still undocumented.** `MP_(stat).md`'s FFTA
   section remains a stub, so D20 is ours; revisit if the reference expands.
 - **Content breadth.** Formula decisions do not fix the thin campaign data
-  (contracts, maps, enemies); that is content work, not balance (T228).
+  (contracts, maps, enemies). T228 added a late-war board, two troops and three
+  postings; chapters 8–9 remain the spine's single beats by design.
 - **Campaign action balance.** T165's table is the "before"; T166 fixed the
   defend orientation, T167 the stat scale, T168 the two misleading hints and
   T227 the last 1–1 split. Re-run the sweep whenever a garrison changes.

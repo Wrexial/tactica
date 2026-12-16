@@ -109,7 +109,7 @@ const LOCATION_DATA = {
     flavour: "No war is so bitter as the one between two men who both need the same purse.",
     regionId: "crossroads",
     terrain: "road",
-    battleMapIds: ["crossroads-skirmish"],
+    battleMapIds: ["crossroads-skirmish", "crossroads-barricade"],
   },
   "the-coast-road": {
     name: "The Coast Road",

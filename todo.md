@@ -2983,11 +2983,32 @@ reads **2/0, 41 turns, 0/4** for `the-roadside-ambush` and **2/0, 37 turns,
 0/4** for `pacify-the-coast-road`.
 
 ### T228 — Give the late war more work
-- status: todo
+- status: done
 - deps: [T227]
-- files: src/data/maps/, src/data/enemies/, src/data/contracts/, src/data/maps/battleMaps.ts, tests/unit/, docs/BALANCE.md
+- files: src/data/maps/crossroads-barricade.json, src/data/maps/battleMaps.ts, src/data/maps/locations.ts, src/data/enemies/militia.ts, src/data/enemies/irregulars.ts, src/data/enemies/ordersOfBattle.ts, src/data/contracts/battles.ts, src/data/contracts/skirmishes.ts, src/data/contracts/detachments.ts, src/data/contracts/index.ts, tests/unit/contracts.test.ts, docs/BALANCE.md
 - verify: npm run test -- --run tests/unit/content.test.ts tests/unit/campaignBaseline.test.ts
 - done: The late campaign is less thin: at least one new authored battle map, one or two new irregular troops, and new postings posted in chapters 5–7 (using the new board and existing ones), all validated and resolving headlessly in the campaign sweep.
+
+Chapters 6–9 fielded two, one, one and one contract between them. Added:
+
+- **`crossroads-barricade`** — a 12×8 village-street board in the Crossroads
+  (annihilation, recommended level 6, elevation 0–1) hung off the existing
+  `the-crossroads` location so no new region or marker is needed.
+- **`deserter-grenadiers`** (militia, level 5) and **`hedgerow-pickets`**
+  (guerrilla, level 5) — two late-war irregulars with authored abilities, kit
+  drops and AI profiles, holding the new board's six-tile garrison.
+- **Storm the Barricade** — chapter-6 battle on the new board (Grenadier + 5
+  units; 1650 Crowns / 85 Drill / 60 XP / 2 Honours / grenadier broadsword).
+- **Pickets at the Pass** — chapter-5 skirmish on the Highland Pass (4 units;
+  820 Crowns / 45 Drill / 35 XP / 1 Honour / slouch hat).
+- **Salvage the Wagons** — chapter-7 four-day detachment in the Crossroads
+  (Engineer + 3 units; 620 Crowns / 60 Drill / 40 XP / 1 Honour / sappers' tools).
+
+Measured in the sweep (**D45**): `storm-the-barricade` **2/0**, 89 turns,
+0/5 losses; `pickets-at-the-pass` **2/0**, 13 turns, 0/3 losses. Over eight
+seeds the barricade wins 8/8 at levels 4–6 and the pass 8/8 at 4–6. The campaign
+now fields 34 contracts (26 combat, 8 detachments), 18 battle maps and 26
+troops; `content.test.ts` and the whole data/cross-reference gate stay green.
 
 ---
 

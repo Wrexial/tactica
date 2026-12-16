@@ -47,6 +47,7 @@
 import type { z } from "zod";
 
 import churchyardStandJson from "./churchyard-stand.json";
+import crossroadsBarricadeJson from "./crossroads-barricade.json";
 import duelAtDawnJson from "./duel-at-dawn.json";
 import farmhouseAssaultJson from "./farmhouse-assault.json";
 import greenValleyForageJson from "./green-valley-forage.json";
@@ -85,6 +86,7 @@ export const BATTLE_MAP_KEYS = [
   "sunken-lane",
   "churchyard-stand",
   "headquarters-raid",
+  "crossroads-barricade",
 ] as const;
 
 /** The stable id of every authored battle map. */
@@ -114,6 +116,7 @@ export const JSON_BATTLE_MAP_KEYS = [
   "sunken-lane",
   "churchyard-stand",
   "headquarters-raid",
+  "crossroads-barricade",
 ] as const;
 
 /** The stable id of a JSON-authored battle map. */
@@ -152,6 +155,7 @@ const JSON_BATTLE_MAP_DATA: Record<JsonBattleMapKey, BattleMapData> = {
   "sunken-lane": parseJsonBattleMap("sunken-lane", sunkenLaneJson),
   "churchyard-stand": parseJsonBattleMap("churchyard-stand", churchyardStandJson),
   "headquarters-raid": parseJsonBattleMap("headquarters-raid", headquartersRaidJson),
+  "crossroads-barricade": parseJsonBattleMap("crossroads-barricade", crossroadsBarricadeJson),
 };
 
 /**

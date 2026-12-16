@@ -93,4 +93,26 @@ export const MILITIA = parseEnemies({
     exp: 26,
     ap: 8,
   },
+
+  "deserter-grenadiers": {
+    name: "Deserter Grenadiers",
+    description:
+      "Grenadiers who walked away from the colours with their bearskins, their drill and their muskets.",
+    flavour: "They still form up when the drum beats; nobody has told them the drum is ours now.",
+    family: "militia",
+    level: 5,
+    stats: { hp: 70, mp: 12, atk: 38, def: 28, mag: 10, res: 20, spd: 38, move: 4, jump: 2 },
+    element: "lightning",
+    affinities: { dark: "weak", fire: "resist" },
+    abilities: ["heavy-volley", "bayonet-charge", "ground-the-arms"],
+    drops: [
+      { itemId: "potsdam-musket", weight: 2 },
+      { itemId: "grenadier-coat", weight: 1 },
+      { itemId: "bearskin", weight: 1 },
+    ],
+    capturable: true,
+    aiProfile: "aggressive",
+    exp: 44,
+    ap: 14,
+  },
 } as const);

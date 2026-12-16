@@ -158,8 +158,9 @@ describe("contracts — lookups and filters (T070)", () => {
       "the-deserters-camp",
       "sabres-at-the-ford",
       "the-foragers-quarrel",
+      "pickets-at-the-pass",
     ]);
-    expect(contractsOfKind("detachment")).toHaveLength(7);
+    expect(contractsOfKind("detachment")).toHaveLength(8);
   });
 
   it("filters by region in canonical order", () => {

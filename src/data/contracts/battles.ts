@@ -184,4 +184,26 @@ export const BATTLE_CONTRACTS = parseContracts({
     regionId: "the-highlands",
     chapter: 5,
   },
+  "storm-the-barricade": {
+    mapId: "crossroads-barricade",
+    name: "Storm the Barricade",
+    description:
+      "The enemy has barricaded the road out of the crossroads; a grenadier party must carry the carts and open the way.",
+    flavour: "A barricade is an argument made of carts, and it is answered with powder.",
+    kind: "battle",
+    fee: 300,
+    requires: [
+      { kind: "post", id: "grenadier" },
+      { kind: "unit", count: 5 },
+    ],
+    reward: {
+      crowns: 1650,
+      ap: 85,
+      experience: 60,
+      honours: 2,
+      itemIds: ["grenadier-broadsword"],
+    },
+    regionId: "crossroads",
+    chapter: 6,
+  },
 });
