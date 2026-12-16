@@ -4497,3 +4497,70 @@ body {
 .depot-item-name {
   cursor: help;
 }
+
+/* T225 — the recruiting office: the authored reservists the company can sign,
+   under the roll and the soldier sheet. */
+.recruiting-office {
+  margin-top: 16px;
+  padding: 14px 16px 12px;
+  background: var(--card);
+  border: 1px solid var(--line);
+  border-radius: 10px;
+}
+
+.recruiting-office h3 {
+  margin: 0 0 2px;
+  font-family: Georgia, "Times New Roman", serif;
+}
+
+.recruiting-office .muted {
+  margin: 0;
+}
+
+.recruiting-offers {
+  display: grid;
+  gap: 8px;
+  margin: 12px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.recruiting-offer {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+  padding: 10px 12px;
+  background: var(--parchment);
+  border: 1px solid var(--line);
+  border-radius: 8px;
+}
+
+.recruiting-offer__who {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.recruiting-offer__name {
+  font-weight: 700;
+}
+
+.recruiting-offer__meta,
+.recruiting-offer__fee,
+.recruiting-offer__joined {
+  color: var(--ink-soft);
+  font-size: 12.5px;
+}
+
+.recruiting-offer__terms {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+
+.recruiting-offer__blocker {
+  flex: 1 0 100%;
+}

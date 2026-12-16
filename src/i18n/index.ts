@@ -404,6 +404,18 @@ const en = {
   "menu.kitInstruction": "Kit instruction",
   "menu.noKit": "No kit carried.",
   "menu.noSoldiers": "No soldiers on the roll.",
+  "menu.recruiting.kicker": "Camp · Recruiting office",
+  "menu.recruiting.label": "Recruiting office",
+  "menu.recruiting.blurb":
+    "Reservists waiting to take the colours. Each signs at the company's level for the office's fee.",
+  "menu.recruiting.hire": "Sign on",
+  "menu.recruiting.joined": "Under the colours",
+  "menu.recruiting.fee": "Fee: {crowns}",
+  "menu.recruiting.blocked.insufficient-crowns": "Not enough Crowns.",
+  "menu.recruiting.blocked.roster-full": "The roll is full.",
+  "menu.recruiting.blocked.duplicate-unit": "Already on the roll.",
+  "menu.recruiting.blocked.post-not-available": "This post is not open to their school.",
+  "menu.recruiting.blocked.wrong-region": "The office is not in this region.",
 
   /* ---------------------------------------------------------------------- */
   /* Field Manual (in-game player guide, T171)                              */

@@ -23,6 +23,9 @@ import {
   huntCampaignTreasure,
   marchToRegion,
   placeCampaignMarker,
+  recruitReserve,
+  recruitingOffers,
+  recruitLevelFor,
   tradeKit,
 } from "../../src/app/campaignController";
 import {
@@ -33,12 +36,13 @@ import {
   type CampaignMarker,
 } from "../../src/engine/campaignMap";
 import { buyPriceOf, createDepot, inventoryCount, type Depot } from "../../src/engine/depot";
-import { travelTo, withHonours } from "../../src/engine/company";
+import { travelTo, withHonours, spendCrowns } from "../../src/engine/company";
 import { getContract } from "../../src/data/contracts";
 import {
   asContractId,
   type ContractId,
   asDepotId,
+  asEquipmentId,
   asMapTokenId,
   asPostId,
   asRegionId,
@@ -46,8 +50,9 @@ import {
 } from "../../src/engine/ids";
 import { coord, type Coord } from "../../src/engine/grid";
 import { hashBattleState } from "../../src/engine/serialize";
-import { createPostAssignment } from "../../src/engine/progression/posts";
+import { createPostAssignment, deriveMemberStats } from "../../src/engine/progression/posts";
 import { createUnit } from "../../src/engine/unit";
+import { deserializeCampaign, serializeCampaign } from "../../src/persist/campaign";
 
 describe("startCampaignBattle (T164)", () => {
   it("opens a battle for a contract that names a reused board", () => {
@@ -471,5 +476,87 @@ describe("resuming and restoring a campaign (T200/T201)", () => {
     expect(fresh.battle).toBeNull();
     expect(fresh.save.company.theatre.day).toBe(12);
     expect(fresh.save.company.crowns).toBe(900);
+  });
+});
+
+/* --------------------------------------------------------------------------
+ * T225 — the recruiting office
+ *
+ * The guide promises two reservists "waiting at the recruiting office". The
+ * engine policy (T069) existed; the campaign glue that signs them did not.
+ * ------------------------------------------------------------------------ */
+
+describe("the recruiting office (T225)", () => {
+  it("offers the two authored reservists at the company's level and the office fee", () => {
+    const offers = recruitingOffers(createNewCampaign());
+    expect(offers.map((offer) => offer.id)).toEqual(["unit-voss", "unit-duret"]);
+    for (const offer of offers) {
+      expect(offer.hired).toBe(false);
+      expect(offer.level).toBe(2);
+      expect(offer.fee).toBe(350); // RECRUIT_BASE_FEE 200 + (2 - 1) × 150
+      expect(offer.blockers).toEqual([]);
+    }
+    expect(offers[0].power).toBe("austria");
+    expect(offers[0].postId).toBe("scout");
+  });
+
+  it("signs a reservist with their authored kit, at the company's level, for the fee", () => {
+    const before = createNewCampaign();
+    const after = recruitReserve(before, "unit-voss");
+    expect(after.save.company.roster).toHaveLength(4);
+    expect(after.save.company.crowns).toBe(before.save.company.crowns - 350);
+
+    const member = after.save.company.roster.find(
+      (entry) => entry.unit.id === asUnitId("unit-voss"),
+    );
+    expect(member).toBeDefined();
+    expect(member?.unit.name).toBe("Lt. Voss");
+    expect(member?.unit.power).toBe("austria");
+    expect(member?.unit.level).toBe(2);
+    expect(member?.unit.equipment.weapon).toBe(asEquipmentId("light-carbine"));
+    expect(member?.unit.equipment.accessory).toBe(asEquipmentId("spyglass"));
+    expect(member?.unit.stats).toEqual(deriveMemberStats(member!));
+    expect(member?.unit.hp).toBe(member?.unit.stats.hp);
+    expect(member?.recruitedOnDay).toBe(after.save.company.theatre.day);
+
+    const offers = recruitingOffers(after);
+    expect(offers.find((offer) => offer.id === "unit-voss")?.hired).toBe(true);
+    expect(offers.find((offer) => offer.id === "unit-duret")?.hired).toBe(false);
+  });
+
+  it("refuses a second signing, an unknown reservist and an empty war chest", () => {
+    const once = recruitReserve(createNewCampaign(), "unit-voss");
+    expect(recruitReserve(once, "unit-voss")).toBe(once);
+    expect(recruitReserve(once, "unit-nobody")).toBe(once);
+
+    const broke = createNewCampaign();
+    const drained = {
+      ...broke,
+      save: { ...broke.save, company: spendCrowns(broke.save.company, 800) },
+    };
+    const offer = recruitingOffers(drained).find((entry) => entry.id === "unit-duret");
+    expect(offer?.fee).toBe(350);
+    expect(offer?.blockers).toEqual(["insufficient-crowns"]);
+    expect(recruitReserve(drained, "unit-duret")).toBe(drained);
+  });
+
+  it("keeps the signed soldier in the serialised campaign", () => {
+    const recruited = recruitReserve(createNewCampaign(), "unit-voss");
+    const restored = deserializeCampaign(serializeCampaign(recruited.save));
+    expect(restored.company.roster.map((entry) => entry.unit.id)).toContain(asUnitId("unit-voss"));
+    expect(restored.company.crowns).toBe(recruited.save.company.crowns);
+  });
+
+  it("signs at the floored average of the roster, never below level 1", () => {
+    const base = createNewCampaign().save.company;
+    expect(recruitLevelFor(base)).toBe(2);
+    const mixed = {
+      ...base,
+      roster: base.roster.map((member, index) =>
+        index === 0 ? { ...member, unit: { ...member.unit, level: 5 } } : member,
+      ),
+    };
+    // Levels 5, 2, 2 average to 3.
+    expect(recruitLevelFor(mixed)).toBe(3);
   });
 });

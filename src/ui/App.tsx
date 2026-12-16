@@ -30,6 +30,8 @@ import {
   huntCampaignTreasure,
   marchToRegion,
   placeCampaignMarker,
+  recruitReserve,
+  recruitingOffers,
   tradeKit,
   updateRosterMember,
   dismissCampaignResult,
@@ -1891,6 +1893,8 @@ export function App() {
             concluded={isCampaignConcluded(campaign.save)}
             onClose={() => setView("battle")}
             onCommission={(unitId) => setCampaign((current) => commissionSoldier(current, unitId))}
+            recruitingOffers={recruitingOffers(campaign)}
+            onRecruit={(reserveId) => setCampaign((current) => recruitReserve(current, reserveId))}
             onRosterChange={(member) =>
               setCampaign((current) => updateRosterMember(current, member))
             }

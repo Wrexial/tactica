@@ -2883,6 +2883,67 @@ housekeeping; the sandbox is labelled as development and sits last.
 
 ---
 
+## Phase 42 — Finish what the manual promised
+
+The player guide and the in-game Field Manual promise two reservists "waiting at
+the recruiting office" and describe a camp that T224 re-organised. One of those
+is a real gap: the reservists have authored data (`DEMO_RESERVES`) and the T069
+engine policy, but no screen ever signs them. The other is stale copy — the
+README still says the Articles and Honour are "not yet wired" and the guide
+still lists the pre-T224 flat sidebar (and claims order cards have no order in
+the Orders band, though T184/T190 shipped them).
+
+### T225 — Wire the recruiting office into the camp
+- status: done
+- deps: [T208, T224]
+- files: src/engine/company.ts, src/ui/contractLevel.ts, src/app/campaignController.ts, src/ui/Menus.tsx, src/ui/App.tsx, src/ui/styles.css, src/i18n/index.ts, tests/unit/campaignController.test.ts, tests/e2e/menus.spec.ts
+- verify: npm run test -- --run tests/unit/campaignController.test.ts && npm run test:e2e -- tests/e2e/menus.spec.ts
+- done: The **Company** screen carries a recruiting office offering the two authored reservists: each shows their school, post, joining level and fee, signs for the fee at the company's level with their authored kit when hired, is refused (with the reason) when unaffordable, and the new soldier survives in the autosave and the Field.
+
+The guide told the player that "two more soldiers are waiting at the recruiting
+office" (T208's `DEMO_RESERVES`) and the engine already owned the whole policy
+of T069, but no controller function or screen ever offered them.
+
+- `companyLevel` now lives in `src/engine/company.ts` (the roster's floored
+average), and the Mess's `companyLevelOf` delegates to it so the recommended
+level hint and the recruiting office read one figure.
+- `campaignController` exports `recruitingOffers` and `recruitReserve`
+(plus `recruitLevelFor`): each reservist is offered with their school, post,
+joining level and `recruitFee` at `RECRUIT_BASE_FEE`, with `recruitBlockers`
+spelling out every refusal. Signing adds the member with their authored kit
+through `makeDemoMember`/`deriveMemberStats`, pays the fee from the war chest,
+and writes through to the campaign save, so the autosave carries them.
+- The **Company** screen renders a **Recruiting office** under the roll and the
+soldier sheet: name, school · post · level, fee, a **Sign on** button (disabled
+with the reason beside it when the war chest cannot pay or the roll is full),
+and **Under the colours** once signed. `Menus` now reads the roster prop as the
+single source of truth when a campaign is attached, so a new recruit appears
+without a remount.
+
+Pinned by four controller tests in `tests/unit/campaignController.test.ts` (the
+offer shape and fee, the signed soldier's kit/stats/level, the refusals, the
+serialised save, the floored average) and an e2e in `tests/e2e/menus.spec.ts`
+that hires Lt. Voss, watches the roster go 3 → 4 and the chest 900 → 550, and
+reloads with him still on the roll.
+
+### T226 — Tell the truth in the guide
+- status: todo
+- deps: [T225]
+- files: docs/HOW_TO_PLAY.md, README.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
+- verify: npm run test:e2e -- tests/e2e/guide.spec.ts
+- done: The player guide, README and in-game Field Manual all describe the shipped game: the three-soldier opening, the T224 grouped camp with the soldier sheet's Post/Kit/Drill tabs, the recruiting office, the wired order cards and General Orders, and the current phase/decision state (through D43).
+
+The in-game Field Manual (`guide.*` in `src/i18n/index.ts`), `docs/HOW_TO_PLAY.md`
+and `README.md` still name a "Barracks screen", a flat sidebar, "five soldiers" at
+the opening, order cards and General Orders as "not in the Orders band yet", and
+README's status stops at Phase 27 while claiming the Articles/Honour are not
+wired into live battles. Re-read each against the shipped UI (T224 camp groups,
+T225 recruiting office, T184/T190 live order cards and General Orders, D38's
+three-soldier opening, D42/D43 decisions) and fix every stale claim; extend
+`tests/e2e/guide.spec.ts` to pin the camp and recruiting-office wording.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

@@ -193,3 +193,39 @@ test("a purchase in the Quartermaster spends the campaign's Crowns", async ({ pa
   expect(messBefore).not.toBe(messAfter);
   expect(messAfter).toBe(goldAfter);
 });
+
+/**
+ * T225 — the recruiting office on the Company screen.
+ *
+ * The guide promised two reservists "waiting at the recruiting office" while no
+ * screen ever signed them. The office now offers the authored reserves through
+ * the engine's recruiting policy: hiring pays the fee, joins the soldier with
+ * their kit at the company's level, and the autosave carries them across a
+ * reload.
+ */
+test("signs a reservist at the recruiting office", async ({ page }) => {
+  await expect(page.getByTestId("recruiting-office")).toBeVisible();
+  await expect(page.getByTestId("recruit-offer-unit-voss")).toContainText("Lt. Voss");
+  await expect(page.getByTestId("recruit-offer-unit-duret")).toContainText("Cpl. Duret");
+  await expect(page.getByTestId("recruit-offer-unit-voss-fee")).toContainText("350");
+  await expect(page.getByTestId("menu-summary-crowns")).toHaveText("900 Crowns");
+
+  await page.getByTestId("recruit-unit-voss-hire").click();
+
+  // The roster grows, the war chest pays the fee, and the reservist is marked
+  // under the colours rather than offering a second button.
+  await expect(page.getByTestId("menu-summary-roster")).toHaveText("4 soldiers");
+  await expect(page.getByTestId("menu-summary-crowns")).toHaveText("550 Crowns");
+  await expect(page.getByTestId("recruit-offer-unit-voss-joined")).toBeVisible();
+  await expect(page.getByTestId("recruit-unit-voss-hire")).toHaveCount(0);
+  await page.getByTestId("company-soldier-unit-voss").click();
+  await expect(page.getByTestId("company-selected-name")).toHaveText("Lt. Voss");
+
+  // The autosave carries the recruit across a reload.
+  await page.waitForTimeout(300);
+  await page.goto("/");
+  await expect(page.getByTestId("battle-canvas")).toBeVisible();
+  await openCamp(page, "company");
+  await expect(page.getByTestId("menu-summary-roster")).toHaveText("4 soldiers");
+  await expect(page.getByTestId("company-soldier-unit-voss")).toBeVisible();
+});

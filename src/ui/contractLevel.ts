@@ -14,7 +14,7 @@
 
 import { battleMapFor, isCombatContract } from "../app/battleSetup";
 import type { ContractDef } from "../data/schema";
-import type { Company } from "../engine/company";
+import { companyLevel, type Company } from "../engine/company";
 
 /**
  * The level a contract's battlefield recommends, or `null` when the contract
@@ -30,10 +30,7 @@ export function recommendedLevelOf(contract: ContractDef): number | null {
  * as `0` so every recommended level is "under strength" rather than a crash.
  */
 export function companyLevelOf(company: Company): number {
-  const roster = company.roster;
-  if (roster.length === 0) return 0;
-  const total = roster.reduce((sum, member) => sum + member.unit.level, 0);
-  return Math.floor(total / roster.length);
+  return companyLevel(company);
 }
 
 /** Whether the company is below the contract's recommended level. */

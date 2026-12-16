@@ -72,6 +72,7 @@ import {
   createCompany,
   isCommissioned,
   type Company,
+  type RecruitBlocker,
   type RosterMemberInit,
 } from "../engine/company";
 import { coord } from "../engine/grid";
@@ -105,6 +106,7 @@ import { CampaignMap } from "./CampaignMap";
 import { Saves } from "./Saves";
 import type { ContractDef } from "../data/schema";
 import type { CampaignSave } from "../persist/campaign";
+import type { RecruitingOffer } from "../app/campaignController";
 import type { CampaignMarker } from "../engine/campaignMap";
 import type { Coord } from "../engine/grid";
 import type { RegionId } from "../engine/ids";
@@ -197,6 +199,15 @@ const POWER_LABEL_KEYS: Readonly<Record<PowerKey, MessageKey>> = {
   prussia: "power.prussia",
   russia: "power.russia",
   austria: "power.austria",
+};
+
+/** Why the recruiting office cannot sign a reservist (T225). */
+const RECRUIT_BLOCKER_KEYS: Readonly<Record<RecruitBlocker, MessageKey>> = {
+  "wrong-region": "menu.recruiting.blocked.wrong-region",
+  "roster-full": "menu.recruiting.blocked.roster-full",
+  "duplicate-unit": "menu.recruiting.blocked.duplicate-unit",
+  "insufficient-crowns": "menu.recruiting.blocked.insufficient-crowns",
+  "post-not-available": "menu.recruiting.blocked.post-not-available",
 };
 
 const SLOT_LABEL_KEYS: Readonly<Record<EquipSlot, MessageKey>> = {
@@ -513,6 +524,10 @@ export interface MenusProps {
    * read-only preview.
    */
   readonly onCommission?: (unitId: UnitId) => void;
+  /** The reservists the recruiting office can sign (T225). */
+  readonly recruitingOffers?: readonly RecruitingOffer[];
+  /** Sign a reservist at the recruiting office (T225). */
+  readonly onRecruit?: (reserveId: string) => void;
   /** The campaign's story chapter, for the Mess's gating (T194). */
   readonly chapter?: number;
   /** Whether the story is finished, for the Mess's conclusion banner (T194). */
@@ -617,6 +632,8 @@ function CompanyMenu({
   onCommission,
   onAssignmentChange,
   onEquip,
+  recruitingOffers,
+  onRecruit,
 }: {
   readonly company: Company;
   readonly soldiers: readonly MenuSoldier[];
@@ -632,6 +649,8 @@ function CompanyMenu({
   readonly onCommission?: (unitId: UnitId) => void;
   readonly onAssignmentChange: (assignment: PostAssignment) => void;
   readonly onEquip: (slot: EquipSlot, itemId: EquipmentId | null) => void;
+  readonly recruitingOffers?: readonly RecruitingOffer[];
+  readonly onRecruit?: (reserveId: string) => void;
 }) {
   const { t } = useTranslation();
   const selected = soldiers.find((soldier) => soldier.unit.id === selectedUnitId) ?? soldiers[0];
@@ -818,6 +837,82 @@ function CompanyMenu({
           </div>
         )}
       </div>
+
+      {/* T225 — the reservists the guide promises: authored soldiers (T208)
+          signed through the engine's recruiting-office policy. */}
+      {recruitingOffers !== undefined && recruitingOffers.length > 0 && (
+        <section
+          className="recruiting-office"
+          data-testid="recruiting-office"
+          aria-label={t("menu.recruiting.label")}
+        >
+          <header className="menu-panel__header is-embedded">
+            <p className="kicker">{t("menu.recruiting.kicker")}</p>
+            <h3>{t("menu.recruiting.label")}</h3>
+            <p className="muted">{t("menu.recruiting.blurb")}</p>
+          </header>
+          <ul className="recruiting-offers" data-testid="recruiting-offers">
+            {recruitingOffers.map((offer) => (
+              <li
+                key={offer.id}
+                className="recruiting-offer"
+                data-testid={`recruit-offer-${offer.id}`}
+              >
+                <div className="recruiting-offer__who">
+                  <span className="recruiting-offer__name">{offer.name}</span>
+                  <span className="recruiting-offer__meta">
+                    {t("menu.soldierMeta", {
+                      power: t(POWER_LABEL_KEYS[offer.power]),
+                      post: postLabel(offer.postId),
+                      level: offer.level,
+                    })}
+                  </span>
+                </div>
+                <div className="recruiting-offer__terms">
+                  {offer.hired ? (
+                    <span
+                      className="recruiting-offer__joined"
+                      data-testid={`recruit-offer-${offer.id}-joined`}
+                    >
+                      {t("menu.recruiting.joined")}
+                    </span>
+                  ) : (
+                    <>
+                      <span
+                        className="recruiting-offer__fee"
+                        data-testid={`recruit-offer-${offer.id}-fee`}
+                      >
+                        {t("menu.recruiting.fee", { crowns: crownsLabel(offer.fee, t) })}
+                      </span>
+                      {onRecruit !== undefined && (
+                        <button
+                          type="button"
+                          className="button button--ghost"
+                          data-testid={`recruit-${offer.id}-hire`}
+                          disabled={offer.blockers.length > 0}
+                          onClick={() => onRecruit(offer.id)}
+                        >
+                          {t("menu.recruiting.hire")}
+                        </button>
+                      )}
+                      {offer.blockers.length > 0 && (
+                        <p
+                          className="muted recruiting-offer__blocker"
+                          data-testid={`recruit-offer-${offer.id}-blocker`}
+                        >
+                          {offer.blockers
+                            .map((blocker) => t(RECRUIT_BLOCKER_KEYS[blocker]))
+                            .join(" ")}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </div>
+              </li>
+            ))}
+          </ul>
+        </section>
+      )}
     </section>
   );
 }
@@ -1103,12 +1198,19 @@ export function Menus({
   onTravel,
   onHunt,
   onMarch,
+  recruitingOffers,
+  onRecruit,
 }: MenusProps) {
   const { t } = useTranslation();
-  const [soldiers, setSoldiers] = useState<readonly MenuSoldier[]>(soldiersProp ?? DEMO_SOLDIERS);
+  const previewSoldiers = soldiersProp ?? DEMO_SOLDIERS;
+  const [localSoldiers, setLocalSoldiers] = useState<readonly MenuSoldier[]>(previewSoldiers);
+  // T225 — with a campaign attached the roster prop is the single source of
+  // truth, so a soldier signed at the recruiting office appears at once rather
+  // than waiting for a remount. The preview keeps its own local copy.
+  const soldiers = onRosterChange === undefined ? localSoldiers : previewSoldiers;
   const [screen, setScreen] = useState<MenuScreen>(initialScreen);
   const [selectedUnitId, setSelectedUnitId] = useState<UnitId | null>(
-    (soldiersProp ?? DEMO_SOLDIERS)[0]?.unit.id ?? null,
+    previewSoldiers[0]?.unit.id ?? null,
   );
 
   const selected = soldiers.find((soldier) => soldier.unit.id === selectedUnitId) ?? soldiers[0];
@@ -1124,7 +1226,7 @@ export function Menus({
     const next = soldiers.map((soldier) =>
       soldier.unit.id === unitId ? update(soldier) : soldier,
     );
-    setSoldiers(next);
+    setLocalSoldiers(next);
     if (onRosterChange === undefined) return;
     const edited = next.find((soldier) => soldier.unit.id === unitId);
     if (edited === undefined) return;
@@ -1158,6 +1260,8 @@ export function Menus({
             onSelect={(unitId) => setSelectedUnitId(unitId)}
             onTab={open}
             {...(onCommission === undefined ? {} : { onCommission })}
+            {...(recruitingOffers === undefined ? {} : { recruitingOffers })}
+            {...(onRecruit === undefined ? {} : { onRecruit })}
             onAssignmentChange={(assignment) => {
               if (selected === undefined) return;
               updateSoldier(selected.unit.id, (soldier) => ({ ...soldier, assignment }));

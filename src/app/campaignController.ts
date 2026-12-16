@@ -72,12 +72,23 @@ import {
   type CampaignMarkerInit,
 } from "../engine/campaignMap";
 import {
+  addMember,
   awardCommission,
   commissionBlockers,
+  companyLevel,
   createCompany,
+  createRecruitingOffice,
+  recruitBlockers,
+  recruitFee,
+  RECRUIT_BASE_FEE,
+  RECRUIT_LEVEL_MIN,
+  spendCrowns,
   withRosterMember,
   type Company,
   type CommissionBlocker,
+  type RecruitBlocker,
+  type RecruitingOffice,
+  type RecruitRequest,
   type RosterMemberInit,
 } from "../engine/company";
 import { addToInventory } from "../engine/depot";
@@ -989,6 +1000,106 @@ export function campaignCommissionBlockers(
   unitId: UnitId,
 ): readonly CommissionBlocker[] {
   return commissionBlockers(state.save.company, unitId);
+}
+
+/* --------------------------------------------------------------------------
+ * The recruiting office (T225)
+ * ------------------------------------------------------------------------ */
+
+/** One reservist the recruiting office can sign, with the office's verdict. */
+export interface RecruitingOffer {
+  /** Stable unit id of the reservist (`unit-voss`, …). */
+  readonly id: string;
+  /** Player-facing name. */
+  readonly name: string;
+  /** The great-power school the soldier belongs to. */
+  readonly power: PowerKey;
+  /** The post the soldier signs into. */
+  readonly postId: string;
+  /** Level the soldier joins at (the company's floored average). */
+  readonly level: number;
+  /** Crowns the office charges for this recruit. */
+  readonly fee: number;
+  /** `true` once the reservist is already on the roster. */
+  readonly hired: boolean;
+  /** Why the office cannot sign them right now (empty ⇒ can). */
+  readonly blockers: readonly RecruitBlocker[];
+}
+
+/** The level a reservist signs at: the company's floored average, never below 1. */
+export function recruitLevelFor(company: Company): number {
+  return Math.max(RECRUIT_LEVEL_MIN, companyLevel(company));
+}
+
+/** The office that signs one reservist: their school, where the camp stands, the engine fee. */
+function recruitingOfficeFor(company: Company, spec: DemoRecruit): RecruitingOffice {
+  return createRecruitingOffice({
+    power: spec.power,
+    // The office travels with the camp: wherever the company stands is where a
+    // reservist can take the colours. A company with no region yet signs at home.
+    regionId: company.theatre.regionId ?? asRegionId(DEMO_HOME_REGION),
+    fee: RECRUIT_BASE_FEE,
+  });
+}
+
+function recruitRequestFor(spec: DemoRecruit, level: number): RecruitRequest {
+  return {
+    unitId: asUnitId(spec.id),
+    name: spec.name,
+    postId: asPostId(spec.postId),
+    level,
+  };
+}
+
+/**
+ * The recruiting office's offers for the working company (T225).
+ *
+ * The office stands with the camp (its region is wherever the company currently
+ * is), so a reservist is always on offer; the engine's {@link recruitBlockers}
+ * still decides whether they can sign (roster room, war chest, the school may
+ * hold the post). A reservist already on the roll is returned with `hired: true`
+ * and no blockers so the screen can show them under the colours instead of a
+ * button.
+ */
+export function recruitingOffers(state: CampaignState): readonly RecruitingOffer[] {
+  const company = state.save.company;
+  const level = recruitLevelFor(company);
+  return DEMO_RESERVES.map((spec) => {
+    const office = recruitingOfficeFor(company, spec);
+    const request = recruitRequestFor(spec, level);
+    const hired = company.roster.some((member) => member.unit.id === request.unitId);
+    return {
+      id: spec.id,
+      name: spec.name,
+      power: spec.power,
+      postId: spec.postId,
+      level,
+      fee: recruitFee(office, level),
+      hired,
+      blockers: hired ? [] : recruitBlockers(company, office, request),
+    };
+  });
+}
+
+/**
+ * Sign a reservist at the recruiting office (T225). Returns the state
+ * unchanged when the office refuses (an unknown id, an already-signed soldier,
+ * a full roster or a war chest that cannot pay the fee) — ask
+ * {@link recruitingOffers} for the reason. The soldier joins with the authored
+ * kit and the same derivation the camp and the Field use, at the company's
+ * level, and the fee is paid from the war chest.
+ */
+export function recruitReserve(state: CampaignState, reserveId: string): CampaignState {
+  const spec = DEMO_RESERVES.find((entry) => entry.id === reserveId);
+  if (spec === undefined) return state;
+  const company = state.save.company;
+  const level = recruitLevelFor(company);
+  const office = recruitingOfficeFor(company, spec);
+  const request = recruitRequestFor(spec, level);
+  if (recruitBlockers(company, office, request).length > 0) return state;
+  const joined = addMember(company, makeDemoMember(spec, level));
+  const paid = spendCrowns(joined, recruitFee(office, level));
+  return { ...state, save: { ...state.save, company: paid } };
 }
 
 /** The {@link BattleController} for the live campaign battle, or `null`. */

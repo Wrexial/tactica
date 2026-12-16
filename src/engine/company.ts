@@ -477,6 +477,19 @@ export function isRosterFull(company: Company): boolean {
   return company.roster.length >= ROSTER_MAX;
 }
 
+/**
+ * The company's level: the floored average of its roster (T169). An empty
+ * roster reads as `0`, so every comparison treats it as under strength. The
+ * Mess's recommended-level hint and the recruiting office both sign soldiers
+ * against this one figure (T225).
+ */
+export function companyLevel(company: Company): number {
+  const roster = company.roster;
+  if (roster.length === 0) return 0;
+  const total = roster.reduce((sum, member) => sum + member.unit.level, 0);
+  return Math.floor(total / roster.length);
+}
+
 /** `true` when the war chest covers `cost` Crowns. */
 export function canAfford(company: Company, cost: number): boolean {
   assertNonNegativeInteger(cost, "cost");
