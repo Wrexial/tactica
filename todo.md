@@ -2927,20 +2927,35 @@ that hires Lt. Voss, watches the roster go 3 → 4 and the chest 900 → 550, an
 reloads with him still on the roll.
 
 ### T226 — Tell the truth in the guide
-- status: todo
+- status: done
 - deps: [T225]
 - files: docs/HOW_TO_PLAY.md, README.md, src/i18n/index.ts, tests/e2e/guide.spec.ts
 - verify: npm run test:e2e -- tests/e2e/guide.spec.ts
 - done: The player guide, README and in-game Field Manual all describe the shipped game: the three-soldier opening, the T224 grouped camp with the soldier sheet's Post/Kit/Drill tabs, the recruiting office, the wired order cards and General Orders, and the current phase/decision state (through D43).
 
-The in-game Field Manual (`guide.*` in `src/i18n/index.ts`), `docs/HOW_TO_PLAY.md`
-and `README.md` still name a "Barracks screen", a flat sidebar, "five soldiers" at
-the opening, order cards and General Orders as "not in the Orders band yet", and
-README's status stops at Phase 27 while claiming the Articles/Honour are not
-wired into live battles. Re-read each against the shipped UI (T224 camp groups,
-T225 recruiting office, T184/T190 live order cards and General Orders, D38's
-three-soldier opening, D42/D43 decisions) and fix every stale claim; extend
-`tests/e2e/guide.spec.ts` to pin the camp and recruiting-office wording.
+The in-game Field Manual (`guide.*`), `docs/HOW_TO_PLAY.md` and `README.md` had
+drifted from the build. Fixed against the shipped UI:
+
+- **Opening:** the quick start now says **three** soldiers (not five), and the
+  recruiting office is named on the **Company** screen (T225).
+- **The camp:** both documents and `guide.shape.body`/`guide.camp.body` describe
+  the T224 groups — **Company** (roll, soldier sheet with **Post / Kit / Drill**
+  tabs, Commission, recruiting office), **The War** (Officers' Mess, Campaign
+  Map, Quartermaster), **Ledger** (Saves) and **Development** (Scenarios) — with
+  Field Manual and Settings as top-level places. The old "Barracks screen" and
+  flat sidebar are gone.
+- **Objectives:** the guide explains that a Survive/Defend turn is one completed
+  Orders Tempo turn (a soldier activation), and that on a clocked board the
+  enemy owes the attack and presses (D42).
+- **Rules that are no longer "not yet":** HOW_TO_PLAY's "What is still
+  rules-only" section is now "Decisions, not gaps": order cards and General
+  Orders are live in the Orders band (T184/T190), Commissions are awarded on the
+  soldier sheet, and only per-action XP/Drill remains a deliberate decision
+  (D30). README no longer claims the Articles/Honour are unwired, its status
+  reads phases 0–41, it describes the campaign-first boot and the grouped camp,
+  and BALANCE's decisions are cited through D43.
+- `tests/e2e/guide.spec.ts` now pins the camp, soldier sheet and recruiting
+  office wording so the copy trips the suite if it drifts again.
 
 ---
 

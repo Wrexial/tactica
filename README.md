@@ -4,13 +4,14 @@ A browser-based, **Napoleonic Wars-era** small-squad tactics RPG, built on the
 core mechanics of *Final Fantasy Tactics Advance* (FFTA) with entirely original
 content.
 
-> **Status:** Phases 0–27 complete (foundation through field AI, elevation, tile
-> inspection, the balance passes, measured baselines, a campaign-wide battle
-> sweep and the campaign's closing beats). The deterministic engine, battle layer, campaign and
-> camp screens are implemented; the combat loop is locked by
-> [`docs/COMBAT_LOOP.md`](docs/COMBAT_LOOP.md) and the authored numbers and
-> measured baseline are recorded in [`docs/BALANCE.md`](docs/BALANCE.md).
-> Content breadth is still being filled in.
+> **Status:** All phases complete (0–41): the deterministic engine, battle
+> layer, campaign loop, the camp screens (company roll and soldier sheet,
+> Officers' Mess, campaign map, Quartermaster, saves, recruiting office), the
+> Articles and Provost Marshal, Honour, Volleys and Guard Sorties. The combat
+> loop is locked by [`docs/COMBAT_LOOP.md`](docs/COMBAT_LOOP.md) and the
+> authored numbers and measured baseline are recorded in
+> [`docs/BALANCE.md`](docs/BALANCE.md). Content breadth (more contracts, maps and
+> troops) is the remaining open work.
 
 **▶ [Play in your browser](https://linesofglory.netlify.app/)**
 
@@ -34,10 +35,10 @@ Everything is grounded — no literal magic; artillery, medicine, signals and
 morale stand in for spells.
 
 The **[player guide](docs/HOW_TO_PLAY.md)** explains what is live in the current
-build: Orders Tempo, Élan and morale, Drill and posts, objectives and the whole
-campaign loop are playable; the Articles/Provost, Honour earned in battle,
-Volleys and Guard Sorties exist as engine modules and tests but are not yet
-wired into live battles (the guide lists them explicitly).
+build: Orders Tempo, Élan and morale, Drill and posts, objectives, the Articles
+and Provost Marshal, Honour, Volleys and Guard Sorties, the recruiting office
+and the whole campaign loop are playable; the guide also names the development
+sandboxes and the few deliberate decisions.
 
 ## How to play
 
@@ -50,10 +51,11 @@ You command a **free company** fighting small, decisive detachment actions.
 Your job is to complete the contract's objective while keeping your soldiers
 (and their careers) alive.
 
-The game opens on a sandbox **Field action**: command your soldiers, then press
-**Resolve** in the Field panel (or **Quick Battle** in the camp) to hand the
-rest of the action to the deterministic AI and see it fought out. Accept a
-contract from the Officers' Mess to begin a persisted campaign.
+The game boots into the **campaign**: the Field shows the company's **briefing**
+(or the first-run Drill Square prompt), every change autosaves, and you take a
+contract from the **Officers' Mess** to fight the next action on the Field. The
+sandbox scenes (Quick Battle, Sandbox Field, Drill Square, lockstep Lobby) live
+under **Scenarios** in the camp's Development group.
 
 ### Controls
 
@@ -112,16 +114,22 @@ abilities bound to your equipment. Mastering abilities unlocks new **posts**
 (roles). A soldier has a **primary post** (stats and look) plus an **attached
 post** (a skillset pulled from any mastered role).
 
-Between battles, open the camp (`M` / **Start**):
+Between battles, open the camp (`M` / **Start**). The sidebar is grouped by what
+you are thinking about:
 
-- **Barracks** — change posts and plan each soldier's role tree.
-- **Officers' Mess** — take **contracts** (battle, skirmish, detachment,
-  pacification) for Crowns and rewards.
-- **Campaign Map** — travel the theatre and place **Campaign Markers**.
-- **Quartermaster** — buy and sell kit (each power's depot gives a discount on
-  its own stores).
-- **Saves** — autosave, multiple slots, and JSON export/import.
-- **Settings** — volume, text speed, damage numbers and more.
+- **Company** — the roll and one soldier's sheet, with **Post / Kit / Drill**
+tabs, the **Commission** footer and the **recruiting office** (the two reservists
+sign at the company's average level for 200 Crowns + 150 per level above 1).
+- **The War** — **Officers' Mess** (take **contracts** — battle, skirmish,
+detachment, pacification — for Crowns and rewards), **Campaign Map** (travel the
+theatre and place **Campaign Markers**) and **Quartermaster** (buy and sell kit;
+each power's depot gives a discount on its own stores).
+- **Ledger** — **Saves**: the rolling autosave, three filing slots and JSON
+export/import.
+- **Development** — **Scenarios**, the sandbox tools.
+
+**Field Manual** and **Settings** (volume, text speed, damage numbers and more)
+sit in the top bar beside the camp.
 
 The campaign advances one day at a time; the Articles of War rotate daily, so
 check the standing orders before every battle.
@@ -165,7 +173,7 @@ address players use.
 | [`agents.md`](agents.md) | Working agreement, architecture, locked theme constraints |
 | [`todo.md`](todo.md) | Task board — parsed by the runner |
 | [`docs/NAPOLEONIC_MAPPING.md`](docs/NAPOLEONIC_MAPPING.md) | Full FFTA → Napoleonic mapping (decisions D0–D15 locked) |
-| [`docs/BALANCE.md`](docs/BALANCE.md) | Authored balance decisions D16–D40, reference status, retune notes and the measured baseline |
+| [`docs/BALANCE.md`](docs/BALANCE.md) | Authored balance decisions D16–D43, reference status, retune notes and the measured baseline |
 | [`docs/COMBAT_LOOP.md`](docs/COMBAT_LOOP.md) | The canonical select → march → order → End Turn loop, as a contract |
 | [`docs/FIELD_HUD.md`](docs/FIELD_HUD.md) | Battle-screen HUD layout and pointer/tooltip contract |
 | [`site/index.html`](site/index.html) | Single-file visual reference of the mapping |

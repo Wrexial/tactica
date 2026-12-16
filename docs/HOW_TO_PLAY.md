@@ -12,7 +12,7 @@ There are **two places**, and a small third for reference:
 | Place | What you do there |
 | ----- | ----------------- |
 | **Field** | The war. Deployed soldiers, Orders Tempo, the Articles, the Provost. With no action in progress it shows your **briefing**: the company's standing and the next step. |
-| **Camp** | The company. Roll and Commissions, barracks and posts, kit, the Drill ledger, the Quartermaster, the Campaign Map, the **Officers' Mess** (contracts), Saves, and the sandbox **Scenarios**. |
+| **Camp** | The company. **Company** (the roll, one soldier's sheet with Post / Kit / Drill tabs, Commissions and the recruiting office), **The War** (Officers' Mess, Campaign Map, Quartermaster), **Ledger** (Saves) and **Development** (the sandbox Scenarios). |
 | **Field Manual** | The in-game quick reference (this document, condensed). **Settings** sits beside it. |
 
 The **loop** is: take a contract at the Mess → fight it on the Field → read the
@@ -23,10 +23,11 @@ grows. Everything else in the camp serves that loop.
 
 | In camp | What it changes |
 | ------- | --------------- |
-| **Post** (barracks) | The soldier's primary post — the stats and the Article facts the Field deploys with |
-| **Kit** (barracks) | What the soldier carries, and so what they field with |
-| **Drill** | Which abilities the soldier commands |
+| **Post** (soldier sheet) | The soldier's primary post — the stats and the Article facts the Field deploys with |
+| **Kit** (soldier sheet) | What the soldier carries, and so what they field with |
+| **Drill** (soldier sheet) | Which abilities the soldier commands |
 | **Commission** | A Regimental Honour spent; that soldier can never be court-martialled |
+| **Recruiting office** | A reservist signed onto the roll for a fee |
 | **Quartermaster** | The war chest and the kit reserve every contract and the Mess read |
 | **Campaign Map** | The theatre: where the company is, what it has charted, the days it spends marching |
 | **Officers' Mess** | The contract ledger and the fee it costs |
@@ -41,13 +42,15 @@ npm run dev     # open the printed local URL
 ```
 
 The game opens on the **Field**, showing the campaign's briefing: *The Greycoats*
-on day 12, 900 Crowns in the war chest, five soldiers, and today's posting. Press
-**To the Officers' Mess**, take a contract, and the Field deploys you onto that
-contract's battle map.
+on day 12, 900 Crowns in the war chest, three soldiers, and today's posting.
+Press **To the Officers' Mess**, take a contract, and the Field deploys you onto
+that contract's battle map.
 
 - **Field** takes you back to the war at any time.
-- **Camp** is one screen with a sidebar: company, barracks, kit, Drill, depot,
-  map, Mess, saves, scenarios.
+- **Camp** is one screen with a grouped sidebar: **Company** (the roll, one
+  soldier's Post / Kit / Drill sheet and the recruiting office), **The War**
+  (Officers' Mess, Campaign Map, Quartermaster), **Ledger** (Saves) and
+  **Development** (Scenarios).
 - **Field Manual** is the quick reference; **Settings** holds volume, text
   speed, damage numbers, colour-blind palette and keybinds.
 
@@ -62,8 +65,9 @@ muskets, on day 12. Everything else is earned.
 - **The company levels from play.** Contracts pay Experience; FFTA's rate is 100
   per level, and the authored rewards carry a fresh company from 2 to about 14 by
   the last chapter. Early chapters pay for breadth, the late ones for depth.
-- **Recruit, don't assume.** Two more soldiers are waiting at the recruiting
-  office (the Barracks screen): you pay a fee and they join at your current level.
+- **Recruit, don't assume.** Two more soldiers are waiting at the **recruiting
+  office** on the Company screen: you pay a fee and they join at your company's
+  floored average level, with their own kit.
 - **Mastery is earned from kit.** Nothing starts mastered, so the branch posts
   (Grenadier, Marksman, …) open only once the parent post's kit has trained enough
   of its abilities.
@@ -261,13 +265,16 @@ Each battle map carries one win condition:
 | --------- | -------- | --------- |
 | **Annihilation** | every enemy is out of action | your company is wiped |
 | **Rout** | N enemies are out of action | your company is wiped |
-| **Survive** | N completed turns | your company is wiped |
+| **Survive** | N completed Orders Tempo turns | your company is wiped |
 | **Capture** | a company soldier stands on the marked tile | your company is wiped |
 | **Defend** | a company soldier holds the marked tile for N turns | an enemy stands on it, or your company is wiped |
 
-The active objective and its progress are shown in the Field panel. Enemy AI
-**plays objectives too** — it will march for the capture point or the defended
-tile, so don't ignore the marker.
+The active objective and its progress are shown in the Field panel. A "turn" in
+a Survive or Defend clock is one **completed Orders Tempo turn** — one soldier's
+activation — so the clock is a count of activations, not rounds. Enemy AI **plays
+objectives too**: it marches for the capture point or the defended tile, and on a
+clocked board the side that owes the attack (the enemy on Survive/Defend) presses
+home instead of digging in. Don't ignore the marker.
 
 ---
 
@@ -308,8 +315,9 @@ across the schools.
   **contract rewards are the source** of both Drill and Experience; the
   action/knockout formulas exist in the engine modules but are not wired into
   the campaign yet.
-- The **Barracks** screen is where you change posts, attach a second skillset
-  and equip learned reactions, traits and volleys.
+- The **Company** screen's **Post** and **Drill** tabs are where you change
+  posts, attach a second skillset and equip learned reactions, traits and
+  volleys; the **Kit** tab swaps equipment.
 
 ### Kit
 
@@ -321,18 +329,25 @@ weapon types it may carry. Kit contributes flat stats on top of growth, and the
 
 ## 7. The camp
 
-Open the camp with **M** / **Start**, or use the top navigation bar.
+Open the camp with **M** / **Start**, or use the top navigation bar. The
+sidebar is grouped by what you are thinking about:
 
-| Screen | What you do there |
-| ------ | ----------------- |
-| **Barracks** | Change primary/attached posts, equip abilities, plan the role tree. |
-| **Officers' Mess** | Take contracts. Each shows fee, requirements, reward, the chapter that posts it, its **recommended level**, and an under-strength note when your company is below it. |
-| **Campaign Map** | Place campaign markers, hunt treasures, march between regions and read the dispatch log. |
-| **Quartermaster** | Buy and sell kit from the depots. |
-| **Saves** | The rolling autosave, three filing slots, and JSON export/import. |
-| **Settings** | Volume, mute, text speed, damage numbers, colour-blind palette and keybinds. |
-| **Skirmish** | The online-style free-company skirmish prototype: match a rival, agree a seed, play the lockstep battle and compare state hashes. |
-| **Drill Square** | The tutorial exercise. |
+| Group | Screens |
+| ----- | ------- |
+| **Company** | The roll, and one soldier's **soldier sheet** with **Post / Kit / Drill** tabs, the **Commission** footer and the **Recruiting office**. |
+| **The War** | **Officers' Mess** (contracts: fee, requirements, reward, chapter, **recommended level**, and an under-strength note when your company is below it); **Campaign Map** (markers, treasures, marching, dispatch log); **Quartermaster** (buy and sell kit from the depots). |
+| **Ledger** | **Saves** (the rolling autosave, three filing slots, JSON export/import). |
+| **Development** | **Scenarios** — the development tools: Quick Battle, Sandbox Field, Drill Square and the lockstep Lobby. Not part of the campaign. |
+
+**Field Manual** and **Settings** (volume, mute, text speed, damage numbers,
+colour-blind palette and keybinds) are top-level places beside the camp, not camp
+screens.
+
+**The recruiting office** sits under the roll on the Company screen. It offers
+the authored reservists with their school, post, joining level and fee; a
+soldier signs at the company's floored average level for
+`200 Crowns + 150 per level above 1`, paid from the war chest, and joins with
+their own kit.
 
 ---
 
@@ -404,6 +419,7 @@ under **Scenarios** so the player's navigation stays about the campaign.
 | Post unlocks | 2 mastered abilities (branch), 3 (deeper) |
 | Honour | capped at 10; awarded by contract rewards |
 | Guard Sortie cost | 10 Honour (see the note below) |
+| Recruiting fee | 200 Crowns + 150 per level above 1; recruits join at the company's floored average level |
 
 ---
 
@@ -499,16 +515,16 @@ The Highlands are lawless ground (FFTA's Jagd). There is no Provost, so:
   **permanently** — there is no recovery between actions;
 - if the company commander falls there, the campaign run is over.
 
-### What is still rules-only
+### Decisions, not gaps
 
-- **Order cards and General Orders** — the rules to strike an Article from the
-  day's posting mid-battle — have data, rules and tests, but no order in the
-  Orders band yet. The Drill Square's sample posting is the closest you can get.
 - **Experience and Drill from individual actions** are computed and tested, but
   this is a **decision rather than a gap**: the campaign pays the contract's
   authored reward, so one action's reward is a single, legible number (D30).
-- **Commissions** are bought in the camp roll (one Regimental Honour) and ride
-  into every action, where the Provost honours them.
+- **Order cards and General Orders** are live in the Orders band: a card costs
+  the soldier's act (a Standing Order posts an Article, a Counter-Order strikes
+  one out) and a General Order is the company's free privilege (T184/T190).
+- **Commissions** are bought on the Company screen's soldier sheet (one
+  Regimental Honour) and ride into every action, where the Provost honours them.
 
 Two things that were on this list are **not** gaps, and no longer appear:
 

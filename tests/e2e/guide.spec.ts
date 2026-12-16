@@ -8,8 +8,10 @@ import { openBattlefield } from "./helpers";
  * The player guide exists as `docs/HOW_TO_PLAY.md`, but the build needs a
  * version that is one tap away while playing. This spec proves the manual is
  * reachable from the navigation bar, renders every section (field, controls,
- * turn, fighting, company, campaign, Honour, the Articles and the shrinking
- * not-yet-wired note), and returns to the battlefield from its close button.
+ * turn, fighting, company, campaign, Honour, the Articles), and returns to the
+ * battlefield from its close button. T226 also pins the camp layout and the
+ * recruiting office the manual describes, so the copy cannot drift from the
+ * shipped screens again without a failure.
  */
 test("opens the Field Manual, shows every section and returns to the field", async ({ page }) => {
   await openBattlefield(page);
@@ -55,6 +57,14 @@ test("opens the Field Manual, shows every section and returns to the field", asy
   await expect(page.getByTestId("guide-section-camp")).toContainText(
     "Nothing in the camp is a preview",
   );
+  // T226 — the manual names the grouped camp, the soldier sheet and the
+  // recruiting office (T224/T225) rather than the old flat sidebar.
+  await expect(page.getByTestId("guide-section-camp")).toContainText("Company screen");
+  await expect(page.getByTestId("guide-section-camp")).toContainText("recruiting office");
+  await expect(page.getByTestId("guide-section-shape")).toContainText("soldier's sheet");
+  await expect(page.getByTestId("guide-section-shape")).toContainText("recruiting office");
+  await expect(page.getByTestId("guide-section-company")).toContainText("recruiting office");
+  await expect(page.getByTestId("guide-section-curve")).toContainText("recruiting office");
   await expect(page.getByTestId("guide-section-generalOrders")).toContainText(
     "General Order is the company",
   );
