@@ -231,6 +231,9 @@ export const ORDERS_OF_BATTLE: Readonly<Partial<Record<BattleMapKey, OrderOfBatt
       { enemyId: "veteran-serjeant", level: 3, at: { x: 8, y: 3 } },
       { enemyId: "line-deserter", level: 3, at: { x: 8, y: 4 } },
       { enemyId: "town-levy", level: 2, at: { x: 7, y: 4 } },
+      // T217 — the rearguard's gun covers the bridge. Without it a level-4
+      // company carried the crossing without losing a soldier.
+      { enemyId: "six-pounder-section", level: 3, at: { x: 9, y: 4 } },
     ],
   },
 

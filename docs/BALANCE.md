@@ -823,7 +823,7 @@ and `tests/unit/campaignBaseline.test.ts` asserts that:
 | break-the-bridge         | sainte-colombe-bridge |   1 | capture      |        2/0 |     8 |        0/0 |
 | storm-the-farmhouse      | farmhouse-assault     |   3 | capture      |        2/0 |   100 |        3/4 |
 | hold-the-redoubt         | redoubt-stand         |   4 | defend       |        2/0 |    30 |        1/2 |
-| take-the-mill            | millford-crossing     |   4 | annihilation |        2/0 |    26 |        0/3 |
+| take-the-mill            | millford-crossing     |   4 | annihilation |        2/0 |    44 |        1/4 |
 | clear-the-orchard        | orchard-skirmish      |   3 | rout         |        2/0 |    41 |        0/4 |
 | silence-the-battery      | churchyard-stand      |   4 | defend       |        2/0 |    54 |        1/1 |
 | clear-the-sunken-lane    | sunken-lane           |   6 | rout         |        2/0 |    63 |        0/3 |
@@ -835,7 +835,7 @@ and `tests/unit/campaignBaseline.test.ts` asserts that:
 | pistols-at-dawn          | duel-at-dawn          |   2 | annihilation |        2/0 |    31 |        1/3 |
 | the-roadside-ambush      | coast-road-ambush     |   3 | rout         |        1/1 |    41 |        2/3 |
 | the-deserters-camp       | guerrilla-camp        |   4 | annihilation |        2/0 |    49 |        1/4 |
-| sabres-at-the-ford       | millford-crossing     |   4 | annihilation |        2/0 |    27 |        0/3 |
+| sabres-at-the-ford       | millford-crossing     |   4 | annihilation |        2/0 |    47 |        1/4 |
 | the-foragers-quarrel     | orchard-skirmish      |   3 | rout         |        2/0 |    47 |        1/4 |
 | pacify-the-coast-road    | coast-road-ambush     |   3 | rout         |        1/1 |    38 |        2/3 |
 | clear-the-forest-bands   | blackwood-picket      |   2 | rout         |        2/0 |    37 |        0/3 |
@@ -850,16 +850,52 @@ Played with the **opening** company (level 2, three soldiers) over eight seeds,
 company wins all sixteen runs, losing 0–1 soldiers to enemy fire while breaking
 the rival company (3 losses on every seed) — a contest instead of a walkover.
 
+## D43 — The chapter-2 mill is held by a rearguard with a gun (T217)
+
+The T217 note measured the **opening** company (level 2, three soldiers) on
+`take-the-mill` over eight seeds and saw it lose every run without killing a
+soul. That reading is no longer true, and two things explain it:
+
+- **D41 (`T221`) gave the opening company its kit.** Before that the demo
+  roster stored (and the field deployed) post growth without the musket's
+  `+8 Steel` or the uniform's `+10 HP`, so the level-2 company fought with
+  `atk 27 / hp 46` instead of `atk 37 / hp 56`. With the kit it splits the old
+  three-troop garrison **4–4** at level 2 and wins **8–8** at level 3.
+- **The posting is gated past level 2 anyway.** `take-the-mill` requires an
+  **Engineer** post and **4 units** (chapter 2); D38 puts the company at level
+  **4–5** by the end of chapter 2. At those levels the old garrison was a
+  walkover: the opening company at level 4 won 8–8 with **zero** losses in
+  14–26 turns, and so did the campaign-baseline company (2/0 in 26 turns, 0/3).
+
+The board was retuned to its advertised level rather than re-priced down: the
+`millford-crossing` enemy zone gains a fourth tile at `{9, 4}` and the order of
+battle adds the rearguard's **six-pounder section** (level 3) behind the line.
+The map is shared with `sabres-at-the-ford` (chapter-3 skirmish), which fields
+the same garrison and remains winnable at its recommended level 4.
+
+Measured after (eight seeds, field AI on both sides):
+
+| company | wins | company losses | enemy losses | turns |
+| --- | ---: | ---: | ---: | ---: |
+| opening, level 2 (not a legal posting: needs Engineer + 4 units) | 3/8 | 1–3 | 0–4 | 65–91 |
+| opening, level 3 | 8/8 | 1–2 | 4 | 67–106 |
+| opening, level 4 (recommended) | 8/8 | 0–2 | 4 | 48–112 |
+| opening, level 5 (D38 chapter-2 arrival) | 8/8 | 0 | 4 | 22–33 |
+| campaign-baseline fixture, level 4 | 8/8 | 0–1 | 4 | 37–59 |
+
+The campaign table records the recommended-level split as **2/0, 44 turns,
+1/4** (company/enemy losses), and `sabres-at-the-ford` as **2/0, 47 turns,
+1/4**. The action is a winnable contest at the level D38 says the company will
+have reached by chapter 2, so the Mess keeps posting it as ordinary work at its
+recommended level 4.
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
   not a verdict; run the headless gauntlet (T130) and playtests, then record any
-  change here. One measured failure still has its own task, played with the
-  **opening** company (level 2, three soldiers) and the shipped field AI on both
-  sides over eight seeds:
-  - `take-the-mill` (chapter 2, `annihilation`, recommended level 4) is a
-    **guaranteed defeat** on the opening company in 20–26 turns with the enemy
-    losing nobody while all three company soldiers fall (**T217**).
+  change here. Both measured failures from the Phase-38 sweep are resolved:
+  the clocked boards are contests (**D42**) and `take-the-mill` is retuned to
+  its recommended level (**D43**).
 - **FFTA's own MP regeneration is still undocumented.** `MP_(stat).md`'s FFTA
   section remains a stub, so D20 is ours; revisit if the reference expands.
 - **Content breadth.** Formula decisions do not fix the thin campaign data

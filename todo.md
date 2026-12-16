@@ -2735,21 +2735,39 @@ one of them; the opening company still wins both crossroads boards on all eight
 seeds, now at the cost of 0–1 soldiers.
 
 ### T217 — Retune the chapter-2 annihilation board
-- status: todo
+- status: done
 - deps: [T208, T209]
-- files: src/data/maps/battleMaps.ts, src/data/enemies/, docs/BALANCE.md, tests/unit/campaignBaseline.test.ts
+- files: src/data/maps/millford-crossing.json, src/data/enemies/ordersOfBattle.ts, tests/unit/battleSetup.test.ts, tests/unit/campaignBaseline.test.ts, docs/BALANCE.md
 - verify: npm run test -- --run tests/unit/campaignBaseline.test.ts
 - done: `take-the-mill` (chapter 2, `annihilation`, recommended level 4) is a winnable action for a company at the level D38 says it will have reached by chapter 2 (4–5), and the baseline table records the measured split; if the answer is that it is meant to be a hard posting, the Mess says so instead of posting it as ordinary work.
 
 Measured on the **opening** company (level 2) with the shipped field AI on both
-sides, eight seeds: `take-the-mill` ends `companyDefeat` on all eight, 20–26 turns,
-with the enemy losing **zero** soldiers while the company loses all three. At
-recommended level 4 the same board resolves (`campaignBaseline`), so either the
-garrison is tuned for a company the curve does not produce by chapter 2, or the
-`recommendedLevel` is not the level the gate should compare.
+sides, eight seeds: `take-the-mill` ended `companyDefeat` on all eight, 20–26
+turns, with the enemy losing **zero** soldiers while the company loses all three.
 
-This is the "tune the baseline" question the research list has carried since
-Phase 18, narrowed to the one posting that measurably fails the curve.
+That reading was stale by the time it was picked up, for two reasons (D43):
+
+- **D41 (`T221`) gave the opening company its kit**, so the level-2 company now
+  fights with its musket's `+8 Steel` and uniform's `+10 HP` (`atk 37 / hp 56`
+  instead of `atk 27 / hp 46`). It splits the old three-troop garrison **4–4**
+  at level 2 and wins **8–8** at level 3.
+- **The posting is gated past level 2 anyway** — it needs an Engineer post and
+  four units, and D38 puts the company at level **4–5** by the end of chapter 2.
+  There the old garrison was a walkover: the opening company at level 4 won 8–8
+  with no losses in 14–26 turns.
+
+So the board was retuned to its advertised level: `millford-crossing` gains a
+fourth enemy deployment tile at `{9, 4}` and the order of battle adds the
+rearguard's **six-pounder section** (level 3) behind the line. The shared
+`sabres-at-the-ford` skirmish gets the same garrison and stays winnable at its
+recommended level 4.
+
+Measured after (eight seeds, field AI both sides): opening level 3 wins 8–8
+(1–2 losses), level 4 wins 8–8 (0–2 losses, 48–112 turns), level 5 wins 8–8
+(no losses, 22–33 turns); the campaign table records **2/0, 44 turns, 1/4** for
+`take-the-mill` and **2/0, 47 turns, 1/4** for `sabres-at-the-ford`. It is a
+winnable contest at the D38 chapter-2 level, so the Mess keeps it as ordinary
+work at recommended level 4.
 
 ---
 

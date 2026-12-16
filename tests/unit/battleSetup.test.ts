@@ -261,7 +261,7 @@ describe("buildBattleFromContract (T118)", () => {
 
     const battle = buildBattleFromContract(SEED, companyOf(3), mill, map as BattleMapDef);
     expect(battle.units.filter((unit) => unit.side === "company")).toHaveLength(3);
-    expect(battle.units.filter((unit) => unit.side === "enemy")).toHaveLength(3);
+    expect(battle.units.filter((unit) => unit.side === "enemy")).toHaveLength(4);
     expect(battle.objective?.objective).toEqual(map?.objective);
   });
 
