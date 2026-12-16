@@ -61,13 +61,17 @@ test("shows an authored ability's description in Quick Battle", async ({ page })
   await openScenario(page, "quick-battle");
   await expect(page.getByTestId("skirmish-battle")).toBeVisible();
 
-  await page.keyboard.press("Enter"); // select Pte. Okafor
+  await page.keyboard.press("Enter"); // select the acting soldier, Sgt. Aubry
   await expect(page.getByTestId("action-menu")).toBeVisible();
 
-  const bubble = page.getByTestId("order-info-aimed-shot");
-  await page.getByTestId("action-aimed-shot").hover();
+  // T229 — the Orders band offers only the acting soldier's own orders: Aubry
+  // (fusilier) has Volley Fire, not the marksman's Aimed Shot.
+  await expect(page.getByTestId("action-aimed-shot")).toHaveCount(0);
+
+  const bubble = page.getByTestId("order-info-volley-fire");
+  await page.getByTestId("action-volley-fire").hover();
   await expect(bubble).toBeVisible();
-  await expect(bubble).toContainText(/place a single ball precisely/i);
+  await expect(bubble).toContainText(/three ranks fire by word of command/i);
 });
 
 test("shows a soldier's stat line from the Orders Tempo tray", async ({ page }) => {

@@ -724,3 +724,35 @@ describe("deployment fields the soldier the camp shows (T221)", () => {
     }
   });
 });
+
+/* --------------------------------------------------------------------------
+ * T229 — every deployed soldier carries their own action loadout
+ * ------------------------------------------------------------------------ */
+
+describe("per-soldier action loadouts (T229)", () => {
+  it("stamps each deployed soldier with the orders their record grants", () => {
+    const contract = CONTRACTS["break-the-bridge"];
+    const map = BATTLE_MAPS["sainte-colombe-bridge"];
+    const battle = buildBattleFromContract(SEED, createDemoCompany(), contract, map);
+
+    const aubry = battle.units.find((unit) => unit.id === asUnitId("unit-aubry"))!;
+    expect(aubry.actionIds).toContain(asAbilityId("bayonet-charge"));
+    expect(aubry.actionIds).toContain(asAbilityId("volley-fire"));
+    expect(aubry.actionIds).toContain(asAbilityId("close-order-drill"));
+    // A fusilier does not get the forager's orders.
+    expect(aubry.actionIds).not.toContain(asAbilityId("pillage"));
+
+    const okafor = battle.units.find((unit) => unit.id === asUnitId("unit-okafor"))!;
+    expect(okafor.actionIds).toContain(asAbilityId("pillage"));
+    expect(okafor.actionIds).not.toContain(asAbilityId("volley-fire"));
+
+    for (const enemy of battle.units.filter((unit) => unit.side === "enemy")) {
+      // Every soldier carries the universal basic attack.
+      expect(enemy.actionIds).toContain(asAbilityId("bayonet-charge"));
+    }
+
+    const provost = battle.units.find(isProvostUnit)!;
+    expect(provost.actionIds).toEqual([]);
+    expect(battle.abilities["bayonet-charge"]).toBeDefined();
+  });
+});

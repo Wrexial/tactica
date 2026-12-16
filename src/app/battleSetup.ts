@@ -61,7 +61,11 @@
  * inspired by the FFTA mission/monster model rather than copied from it.
  */
 
-import { actionAbilitiesForSkillset, findAbility } from "../data/abilities";
+import {
+  actionAbilitiesForSkillset,
+  BASIC_ATTACK_ABILITY_ID,
+  findAbility,
+} from "../data/abilities";
 import { findEnemy, hasOrderOfBattle, orderOfBattleFor } from "../data/enemies";
 import type { OrderOfBattleDef } from "../data/enemies/ordersOfBattle";
 import {
@@ -80,7 +84,7 @@ import { AUXILIARY_POST_ID, DEFAULT_IRREGULAR_POWER } from "../engine/barracks";
 import { createBattle, type BattleState } from "../engine/battle";
 import type { Company, RosterMember } from "../engine/company";
 import { coord, type Coord, type Facing } from "../engine/grid";
-import { asAbilityId, asConditionId, asUnitId } from "../engine/ids";
+import { asAbilityId, asConditionId, asUnitId, type AbilityId } from "../engine/ids";
 import { deriveMemberStats } from "../engine/progression/posts";
 import type { Seed } from "../engine/rng";
 import { createUnit, type Unit } from "../engine/unit";
@@ -308,6 +312,9 @@ function deployCompany(company: Company, tiles: readonly Coord[], focus: Coord):
       mp: stats.mp,
       judgePoints: 0,
       conditions: [],
+      // T229 — the battle catalogue is everyone's union; the soldier may order
+      // only their own chosen skillset's actions plus what they have learned.
+      actionIds: memberActionIds(member),
     });
   });
 
@@ -378,6 +385,7 @@ function deployEnemies(
           drill: 0,
           mastered: true,
         })),
+        actionIds: enemyActionIds(def),
       }),
     );
     defs.push(def);
@@ -414,18 +422,55 @@ function collectActions(abilities: readonly (AbilityDef | undefined)[]): readonl
 function companyActions(members: readonly RosterMember[]): readonly AbilityDef[] {
   const candidates: AbilityDef[] = [];
   for (const member of members) {
-    const skillsetId = member.assignment.actionSkillsetId;
-    if (skillsetId !== null) {
-      candidates.push(...actionAbilitiesForSkillset(skillsetId));
-    }
-    for (const learned of member.unit.abilities) {
-      const ability = findAbility(learned.abilityId);
-      if (ability !== undefined && ability.abilityClass === "action") {
-        candidates.push(ability);
-      }
+    for (const actionId of memberActionIds(member)) {
+      const ability = findAbility(actionId);
+      if (ability !== undefined) candidates.push(ability);
     }
   }
   return collectActions(candidates);
+}
+
+/**
+ * The action abilities a company soldier may order (T229): their chosen action
+ * skillset's actions, any action-class ability they have learned from Drill, and
+ * the universal basic attack. Exported so the deployment and the camp read the
+ * same list.
+ */
+export function memberActionIds(member: RosterMember): AbilityId[] {
+  const ids: AbilityId[] = [];
+  const seen = new Set<string>();
+  const push = (id: string): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    ids.push(asAbilityId(id));
+  };
+  const skillsetId = member.assignment.actionSkillsetId;
+  if (skillsetId !== null) {
+    for (const ability of actionAbilitiesForSkillset(skillsetId)) push(ability.id);
+  }
+  for (const learned of member.unit.abilities) {
+    const ability = findAbility(learned.abilityId);
+    if (ability !== undefined && ability.abilityClass === "action") push(ability.id);
+  }
+  push(BASIC_ATTACK_ABILITY_ID);
+  return ids;
+}
+
+/** The action abilities an irregular's authored kit grants on the field (T229). */
+function enemyActionIds(def: EnemyDef): AbilityId[] {
+  const ids: AbilityId[] = [];
+  const seen = new Set<string>();
+  const push = (id: string): void => {
+    if (seen.has(id)) return;
+    seen.add(id);
+    ids.push(asAbilityId(id));
+  };
+  for (const abilityId of def.abilities) {
+    const ability = findAbility(abilityId);
+    if (ability !== undefined && ability.abilityClass === "action") push(abilityId);
+  }
+  push(BASIC_ATTACK_ABILITY_ID);
+  return ids;
 }
 
 /** Every action-class ability the deployed irregulars bring to the field. */
@@ -680,9 +725,17 @@ export function buildBattleFromContract(
   const companyDeployment = deployCompany(company, companyTiles, companyFocus);
   const enemyDeployment = deployEnemies(orderOfBattleFor(map.id), enemyTiles, enemyFocus);
 
+  // T229 — the basic attack is always in the catalogue, whoever fields it.
+  const basicAttack = findAbility(BASIC_ATTACK_ABILITY_ID);
+  if (basicAttack === undefined) {
+    throw new BattleDeploymentError(
+      `the basic attack "${BASIC_ATTACK_ABILITY_ID}" is not authored`,
+    );
+  }
   const actions = collectActions([
     ...companyActions(companyDeployment.members),
     ...enemyActions(enemyDeployment.defs),
+    basicAttack,
   ]).map(actionSpecFromAbility);
 
   // T177 — the company's C-Ability slot decides which Volleys the battle can

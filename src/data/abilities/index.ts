@@ -160,6 +160,15 @@ export function postActionSet(postId: string): readonly AbilityDef[] {
   return result;
 }
 
+/**
+ * The **basic attack** every soldier may always order (T229): a 0-Élan melee
+ * strike at arm's length. FFTA gives every job a free Attack command; here the
+ * authored `bayonet-charge` fills that role, so a soldier whose post skillset
+ * is all wind-ups or support (or an irregular whose kit is all expensive
+ * tricks) is never left with no way to fight.
+ */
+export const BASIC_ATTACK_ABILITY_ID = "bayonet-charge";
+
 /** Every skillset that owns at least one non-action ability (Reaction/Trait/Volley). */
 export const SHARED_SKILLSET_IDS: readonly string[] = [
   REACTION_SKILLSET,

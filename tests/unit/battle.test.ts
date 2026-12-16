@@ -283,6 +283,36 @@ describe("validateCommand", () => {
     const state = createBattle(1, makeSetup());
     expect(validateCommand(state, wait(state, SLOW))?.reason).toBe("not-your-turn");
   });
+
+  it("refuses an action the soldier was never trained to order (T229)", () => {
+    const units = [
+      makeUnit(FAST, coord(1, 1), {
+        stats: { ...BASE_STATS, spd: 30 },
+        actionIds: [INSTANT_ACTION.id],
+      }),
+      makeUnit(SLOW, coord(3, 2), { stats: { ...BASE_STATS, spd: 10 } }),
+    ];
+    const state = createBattle(1, makeActionSetup([INSTANT_ACTION, SHORT_CHARGE], units));
+    expect(validateCommand(state, actCommand(state, INSTANT_ACTION.id))).toBeNull();
+    expect(validateCommand(state, actCommand(state, SHORT_CHARGE.id))?.reason).toBe(
+      "ability-not-known",
+    );
+
+    // A soldier with no actionIds keeps the whole catalogue (authored fixtures).
+    const open = createBattle(1, makeActionSetup([INSTANT_ACTION, SHORT_CHARGE]));
+    expect(validateCommand(open, actCommand(open, SHORT_CHARGE.id))).toBeNull();
+  });
+
+  it("round-trips a soldier's action loadout through the serialiser (T229)", () => {
+    const units = [
+      makeUnit(FAST, coord(1, 1), { actionIds: [INSTANT_ACTION.id] }),
+      makeUnit(SLOW, coord(3, 2)),
+    ];
+    const state = createBattle(1, makeActionSetup([INSTANT_ACTION], units));
+    const restored = deserializeBattleState(serializeBattleState(state));
+    expect(findUnit(restored, FAST)?.actionIds).toEqual([INSTANT_ACTION.id]);
+    expect(findUnit(restored, SLOW)?.actionIds).toBeUndefined();
+  });
 });
 
 /* --------------------------------------------------------------------------

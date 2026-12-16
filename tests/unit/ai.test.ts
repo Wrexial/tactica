@@ -2074,3 +2074,33 @@ describe("the AI's Honour orders (T181)", () => {
     expect(chooseTurn(battle, ACTOR_ID)).toEqual(chooseTurn(battle, ACTOR_ID));
   });
 });
+
+/* --------------------------------------------------------------------------
+ * T229 — the AI only orders what the soldier actually knows
+ * ------------------------------------------------------------------------ */
+
+describe("action loadouts (T229)", () => {
+  it("never plans an action outside the soldier's own list", () => {
+    const actor = makeUnit(ACTOR_ID, coord(0, 0), "company", ACTOR_STATS, {
+      actionIds: [BAYONET.id],
+    });
+    const foe = makeUnit(WEAK_ID, coord(1, 0), "enemy", ENEMY_STATS);
+    const battle = makeBattle([actor, foe], [MUSKET, BAYONET]);
+    const plan = chooseTurn({ ...battle, currentActorId: actor.id }, actor.id);
+    expect(plan.abilityId).not.toBe(MUSKET.id);
+  });
+
+  it("does not count an exposure the hostile cannot actually order", () => {
+    const actor = makeUnit(ACTOR_ID, coord(0, 0), "company", ACTOR_STATS);
+    const armed = makeUnit(WEAK_ID, coord(5, 0), "enemy", ENEMY_STATS, {
+      actionIds: [BAYONET.id],
+    });
+    const restricted = makeBattle([actor, armed], [MUSKET, BAYONET]);
+    expect(exposureAt(restricted, actor, coord(0, 0))).toBe(0);
+
+    // The same hostile with the whole catalogue in reach threatens the tile.
+    const openFoe = makeUnit(WEAK_ID, coord(5, 0), "enemy", ENEMY_STATS);
+    const open = makeBattle([actor, openFoe], [MUSKET, BAYONET]);
+    expect(exposureAt(open, actor, coord(0, 0))).toBeGreaterThan(0);
+  });
+});

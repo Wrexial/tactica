@@ -3012,6 +3012,52 @@ troops; `content.test.ts` and the whole data/cross-reference gate stay green.
 
 ---
 
+## Phase 44 — Every soldier uses their own orders
+
+A battle's action catalogue is the **union** of everyone's actions: the company's
+chosen skillsets plus the irregulars' kits. Nothing then checked which soldier a
+catalogue entry belonged to, so a fusilier could order a forager's `forage-supplies`
+(both in the Orders band and from the AI), and enemy troops could fire the
+company's own orders. That is a rules bug, not a balance knob (§"Your company":
+a soldier's orders are their chosen skillset plus what they have learned).
+
+### T229 — Give every soldier only the orders they know
+- status: done
+- deps: [T095]
+- files: src/engine/unit.ts, src/engine/battle.ts, src/engine/serialize.ts, src/engine/provost.ts, src/data/abilities/index.ts, src/app/battleSetup.ts, src/app/battleController.ts, src/app/skirmishScenario.ts, src/ai/utility.ts, src/ai/naive.ts, src/data/maps/battleMaps.ts, src/data/maps/redoubt-stand.json, src/i18n/index.ts, tests/unit/unit.test.ts, tests/unit/battle.test.ts, tests/unit/battleSetup.test.ts, tests/unit/battleController.test.ts, tests/unit/ai.test.ts, docs/BALANCE.md, docs/HOW_TO_PLAY.md
+- verify: npm run test -- --run tests/unit/campaignBaseline.test.ts tests/unit/balanceBaseline.test.ts
+- done: A soldier can order only the actions their record grants — a company soldier's chosen action skillset plus learned action abilities, an irregular's authored action list — the engine refuses any other `act` with `ability-not-known`, the Orders band offers only what the selected soldier knows, and the AI (including its exposure forecast) respects the same limit; omitted on fixtures, the old whole-catalogue behaviour stays for scenarios that author it.
+
+Carried an optional `actionIds` on the deployed `Unit` (the campaign roster keeps
+its record; deployment stamps the battle copy): `memberActionIds` reads the
+chosen `actionSkillsetId` + learned action abilities, `enemyActionIds` the
+irregular's authored actions, the Provost `[]`, and the Quick Battle roster its
+listed actions. `validateCommand` gained the `ability-not-known` rejection,
+`actionOptionsFor` filters the Orders band, and `chooseTurn`/`exposureAt`/naive
+AI ignore specs the actor cannot order. `createUnit` validates and dedupes the
+list and the serialiser round-trips it.
+
+Two consequences were measured and fixed (**D46**):
+
+- **Basic attack floor.** Many authored kits had no affordable attack at all
+  (scout hounds' only attack cost 7 with a 4-Élan pool; commanders and signallers
+  were pure support) because the shared catalogue had been supplying the damage.
+  Every soldier now also carries `BASIC_ATTACK_ABILITY_ID = "bayonet-charge"`
+  (0 Élan), FFTA's free Attack command, and it is always in the battle catalogue.
+- **Stale balance re-measured.** `redoubt-stand` defend clock 30 → 40 turns,
+  `blackwood-picket` recommended level 2 → 3 (lvl 2 lost both seeds) and
+  `guerrilla-camp` 4 → 5 (lvl 4 split 1–1). The Quick Battle company fighters
+  got their campaign post kits back (Bouvet grenade-lob/storm-the-breach, Aubry
+  close-order-drill, Okafor mark-the-range, Marchand surgeon kit + snap-shot),
+  restoring a **4–4** split across the eight seeds (it was 0–8 after the rule).
+
+The full 26-contract table is in D46; every posting resolves 2/0 and the six
+clocked boards still show both-side casualties. New tests cover the unit model,
+serialiser round-trip, `ability-not-known`, `actionOptionsFor`, deployment
+loadouts (including the Provost's empty list) and the AI/exposure filter.
+
+---
+
 ## Research & open questions
 
 Resolved decisions are recorded with their reasoning in **`docs/BALANCE.md`**

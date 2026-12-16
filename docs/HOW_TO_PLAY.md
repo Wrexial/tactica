@@ -318,6 +318,8 @@ across the schools.
 - The **Company** screen's **Post** and **Drill** tabs are where you change
   posts, attach a second skillset and equip learned reactions, traits and
   volleys; the **Kit** tab swaps equipment.
+- Every soldier also carries the free **basic attack** (Bayonet Charge, 0 Élan),
+  so a kit of wind-ups or support orders is never left with no way to fight.
 
 ### Kit
 

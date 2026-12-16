@@ -164,6 +164,7 @@ export const BATTLE_REJECTION_REASONS = [
   "unit-out-of-action",
   "unsupported",
   "unknown-ability",
+  "ability-not-known",
   "insufficient-elan",
   "invalid-target",
   "illegal-move",
@@ -902,6 +903,14 @@ export function validateCommand(state: BattleState, command: unknown): BattleRej
       return {
         reason: "unknown-ability",
         message: `this battle has no action "${command.abilityId}"`,
+      };
+    }
+    // T229 — the battle catalogue is the union of everyone's actions; the
+    // soldier may still order only the ones their own record grants.
+    if (unit.actionIds !== undefined && !unit.actionIds.includes(command.abilityId)) {
+      return {
+        reason: "ability-not-known",
+        message: `${unit.name} has not been trained to order "${command.abilityId}"`,
       };
     }
     if (!canAfford(unit, spec)) {

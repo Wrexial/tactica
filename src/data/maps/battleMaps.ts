@@ -271,7 +271,9 @@ const BATTLE_MAP_DATA = {
       },
     ],
     objective: { kind: "rout", defeated: 3 },
-    recommendedLevel: 2,
+    // T229 — the universal basic attack made the pickets bite; measured at
+    // level 2 the baseline company loses both seeds, at level 3 it wins both.
+    recommendedLevel: 3,
     contractId: "clear-the-forest-bands",
   },
 
@@ -327,7 +329,8 @@ const BATTLE_MAP_DATA = {
       },
     ],
     objective: { kind: "annihilation" },
-    recommendedLevel: 4,
+    // T229 — measured at level 4 the camp splits 1–1, at level 5 it is a win.
+    recommendedLevel: 5,
     contractId: "break-the-guerrilla-camp",
   },
 

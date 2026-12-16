@@ -163,6 +163,14 @@ export interface Unit {
   readonly equipment: EquipmentLoadout;
   /** Abilities learned from Drill (T048). */
   readonly abilities: readonly LearnedAbility[];
+  /**
+   * The **action abilities this soldier may order in battle** (T229): the
+   * actions of their chosen skillset plus any action they have learned from
+   * Drill. Stamped on the deployed battle copy (the campaign roster's stored
+   * soldier leaves it unset) and omitted on authored fixtures, where the battle
+   * catalogue itself is the only limit.
+   */
+  readonly actionIds?: readonly AbilityId[];
 }
 
 /**
@@ -187,6 +195,8 @@ export interface UnitInit {
   readonly conditions?: readonly ActiveCondition[];
   readonly equipment?: Partial<EquipmentLoadout>;
   readonly abilities?: readonly LearnedAbility[];
+  /** The action abilities this soldier may order in battle (T229); optional. */
+  readonly actionIds?: readonly AbilityId[];
 }
 
 /* --------------------------------------------------------------------------
@@ -364,6 +374,7 @@ export function createUnit(init: UnitInit): Unit {
 
   const conditions = (init.conditions ?? []).map(validateCondition);
   const abilities = (init.abilities ?? []).map(validateLearnedAbility);
+  const actionIds = init.actionIds === undefined ? undefined : normalizeActionIds(init.actionIds);
 
   return {
     id: init.id,
@@ -382,7 +393,21 @@ export function createUnit(init: UnitInit): Unit {
     conditions,
     equipment: createEquipmentLoadout(init.equipment),
     abilities,
+    ...(actionIds === undefined ? {} : { actionIds }),
   };
+}
+
+/** Validate and deduplicate a unit's allowed action ids, preserving order (T229). */
+function normalizeActionIds(ids: readonly AbilityId[]): readonly AbilityId[] {
+  const seen = new Set<string>();
+  const result: AbilityId[] = [];
+  for (const id of ids) {
+    assertId(id, "unit.actionIds");
+    if (seen.has(id)) continue;
+    seen.add(id);
+    result.push(id);
+  }
+  return result;
 }
 
 /* --------------------------------------------------------------------------

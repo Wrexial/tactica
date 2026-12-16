@@ -218,6 +218,8 @@ export function createProvost(init: ProvostInit): Unit {
     at: init.at,
     ...(init.facing !== undefined ? { facing: init.facing } : {}),
     stats: init.stats ?? PROVOST_STATS,
+    // T229 — the arbiter takes no orders and issues none.
+    actionIds: [],
   });
 }
 

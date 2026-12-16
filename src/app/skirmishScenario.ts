@@ -106,7 +106,7 @@ const COMPANY_ROSTER: readonly PresetFighter[] = [
     stats: { hp: 62, mp: 24, atk: 13, def: 9, mag: 4, res: 6, spd: 35, move: 4, jump: 2 },
     // T178 — the company's C-Ability: a Volley, catalogued apart from the
     // actions so the Honour order is reachable in the preset scene.
-    abilities: ["bayonet-charge", "volley-fire", "massed-volley"],
+    abilities: ["bayonet-charge", "volley-fire", "close-order-drill", "massed-volley"],
   },
   {
     id: "skirmish-bouvet",
@@ -114,7 +114,7 @@ const COMPANY_ROSTER: readonly PresetFighter[] = [
     power: "france",
     postId: "grenadier",
     stats: { hp: 70, mp: 18, atk: 15, def: 10, mag: 3, res: 5, spd: 32, move: 4, jump: 2 },
-    abilities: ["crushing-blow", "bayonet-charge"],
+    abilities: ["crushing-blow", "bayonet-charge", "grenade-lob", "storm-the-breach"],
   },
   {
     id: "skirmish-okafor",
@@ -122,7 +122,7 @@ const COMPANY_ROSTER: readonly PresetFighter[] = [
     power: "britain",
     postId: "marksman",
     stats: { hp: 54, mp: 22, atk: 12, def: 7, mag: 4, res: 6, spd: 34, move: 5, jump: 3 },
-    abilities: ["aimed-shot", "leading-shot"],
+    abilities: ["aimed-shot", "leading-shot", "mark-the-range"],
   },
   {
     id: "skirmish-marchand",
@@ -130,7 +130,14 @@ const COMPANY_ROSTER: readonly PresetFighter[] = [
     power: "france",
     postId: "surgeon",
     stats: { hp: 50, mp: 30, atk: 9, def: 6, mag: 8, res: 8, spd: 33, move: 4, jump: 2 },
-    abilities: ["surgical-dressing", "bayonet-charge"],
+    abilities: [
+      "surgical-dressing",
+      "restore-the-wounded",
+      "revive-casualty",
+      "cleanse-ailment",
+      "bayonet-charge",
+      "snap-shot",
+    ],
   },
 ];
 
@@ -228,6 +235,8 @@ function buildFighter(fighter: PresetFighter, at: Coord, side: UnitSide, facing:
       drill: 0,
       mastered: true,
     })),
+    // T229 — the preset fighter orders only the actions it was authored with.
+    actionIds: fighter.abilities.map((abilityId) => asAbilityId(abilityId)),
   });
 }
 

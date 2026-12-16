@@ -380,3 +380,28 @@ describe("immutable updates", () => {
     ]);
   });
 });
+
+/* --------------------------------------------------------------------------
+ * T229 — the action loadout a soldier carries into battle
+ * ------------------------------------------------------------------------ */
+
+describe("createUnit — action loadout (T229)", () => {
+  it("keeps the action ids it is given, dropping duplicates in order", () => {
+    const unit = createUnit({
+      ...baseInit(),
+      actionIds: [
+        asAbilityId("bayonet-charge"),
+        asAbilityId("volley-fire"),
+        asAbilityId("bayonet-charge"),
+      ],
+    });
+    expect(unit.actionIds).toEqual([asAbilityId("bayonet-charge"), asAbilityId("volley-fire")]);
+    expect(JSON.parse(JSON.stringify(unit)).actionIds).toEqual(unit.actionIds);
+  });
+
+  it("leaves the field absent when omitted and rejects a blank id", () => {
+    const unit = createUnit(baseInit());
+    expect("actionIds" in unit).toBe(false);
+    expect(() => createUnit({ ...baseInit(), actionIds: [asAbilityId("")] })).toThrow(/actionIds/);
+  });
+});

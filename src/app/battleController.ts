@@ -364,11 +364,14 @@ export function pathFor(state: BattleState, unit: Unit, to: Coord): Coord[] | nu
 
 /** The action menu for a soldier: every catalogue action, with affordability. */
 export function actionOptionsFor(state: BattleState, unit: Unit): ActionOption[] {
-  return Object.values(state.abilities).map((spec) => ({
-    id: spec.id,
-    spec,
-    affordable: unit.mp >= spec.mpCost,
-  }));
+  const allowed = unit.actionIds;
+  return Object.values(state.abilities)
+    .filter((spec) => allowed === undefined || allowed.includes(spec.id))
+    .map((spec) => ({
+      id: spec.id,
+      spec,
+      affordable: unit.mp >= spec.mpCost,
+    }));
 }
 
 /**

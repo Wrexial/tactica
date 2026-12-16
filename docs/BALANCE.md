@@ -936,14 +936,88 @@ barricade is won 8/8 at level 4 (1–2 soldiers lost), level 5 (0–2) and level
 (0), and the pass 8/8 at every level from 4 to 6. The campaign now fields **34
 contracts** (26 combat, 8 detachments) across 18 boards and 26 troops.
 
+## D46 — Every soldier uses their own orders (T229)
+
+The battle's `abilities` catalogue is the **union** of everything on the field:
+the deployed company's chosen skillsets (plus learned actions) and the
+irregulars' authored kits. Nothing used to check which soldier an entry belonged
+to — `validateCommand`, the Orders band and the AI all read the union — so a
+fusilier could order `pillage` (the forager's), an enemy could fire the
+company's own orders, and the Orders band showed every kit in the battle. The
+guide already described the intended rule ("a soldier's orders are their post's
+kit plus what they learn from kit").
+
+`Unit` now carries an optional `actionIds` loadout, stamped on the **deployed
+battle copy**: `deployCompany` derives it from the chosen `actionSkillsetId`'s
+actions plus learned action-class abilities, `deployEnemies` from the troop's
+authored actions, the Provost gets none, and the Quick Battle's preset fighters
+their listed actions. `validateCommand` refuses any other `act` with
+`ability-not-known`, `actionOptionsFor` filters the Orders band, and
+`chooseTurn`, `exposureAt` and the naive AI respect the same list. Authored
+fixtures that omit `actionIds` (the demo sandbox, unit tests) keep the
+whole-catalogue behaviour.
+
+Two consequences surfaced from the measurements and are fixed with it:
+
+- **A basic attack floor.** Several authored kits had no affordable attack at
+  all — scout hounds' only attack costs 7 with a 4-Élan pool, and some
+  commanders, signallers and levies carry nothing but support — because the old
+  shared catalogue had been supplying their damage. Every soldier now also
+  carries the universal **basic attack** (`BASIC_ATTACK_ABILITY_ID =
+  "bayonet-charge"`, 0 Élan): FFTA's free Attack command, so no kit or troop is
+  ever toothless.
+- **The stale balance.** The earlier tables were measured while everyone shared
+  every action. Re-measured with the rule and the basic attack, three postings
+  needed retuning: `redoubt-stand` defend clock 30 → 40 turns (the company now
+  takes a loss: 1/4), `blackwood-picket` recommended level 2 → 3 (level 2 lost
+  both seeds) and `guerrilla-camp` 4 → 5 (level 4 split 1–1). The Quick Battle
+  roster was brought back to a contest by giving its company fighters their
+  campaign post kits (Bouvet `grenade-lob`/`storm-the-breach`, Aubry
+  `close-order-drill`, Okafor `mark-the-range`, Marchand the surgeon kit plus
+  `snap-shot`): **4–4** across the eight seeds (0–8 after the rule, before the
+  retune).
+
+The campaign table after T229 (two fixed seeds, field AI both sides) — every
+posting resolves, and the six clocked boards still show both-side casualties:
+
+| contract                 | map                   | lvl | obj          | wins (A/B) | turns | lost (A/B) |
+| ------------------------ | --------------------- | --: | ------------ | ---------: | ----: | ---------: |
+| break-the-bridge         | sainte-colombe-bridge |   1 | capture      |        2/0 |     8 |        0/0 |
+| storm-the-farmhouse      | farmhouse-assault     |   3 | capture      |        2/0 |    76 |        2/4 |
+| hold-the-redoubt         | redoubt-stand         |   4 | defend       |        2/0 |    42 |        1/4 |
+| take-the-mill            | millford-crossing     |   4 | annihilation |        2/0 |    54 |        1/4 |
+| clear-the-orchard        | orchard-skirmish      |   3 | rout         |        2/0 |    44 |        1/4 |
+| silence-the-battery      | churchyard-stand      |   4 | defend       |        2/0 |    48 |        1/2 |
+| clear-the-sunken-lane    | sunken-lane           |   6 | rout         |        2/0 |    33 |        0/3 |
+| hold-the-churchyard      | churchyard-stand      |   4 | defend       |        2/0 |    53 |        1/2 |
+| take-the-headquarters    | headquarters-raid     |   7 | capture      |        2/0 |   161 |        1/5 |
+| carry-the-pass           | highland-pass         |   4 | rout         |        2/0 |    19 |        1/3 |
+| storm-the-barricade      | crossroads-barricade  |   6 | annihilation |        2/0 |    63 |        0/5 |
+| crossed-sabres           | crossroads-skirmish   |   2 | survive      |        2/0 |    18 |        2/1 |
+| the-rival-foragers       | orchard-skirmish      |   3 | rout         |        2/0 |    48 |        1/4 |
+| pistols-at-dawn          | duel-at-dawn          |   2 | annihilation |        2/0 |    30 |        1/3 |
+| the-roadside-ambush      | coast-road-ambush     |   4 | rout         |        2/0 |    32 |        1/4 |
+| the-deserters-camp       | guerrilla-camp        |   5 | annihilation |        2/0 |    28 |        0/4 |
+| sabres-at-the-ford       | millford-crossing     |   4 | annihilation |        2/0 |    46 |        0/4 |
+| the-foragers-quarrel     | orchard-skirmish      |   3 | rout         |        2/0 |    47 |        1/4 |
+| pickets-at-the-pass      | highland-pass         |   4 | rout         |        2/0 |    15 |        0/3 |
+| pacify-the-coast-road    | coast-road-ambush     |   4 | rout         |        2/0 |    31 |        1/4 |
+| clear-the-forest-bands   | blackwood-picket      |   3 | rout         |        2/0 |    54 |        1/3 |
+| break-the-guerrilla-camp | guerrilla-camp        |   5 | annihilation |        2/0 |    27 |        0/4 |
+| pacify-the-highlands     | highland-pass         |   4 | rout         |        2/0 |    15 |        0/3 |
+| clear-the-green-valley   | green-valley-forage   |   3 | capture      |        2/0 |    36 |        0/3 |
+| sweep-the-ridge          | ridge-reconnaissance  |   3 | defend       |        2/0 |    24 |        1/1 |
+| open-the-crossroads      | crossroads-skirmish   |   2 | survive      |        2/0 |    18 |        1/1 |
+
 ## Still open
 
 - **Tune the baseline.** The D16–D24 values are a defensible starting point,
   not a verdict; run the headless gauntlet (T130) and playtests, then record any
   change here. Every measured defect from the Phase-38 sweep is closed: the
   clocked boards are contests (**D42**), `take-the-mill` is retuned to its
-  recommended level (**D43**) and the coast road's hint is raised to the level
-  it is fought at (**D44**).
+  recommended level (**D43**), the coast road's hint is raised to the level
+  it is fought at (**D44**) and the wave of retunes from per-soldier action
+  loadouts is recorded in **D46**.
 - **FFTA's own MP regeneration is still undocumented.** `MP_(stat).md`'s FFTA
   section remains a stub, so D20 is ours; revisit if the reference expands.
 - **Content breadth.** Formula decisions do not fix the thin campaign data

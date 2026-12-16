@@ -523,6 +523,16 @@ function abilitySpecs(state: BattleState, options: UtilityOptions): readonly Uti
   return Object.values(source) as readonly UtilityAbilitySpec[];
 }
 
+/**
+ * Whether `unit` may order `abilityId` (T229). The battle catalogue is the union
+ * of everyone's actions; a deployed soldier carries their own list in
+ * `actionIds`, and an absent list (authored fixtures, the demo sandbox) allows
+ * the whole catalogue as before.
+ */
+function knowsAbility(unit: Unit, abilityId: AbilityId): boolean {
+  return unit.actionIds === undefined || unit.actionIds.includes(abilityId);
+}
+
 /** The soldier named by `unitId`, or a loud failure (the AI must know its world). */
 function requireUnit(state: BattleState, unitId: UnitId, label: string): Unit {
   const unit = findUnit(state, unitId);
@@ -568,6 +578,7 @@ export function exposureAt(
 
     let worst = 0;
     for (const spec of specs) {
+      if (!knowsAbility(hostile, spec.id)) continue;
       if (!canAfford(hostile, spec)) continue;
       const forecast = forecastAbility(
         placedState,
@@ -1425,6 +1436,7 @@ export function chooseTurn(
     const moved = !coordEquals(destination.at, origin);
 
     for (const spec of specs) {
+      if (!knowsAbility(placedActor, spec.id)) continue;
       if (!canAfford(placedActor, spec)) continue;
       // A consumable with no charges left cannot be ordered at all (T097).
       if (!classifyAbility(spec).usable) continue;

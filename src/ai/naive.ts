@@ -476,7 +476,9 @@ export function chooseNaiveTurn(
 
   const origin: Coord = { x: actor.at.x, y: actor.at.y };
   const source: Readonly<Record<string, ActionSpec>> = options.abilities ?? state.abilities;
-  const specs = Object.values(source).filter(isOffensive);
+  const specs = Object.values(source)
+    .filter(isOffensive)
+    .filter((spec) => actor.actionIds === undefined || actor.actionIds.includes(spec.id));
   const reachable = destinationsFor(state, actor);
 
   // 1. Provoked — go for the soldier who drew first.

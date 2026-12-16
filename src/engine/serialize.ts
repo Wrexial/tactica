@@ -411,6 +411,12 @@ function isUnit(value: unknown): value is Unit {
   if (!Array.isArray(value.conditions) || !value.conditions.every(isActiveCondition)) return false;
   if (!isEquipmentLoadout(value.equipment)) return false;
   if (!Array.isArray(value.abilities) || !value.abilities.every(isLearnedAbility)) return false;
+  if (
+    value.actionIds !== undefined &&
+    (!Array.isArray(value.actionIds) || !value.actionIds.every(isValidId))
+  ) {
+    return false;
+  }
   return true;
 }
 
@@ -631,6 +637,7 @@ function toUnit(unit: Unit): Unit {
     conditions: unit.conditions,
     equipment: unit.equipment,
     abilities: unit.abilities,
+    ...(unit.actionIds === undefined ? {} : { actionIds: unit.actionIds }),
   });
 }
 

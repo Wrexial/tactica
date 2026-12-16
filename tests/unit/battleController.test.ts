@@ -1140,3 +1140,27 @@ describe("the General Orders (T191)", () => {
     expect(invokeGeneralOrderById(controller, WARRANT.id).lastRejection?.reason).toBe("lawless");
   });
 });
+
+/* --------------------------------------------------------------------------
+ * T229 — the Orders band offers only the soldier's own orders
+ * ------------------------------------------------------------------------ */
+
+describe("actionOptionsFor — per-soldier loadouts (T229)", () => {
+  it("hides catalogue actions the selected soldier was not trained to order", () => {
+    const battle = createBattle(1815, {
+      map: MAP,
+      units: [
+        makeUnit(ACTOR, coord(0, 0), { actionIds: [ADVANCE.id] }),
+        makeUnit(FOE, FOE_AT, { side: "enemy", stats: { ...BASE_STATS, spd: 0 } }),
+      ],
+      abilities: [RIFLE, ADVANCE],
+    });
+    const controller = selectUnit(createBattleController(battle), ACTOR);
+    expect(controller.actions.map((action) => action.id)).toEqual([ADVANCE.id]);
+  });
+
+  it("keeps the whole catalogue for a fixture without a loadout", () => {
+    const controller = selected();
+    expect(controller.actions.map((action) => action.id)).toEqual([RIFLE.id, ADVANCE.id]);
+  });
+});
