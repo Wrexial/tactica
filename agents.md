@@ -319,3 +319,11 @@ violations (engine imports nothing from `render`/`ui`/`app`).
 
 The phased plan and live checklist are in **`todo.md`**. Keep it the single
 source of truth for "what's next".
+
+## Auto-commit & push to GitHub
+
+- After completing any task or change in this repo, automatically commit your work and push it to GitHub (`origin`, current branch, normally `main`).
+- Before committing, run the relevant tests/build/lint checks (see above) and make sure they pass.
+- Stage only the files you changed. Never commit ignored/generated output, `.env*` or secrets.
+- Use a clear, concise commit message describing the change.
+- If the push fails (credentials, network, rejected branch), leave the commit in place and report the failure so the user can resolve it.
