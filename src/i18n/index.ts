@@ -161,6 +161,7 @@ const en = {
   "nav.lobby": "Skirmish",
   "nav.drillSquare": "Drill Square",
   "nav.guide": "Field Manual",
+  "nav.discord": "Discord",
   "screen.battlefield": "Battlefield",
   "screen.campOrders": "Camp orders",
   "screen.barracks": "Barracks and posts",

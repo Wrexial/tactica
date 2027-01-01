@@ -1368,6 +1368,13 @@ body {
   background: rgba(255, 255, 255, 0.12);
 }
 
+.viewnav__discord {
+  text-decoration: none;
+  color: var(--gold-soft);
+  border-color: rgba(217, 185, 92, 0.6);
+  background: rgba(217, 185, 92, 0.1);
+}
+
 .viewnav__button.is-active {
   color: var(--navy);
   background: var(--gold-soft);

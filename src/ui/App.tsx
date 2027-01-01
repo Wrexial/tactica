@@ -988,6 +988,15 @@ export function App() {
         >
           {t("nav.settings")}
         </button>
+        <a
+          className="viewnav__button viewnav__discord"
+          data-testid="nav-discord"
+          href="https://discord.gg/as4nU8eVaw"
+          target="_blank"
+          rel="noopener noreferrer"
+        >
+          {t("nav.discord")}
+        </a>
       </nav>
 
       <main className="stage" id="main-content" tabIndex={-1} aria-label={t("stage.label")}>
